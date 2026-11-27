@@ -101,6 +101,26 @@ export function parseTemplate(text: string, slots: readonly Pick<Slot, 'id' | 't
   return { kind: 'template', template, slotIds: used };
 }
 
+/** One piece of a template: text the model wrote, or a slot reference. */
+export type TemplatePart = { readonly kind: 'text'; readonly text: string } | { readonly kind: 'slot'; readonly id: string };
+
+/**
+ * A template cut into the text the model wrote and its slot references, in
+ * order, with the references read exactly as `parseTemplate` and
+ * `fillTemplate` read them. Joining the parts back gives the template.
+ */
+export function templateParts(template: string): TemplatePart[] {
+  const parts: TemplatePart[] = [];
+  let at = 0;
+  for (const match of template.matchAll(SLOT_REFERENCE)) {
+    if (match.index > at) parts.push({ kind: 'text', text: template.slice(at, match.index) });
+    parts.push({ kind: 'slot', id: match[1] ?? '' });
+    at = match.index + match[0].length;
+  }
+  if (at < template.length) parts.push({ kind: 'text', text: template.slice(at) });
+  return parts;
+}
+
 /** A template with each slot reference replaced by its slot's text: what a reader would see. */
 export function fillTemplate(template: string, slots: readonly Pick<Slot, 'id' | 'text'>[]): string {
   const byId = new Map(slots.map((slot) => [slot.id, slot.text]));

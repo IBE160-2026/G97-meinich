@@ -2,9 +2,9 @@
 // reason, against the hand-made analysis of test/fixtures/figure-test/.
 // known-bad.test.ts runs the committed sets.
 import { describe, expect, it } from 'vitest';
-import { figureTest, type FigureTestOptions, type StoredTemplate } from '../../src/explanation/figure-test.ts';
+import { figureTest, type StoredTemplate } from '../../src/explanation/figure-test.ts';
 import type { ExplanationAnalysis } from '../../src/analysis/explanation-payload.ts';
-import { WITHOUT_DIGIT_CHECK, buildAnalysis, storedRow, type SlotPatch } from './figure-fixture.ts';
+import { buildAnalysis, storedRow, type SlotPatch } from './figure-fixture.ts';
 
 const NBSP = '\u00a0';
 const NNBSP = '\u202f';
@@ -15,11 +15,11 @@ const ANALYSIS = buildAnalysis();
 /** The figure test of `template` as an explained row of the fixture analysis (patched), with `row` overrides. */
 function check(
   template: string | null,
-  options: { readonly row?: Partial<StoredTemplate>; readonly slots?: SlotPatch; readonly analysis?: ExplanationAnalysis | null; readonly test?: FigureTestOptions } = {},
+  options: { readonly row?: Partial<StoredTemplate>; readonly slots?: SlotPatch; readonly analysis?: ExplanationAnalysis | null } = {},
 ) {
   const analysis = buildAnalysis(options.slots);
   const row = storedRow(template, analysis, options.row);
-  return figureTest(row, options.analysis === undefined ? analysis : options.analysis, 'demo', options.test);
+  return figureTest(row, options.analysis === undefined ? analysis : options.analysis, 'demo');
 }
 const fails = (reason: string) => ({ kind: 'fail', reason });
 const PASS = { kind: 'pass' };
@@ -95,7 +95,7 @@ describe('unreadable means fail (decision 5): one test per reason', () => {
 
   it('template_refused: parseTemplate refuses the template', () => {
     expect(check('Driftsmarginen er {{driftsmargin.egen} i {{aar}}.')).toEqual(fails('template_refused'));
-    expect(check('Gapet er 5 kr og {{driftsmargin.gap}}.')).toEqual(fails('template_refused'));
+    expect(check('Selskapet plasserer seg på {{driftsmargin.plassering}}.')).toEqual(fails('template_refused'));
   });
 
   it('number_across_slot: a number crosses a slot’s edge', () => {
@@ -133,8 +133,7 @@ describe('slot text and value (decision 12)', () => {
 });
 
 describe('numbers outside a slot', () => {
-  // A digit outside a slot is first refused by parseTemplate (step 8). With that check switched off, the figure
-  // test's own reading still refuses it: what a weakened template check would let through (Boundaries).
+  // The figure test's own reading refuses these before parseTemplate runs (template_refused is last).
   it.each([
     ['hyphen-minus', `-501${NBSP}428${NBSP}kr`],
     ['U+2212 minus', `${MINUS}501${NBSP}428${NBSP}kr`],
@@ -145,15 +144,15 @@ describe('numbers outside a slot', () => {
     ['turnover', '2,85'],
   ])('a variant outside a slot is refused: %s «%s»', (_label, variant) => {
     const template = `Gapet er ${variant}, og driftsmarginen er {{driftsmargin.egen}}.`;
-    expect(check(template)).toEqual(fails('template_refused'));
-    expect(check(template, { test: WITHOUT_DIGIT_CHECK })).toEqual(fails('number_outside_slot'));
+    expect(check(template)).toEqual(fails('number_outside_slot'));
   });
 
   it('a numeric character that is no readable number', () => {
     expect(check('Driftsmarginen er {{driftsmargin.egen}}, per m².')).toEqual(fails('unreadable_number'));
-    // «٣» is a decimal digit (Nd), refused by parseTemplate first; without that check it is unreadable.
-    expect(check('Driftsmarginen er {{driftsmargin.egen}} og ٣.')).toEqual(fails('template_refused'));
-    expect(check('Driftsmarginen er {{driftsmargin.egen}} og ٣.', { test: WITHOUT_DIGIT_CHECK })).toEqual(fails('unreadable_number'));
+    // «٣» is a decimal digit of another script: the reader reads only 0–9 as a number, so «٣» is an
+    // unreadable token, and unreadable_number (9th) comes before number_outside_slot (10th).
+    expect(check('Driftsmarginen er {{driftsmargin.egen}} og ٣.')).toEqual(fails('unreadable_number'));
+    expect(check('Driftsmarginen er {{driftsmargin.egen}} og ３.')).toEqual(fails('unreadable_number'));
   });
 
   it.each([

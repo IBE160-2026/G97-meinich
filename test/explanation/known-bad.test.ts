@@ -16,7 +16,6 @@ import {
 import { FIGURE_TEST_REASONS, figureTest } from '../../src/explanation/figure-test.ts';
 import {
   BASE,
-  WITHOUT_DIGIT_CHECK,
   buildAnalysis,
   readFixture,
   storedRow,
@@ -30,8 +29,7 @@ const KNOWN_GOOD = readFixture<{ readonly cases: readonly KnownGood[] }>('known-
 function run(known: KnownBad) {
   const analysis = buildAnalysis(known.slots);
   const row = storedRow(known.template, analysis, known.row);
-  const options = known.templateCheck === 'without_digit_check' ? WITHOUT_DIGIT_CHECK : {};
-  return figureTest(row, known.analysis === null ? null : analysis, 'demo', options);
+  return figureTest(row, known.analysis === null ? null : analysis, 'demo');
 }
 
 /** What format.ts or nb.json writes for a fixture slot, by its id. */
@@ -84,8 +82,8 @@ describe('the hand-made analysis (decision 10)', () => {
 });
 
 describe('the known-bad texts (FR-53)', () => {
-  it('rejects all 37 known-bad texts, each for its own reason', () => {
-    expect(KNOWN_BAD).toHaveLength(37);
+  it('rejects all 38 known-bad texts, each for its own reason', () => {
+    expect(KNOWN_BAD).toHaveLength(38);
     for (const known of KNOWN_BAD) expect(run(known), known.name).toEqual({ kind: 'fail', reason: known.reason });
   });
 

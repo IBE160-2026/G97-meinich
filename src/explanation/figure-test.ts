@@ -4,7 +4,12 @@
 // dataset. It takes a stored row and the current `ExplanationAnalysis` (or
 // null when the company has none) and returns pass or exactly one reason:
 // the first check that fails, in the fixed order of `FIGURE_TEST_REASONS`.
-// Nothing is skipped: a row it cannot read fails (decision 5).
+// Nothing is skipped: a row it cannot read fails (decision 5), and a
+// malformed template gives a reason, never an exception. It takes no
+// argument that changes which checks run: parseTemplate's checks come last
+// (template_refused), after the figure test's own reading of every number,
+// so the number checks never rest on parseTemplate's digit check (Spec
+// Change Log, 2026-11-27).
 //
 // Decision 12 (Meinich, 2026-11-27): a slot's text is compared with its
 // value at a precision written here by hand, per field and unit, rounded
@@ -26,7 +31,7 @@ import { Decimal, roundHalfAwayFromZero } from '../engine/decimal.ts';
 import { fromWire } from '../engine/wire.ts';
 import { readNumbers, type NumberUnit } from './number-parser.ts';
 import { NUMBER_WORDS } from './number-words.ts';
-import { parseTemplate, templateParts, type Template } from './template.ts';
+import { parseTemplate, templateParts } from './template.ts';
 
 /**
  * What a slot's number is, for its precision:
@@ -78,13 +83,13 @@ export const FIGURE_TEST_REASONS = [
   'filing_year_mismatch',
   'slot_not_in_analysis',
   'slot_ids_mismatch',
-  'template_refused',
   'slot_value_mismatch',
   'unreadable_number',
   'number_outside_slot',
   'number_across_slot',
   'number_word',
   'direction_outside_slot',
+  'template_refused',
 ] as const;
 export type FigureTestReason = (typeof FIGURE_TEST_REASONS)[number];
 
@@ -98,16 +103,6 @@ export type StoredTemplate = {
   readonly filing_year: number;
   readonly analysis_digest: string;
   readonly dataset: 'demo' | 'full';
-};
-
-export type FigureTestOptions = {
-  /**
-   * The template check run at step 8; `parseTemplate` unless a test
-   * replaces it, to show that the later checks still refuse what a
-   * weakened template check would let through (Boundaries: "a check
-   * weakened later").
-   */
-  readonly parseTemplate?: (text: string, slots: readonly Pick<Slot, 'id' | 'text'>[]) => Template;
 };
 
 /** What a slot holds: a number of one kind, a word (no number), or unknown (an id the test cannot place). */
@@ -164,7 +159,6 @@ export function figureTest(
   row: StoredTemplate,
   analysis: ExplanationAnalysis | null,
   dataset: 'demo' | 'full',
-  options: FigureTestOptions = {},
 ): FigureTestResult {
   const fail = (reason: FigureTestReason): FigureTestResult => ({ kind: 'fail', reason });
   const template = row.template;
@@ -183,7 +177,6 @@ export function figureTest(
   for (const part of parts) if (part.kind === 'slot' && !references.includes(part.id)) references.push(part.id);
   if ([...references, ...(row.slot_ids ?? [])].some((id) => !byId.has(id))) return fail('slot_not_in_analysis');
   if (row.slot_ids === null || !sameList(row.slot_ids, references)) return fail('slot_ids_mismatch');
-  if ((options.parseTemplate ?? parseTemplate)(template, analysis.slots).kind === 'refused') return fail('template_refused');
 
   const used = references.map((id) => byId.get(id)).filter((slot): slot is Slot => slot !== undefined);
   if (used.length !== references.length || !used.every(slotReadsAsValue)) return fail('slot_value_mismatch');
@@ -217,5 +210,7 @@ export function figureTest(
   const words = outside.flatMap((text) => text.toLocaleLowerCase('nb').split(/[^\p{L}]+/u));
   if (words.some((word) => NUMBER_WORD_SET.has(word))) return fail('number_word');
   if (outside.some((text) => DIRECTION_PHRASE.test(text))) return fail('direction_outside_slot');
+  // Last: parseTemplate's own checks (a brace left over, the placement rule, repeated slot words, a digit outside a slot).
+  if (parseTemplate(template, analysis.slots).kind === 'refused') return fail('template_refused');
   return { kind: 'pass' };
 }

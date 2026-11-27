@@ -16,8 +16,8 @@ import {
 import { Decimal } from '../../src/engine/decimal.ts';
 import type { SizeBand } from '../../src/engine/peers.ts';
 import { toWire } from '../../src/engine/wire.ts';
-import type { FigureTestOptions, FigureTestReason, StoredTemplate } from '../../src/explanation/figure-test.ts';
-import { parseTemplate, templateParts } from '../../src/explanation/template.ts';
+import type { FigureTestReason, StoredTemplate } from '../../src/explanation/figure-test.ts';
+import { templateParts } from '../../src/explanation/template.ts';
 
 const FIXTURES = path.join(import.meta.dirname, '../fixtures/figure-test');
 
@@ -89,20 +89,6 @@ export function storedRow(template: string | null, analysis: ExplanationAnalysis
   };
 }
 
-/**
- * `parseTemplate` with its digit check switched off: a refusal for a digit
- * outside a slot is let through. Only for tests showing that the figure
- * test's later checks refuse what a weakened template check would accept.
- */
-export const WITHOUT_DIGIT_CHECK: FigureTestOptions = {
-  parseTemplate: (text, slots) => {
-    const parsed = parseTemplate(text, slots);
-    return parsed.kind === 'refused' && parsed.reason === 'digit_outside_slot'
-      ? { kind: 'template', template: text.trim(), slotIds: referencesOf(text) }
-      : parsed;
-  },
-};
-
 /** One case of known-bad.json. */
 export type KnownBad = {
   readonly name: string;
@@ -111,7 +97,6 @@ export type KnownBad = {
   readonly row?: Partial<StoredTemplate>;
   readonly slots?: SlotPatch;
   readonly analysis?: null;
-  readonly templateCheck?: 'without_digit_check';
 };
 
 /** One case of known-good.json. */

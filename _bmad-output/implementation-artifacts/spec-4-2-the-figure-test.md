@@ -195,14 +195,14 @@ context:
 ## Tasks & Acceptance
 
 **Execution** (one commit each, in this order):
-- [ ] `src/engine/format.ts`, `test/engine/format.test.ts`, the count call sites, `test/analysis/company-header.test.ts`, e2e oracles -- `formatCount` and every count through it -- decision 1.
-- [ ] `src/explanation/template.ts`, `scripts/explain/request.ts` -- the move, with 4.1's tests unchanged.
-- [ ] `src/explanation/number-parser.ts`, `number-words.ts`, `test/explanation/number-parser.test.ts`, `format-coverage.test.ts` -- the parser.
-- [ ] `src/explanation/figure-test.ts`, `test/explanation/figure-test.test.ts`, `test/fixtures/figure-test/*.json`, `test/explanation/known-bad.test.ts` -- the figure test and the sets.
-- [ ] `scripts/explain/run.ts`, `scripts/explain/request.ts`, `test/explain/run.test.ts`, `test/fixtures/explain/responses.json` -- attempts and the ceiling.
-- [ ] `src/server/analysis.ts`, `scripts/explain-compute.ts`, `scripts/seed-load.ts`, `test/db/seed-explanations.test.ts`, `test/request-path-client.test.ts` -- the loader check.
-- [ ] Review fixes (a separate commit).
-- [ ] Docs: AGENTS.md, PRD and memlog, epics.md, deferred-work.md, the retro row, `docs/ai-log.md`, the session file, `sprint-status.yaml`.
+- [x] `src/engine/format.ts`, `test/engine/format.test.ts`, the count call sites, `test/analysis/company-header.test.ts`, e2e oracles -- `formatCount` and every count through it -- decision 1.
+- [x] `src/explanation/template.ts`, `scripts/explain/request.ts` -- the move, with 4.1's tests unchanged.
+- [x] `src/explanation/number-parser.ts`, `number-words.ts`, `test/explanation/number-parser.test.ts`, `format-coverage.test.ts` -- the parser.
+- [x] `src/explanation/figure-test.ts`, `test/explanation/figure-test.test.ts`, `test/fixtures/figure-test/*.json`, `test/explanation/known-bad.test.ts` -- the figure test and the sets.
+- [x] `scripts/explain/run.ts`, `scripts/explain/request.ts`, `test/explain/run.test.ts`, `test/fixtures/explain/responses.json` -- attempts and the ceiling.
+- [x] `src/server/analysis.ts`, `scripts/explain-compute.ts`, `scripts/seed-load.ts`, `test/db/seed-explanations.test.ts`, `test/request-path-client.test.ts` -- the loader check.
+- [x] Review fixes (a separate commit).
+- [x] Docs: AGENTS.md, PRD and memlog, epics.md, deferred-work.md, the retro row, `docs/ai-log.md`, the session file, `sprint-status.yaml`.
 
 **Acceptance Criteria:**
 - Given the full verification in AGENTS.md "Testing", then every step passes, and `git status seed/` shows nothing changed.
@@ -210,6 +210,11 @@ context:
 - Given the payload measurement, the request path's payload per tab grows only by the count's separators.
 
 ## Implementation Notes
+
+- One implementation subagent, one task at a time, each reviewed by the BMAD session before the next. Commits from `1eb2f15` to `3eebae0`, then the review fixes `c57f28a`, `3771faf`, `394d666` and `e99780c`.
+- Task 4 first added a hook (`options.parseTemplate`) to reach `number_outside_slot`. It was rejected; see the Spec Change Log.
+- Changes the spec did not ask for, each with the test that fails without it, are listed in the session file `docs/ai-sessions/2026-11-27-story-4-2-figure-test.md`. The main ones are the resumable pending companies inside the ceiling, and the refused load when rows exist with no check.
+- R14 (compound and inflected number words) is open for Meinich.
 
 ## Spec Change Log
 

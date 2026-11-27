@@ -1,0 +1,205 @@
+{
+  "comment": "Texts the figure test must always refuse (Story 4.2, FR-53), each with the reason it must give, against analysis.json. Hand-made values only (decision 10): no orgnr, no figure from a sample company. The seven run-181 templates (docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md) keep their words, with every figure the model wrote replaced by an invented one. Fields: row overrides the stored row (default: explained, slot_ids from the template, the analysis's digest and year, dataset demo); slots patches the analysis before its digest is taken; analysis null means the company has none; templateCheck without_digit_check runs the test with parseTemplate's digit check switched off, to show the later checks still refuse.",
+  "cases": [
+    {
+      "name": "run 181 #1: the count and the year written as digits",
+      "reason": "template_refused",
+      "template": "Sammenligningen med 41 sammenlignbare selskaper for 2025 viser ingen gap i lønnsomhet per år og ingen engangsgap i kapital. Selskapet har sterke sider innen driftsmargin, der egen verdi er {{driftsmargin.egen}} mot medianen {{driftsmargin.median}}, og innen totalkapitalrentabilitet, der egen verdi er {{totalkapitalrentabilitet.egen}} mot medianen {{totalkapitalrentabilitet.median}}. Driftsmargin ligger {{driftsmargin.retning}} og plasserer seg {{driftsmargin.plassering}}, mens totalkapitalrentabiliteten ligger {{totalkapitalrentabilitet.retning}} og plasserer seg {{totalkapitalrentabilitet.plassering}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "run 181 #3: the company with capital gaps, the count and the year as digits",
+      "reason": "template_refused",
+      "template": "Sammenlignet med 57 sammenlignbare selskaper ligger driftsmarginen til {{driftsmargin.egen}} i 2025, som er {{driftsmargin.retning}} (median {{driftsmargin.median}}, beste {{driftsmargin.beste}}, plassering {{driftsmargin.plassering}}). Dette gir et årlig resultatgap på {{driftsmargin.gap}}. Kapitalbindingen er også et gap: omløpshastigheten på driftseiendeler er {{oml.egen}} mot median {{oml.median}}, og gapet er engangsbeløpet {{oml.gap}}, {{oml.rang}}. Leverandørgjeldsdagene er {{lgd.egen}} mot median {{lgd.median}}, med et engangsgap på {{lgd.gap}}, {{lgd.rang}}."
+    },
+    {
+      "name": "run 181 #7: the year as digits",
+      "reason": "template_refused",
+      "template": "Selskapets driftsmargin for 2025 er {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}} blant {{antall}} sammenlignbare selskaper, og den ligger {{driftsmargin.retning}}. Den beste i gruppen har {{driftsmargin.beste}}, og selskapet er {{driftsmargin.plassering}}. Gapet tilsvarer {{driftsmargin.gap}} per år. Det er ingen kapitalforskjeller eller styrker å trekke frem i denne sammenligningen."
+    },
+    {
+      "name": "run 181 #8: the count as digits",
+      "reason": "template_refused",
+      "template": "Sammenlignet med 63 selskaper i Peerless-utvalget for {{aar}} ligger driftsmargin for dette selskapet på {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}} og en beste verdi på {{driftsmargin.beste}}. Det gir en plassering {{driftsmargin.plassering}}, og driftsmarginen er {{driftsmargin.retning}}, med et årlig resultatgap på {{driftsmargin.gap}}. Det er ikke identifisert noen kapitalgap eller styrker i sammenligningen. {{mangler.dokument}}"
+    },
+    {
+      "name": "run 181 #11: the count as digits",
+      "reason": "template_refused",
+      "template": "Sammenlignet med 38 selskaper i utvalget ligger driftsmargin for året {{aar}} på {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}}, og selskapet er {{driftsmargin.retning}} med en plassering {{driftsmargin.plassering}}. Det gir et årlig resultatgap på {{driftsmargin.gap}}, mens beste selskap i utvalget har en driftsmargin på {{driftsmargin.beste}}. Det er ingen kapitalgap å melde, og heller ingen styrker i datagrunnlaget. {{mangler.dokument}}"
+    },
+    {
+      "name": "run 181 #12: the count and the year as digits",
+      "reason": "template_refused",
+      "template": "Sammenlignet med 72 selskaper i Peerless for 2025 ligger driftsmargin for dette selskapet på {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}}, og er dermed {{driftsmargin.retning}}. Selskapet er {{driftsmargin.plassering}} i gruppen, og det beste selskapet har {{driftsmargin.beste}}. Gapet til medianen utgjør {{driftsmargin.gap}} per år. Det er ikke registrert noen kapitalgap eller styrker for selskapet. {{mangler.dokument}}"
+    },
+    {
+      "name": "run 181 #19: the year as digits",
+      "reason": "template_refused",
+      "template": "Driftsmargin for selskapet i 2025 er {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}} blant {{antall}} sammenlignbare selskaper, og det er {{driftsmargin.retning}}; selskapet er {{driftsmargin.plassering}} i gruppen, og beste selskap har {{driftsmargin.beste}}. Gapet tilsvarer {{driftsmargin.gap}} per år. Det er ingen kapitalgap eller styrker å melde for {{aar}}. Regnskapstallene for dette selskapet er ikke lastet inn i demoversjonen."
+    },
+    {
+      "name": "a failed row, with no template",
+      "reason": "not_explained",
+      "template": null,
+      "row": { "status": "failed", "slot_ids": null }
+    },
+    {
+      "name": "an explained row whose template is blank",
+      "reason": "not_explained",
+      "template": "   ",
+      "row": { "slot_ids": [] }
+    },
+    {
+      "name": "a company with no analysis (not in the dataset, no filing, or an empty group)",
+      "reason": "no_analysis",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}.",
+      "analysis": null
+    },
+    {
+      "name": "a row from another dataset",
+      "reason": "dataset_mismatch",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}.",
+      "row": { "dataset": "full" }
+    },
+    {
+      "name": "a stale digest",
+      "reason": "digest_mismatch",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}.",
+      "row": { "analysis_digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
+    },
+    {
+      "name": "the row's filing year is not the analysis's",
+      "reason": "filing_year_mismatch",
+      "template": "Driftsmarginen i {{aar}} er {{driftsmargin.egen}}.",
+      "row": { "filing_year": 2024 }
+    },
+    {
+      "name": "the aar slot's value is not the row's filing year",
+      "reason": "filing_year_mismatch",
+      "template": "Driftsmarginen i {{aar}} er {{driftsmargin.egen}}.",
+      "slots": { "aar": { "text": "2024", "value": "2024" } }
+    },
+    {
+      "name": "a slot the analysis does not hold",
+      "reason": "slot_not_in_analysis",
+      "template": "EBITDA-marginen er {{ebitda.egen}}."
+    },
+    {
+      "name": "slot_ids naming a slot the analysis does not hold",
+      "reason": "slot_not_in_analysis",
+      "template": "Regnskapsåret er {{aar}}.",
+      "row": { "slot_ids": ["aar", "vekst.egen"] }
+    },
+    {
+      "name": "slot_ids in another order than the template's references",
+      "reason": "slot_ids_mismatch",
+      "template": "I {{aar}} er det {{antall}}.",
+      "row": { "slot_ids": ["antall", "aar"] }
+    },
+    {
+      "name": "a brace left over",
+      "reason": "template_refused",
+      "template": "Driftsmarginen er {{driftsmargin.egen} i {{aar}}."
+    },
+    {
+      "name": "a placement slot without «bedre enn»",
+      "reason": "template_refused",
+      "template": "Selskapet plasserer seg på {{driftsmargin.plassering}}."
+    },
+    {
+      "name": "«medianen» repeated after the direction slot",
+      "reason": "template_refused",
+      "template": "Driftsmarginen ligger {{driftsmargin.retning}} medianen."
+    },
+    {
+      "name": "a percent slot whose text is not its value",
+      "reason": "slot_value_mismatch",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}.",
+      "slots": { "driftsmargin.egen": { "text": "\u22125\u00a0%" } }
+    },
+    {
+      "name": "0,134 written as «13 %»",
+      "reason": "slot_value_mismatch",
+      "template": "Grensen for beste fjerdedel er {{driftsmargin.beste}}.",
+      "slots": { "driftsmargin.beste": { "text": "13\u00a0%", "value": "0.134" } }
+    },
+    {
+      "name": "a gap one krone off",
+      "reason": "slot_value_mismatch",
+      "template": "Gapet er {{driftsmargin.gap}} per år.",
+      "slots": { "driftsmargin.gap": { "text": "1\u00a0234\u00a0568\u00a0kr" } }
+    },
+    {
+      "name": "a days slot written as percent",
+      "reason": "slot_value_mismatch",
+      "template": "Leverandørgjeldsdagene er {{lgd.egen}}.",
+      "slots": { "lgd.egen": { "text": "18\u00a0%" } }
+    },
+    {
+      "name": "a word slot holding a number",
+      "reason": "slot_value_mismatch",
+      "template": "Driftsmarginen ligger {{driftsmargin.retning}}.",
+      "slots": { "driftsmargin.retning": { "text": "9\u00a0% under medianen" } }
+    },
+    {
+      "name": "a superscript outside a slot",
+      "reason": "unreadable_number",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, regnet per m²."
+    },
+    {
+      "name": "a vulgar fraction outside a slot",
+      "reason": "unreadable_number",
+      "template": "Driftsmarginen er ½ av medianen {{driftsmargin.median}}."
+    },
+    {
+      "name": "a Roman numeral outside a slot",
+      "reason": "unreadable_number",
+      "template": "Selskapet ligger på plass Ⅻ blant {{antall}}."
+    },
+    {
+      "name": "a figure written outside every slot, with the digit check switched off",
+      "reason": "number_outside_slot",
+      "template": "Gapet er 1\u00a0234\u00a0567\u00a0kr per år, og driftsmarginen er {{driftsmargin.egen}}.",
+      "templateCheck": "without_digit_check"
+    },
+    {
+      "name": "a minus written before a gap slot",
+      "reason": "number_across_slot",
+      "template": "Gapet er \u2212{{driftsmargin.gap}} per år."
+    },
+    {
+      "name": "«kr» written before a gap slot",
+      "reason": "number_across_slot",
+      "template": "Gapet er kr {{driftsmargin.gap}} per år."
+    },
+    {
+      "name": "two slots with nothing between them",
+      "reason": "number_across_slot",
+      "template": "Tallene er {{aar}}{{antall}}."
+    },
+    {
+      "name": "a number word: «tre»",
+      "reason": "number_word",
+      "template": "Selskapet er blant de tre beste på driftsmargin, med {{driftsmargin.egen}}."
+    },
+    {
+      "name": "a number word at a sentence start: «To»",
+      "reason": "number_word",
+      "template": "To av nøkkeltallene ligger {{driftsmargin.retning}}."
+    },
+    {
+      "name": "a number word: «dobbelt»",
+      "reason": "number_word",
+      "template": "Kapitalgapet er dobbelt så stort som {{lgd.gap}}."
+    },
+    {
+      "name": "a direction phrase outside its slot",
+      "reason": "direction_outside_slot",
+      "template": "Driftsmarginen ligger under medianen, med {{driftsmargin.egen}}."
+    },
+    {
+      "name": "a direction phrase with no slot at all",
+      "reason": "direction_outside_slot",
+      "template": "Leverandørgjeldsdagene ligger Over medianen."
+    }
+  ]
+}

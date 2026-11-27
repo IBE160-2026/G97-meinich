@@ -1,0 +1,29 @@
+{
+  "comment": "Texts the figure test must pass (Story 4.2), against analysis.json. Hand-made (decision 10): the first is the capital-gap text stored in run 199 (docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md) with every figure turned back into its slot; the others hold the words decision 4 says must pass.",
+  "cases": [
+    {
+      "name": "run 199's capital-gap text, as slots",
+      "template": "{{aar}}-tallene for driftsmargin ligger {{driftsmargin.retning}}, med en egen verdi på {{driftsmargin.egen}} mot en median på {{driftsmargin.median}} blant {{antall}}. Driftsmargin er bedre enn {{driftsmargin.plassering}} av selskapene, og et løft til beste fjerdedel, som er {{driftsmargin.beste}}, ville gi {{driftsmargin.gap}} mer driftsresultat per år. Omløpshastigheten for driftseiendeler ligger {{oml.retning}}, med {{oml.egen}} mot beste fjerdedel på {{oml.beste}}, og det gir {{oml.gap}} i kapital som frigjøres én gang; dette er {{oml.rang}}. Leverandørgjeldsdager ligger {{lgd.retning}}, med {{lgd.egen}} mot beste fjerdedel på {{lgd.beste}}, og det gir {{lgd.gap}} i engangskapital, {{lgd.rang}}."
+    },
+    {
+      "name": "«totalkapitalrentabilitet» and «beste fjerdedel»",
+      "template": "Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}, og selskapet gjør det bedre enn {{totalkapitalrentabilitet.plassering}}; grensen for beste fjerdedel er {{totalkapitalrentabilitet.beste}}."
+    },
+    {
+      "name": "«tredje største kapitalgapet»",
+      "template": "Det tredje største kapitalgapet er ikke med i {{aar}}."
+    },
+    {
+      "name": "«i prosent»",
+      "template": "Driftsmarginen i prosent er {{driftsmargin.egen}}, og medianen er {{driftsmargin.median}}."
+    },
+    {
+      "name": "«én», a missing-document note and a direction slot",
+      "template": "Kapitalen frigjøres én gang, og leverandørgjeldsdagene ligger {{lgd.retning}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "a text with no slot and no number",
+      "template": "Peerless har ingen gap å vise for dette selskapet."
+    }
+  ]
+}

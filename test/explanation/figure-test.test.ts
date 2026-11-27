@@ -202,3 +202,30 @@ describe('direction (decision 3)', () => {
     expect(check('Driftsmarginen er høyere og ligger {{driftsmargin.retning}}.')).toEqual(PASS);
   });
 });
+
+describe('a malformed template gives a reason and never throws (Spec Change Log, 2026-11-27)', () => {
+  // Each expected reason read from the fixed order, by hand, for an explained row of the fixture analysis
+  // with slot_ids [] (steps 1–5 pass: explained, an analysis, demo, its digest and its year):
+  // - «»: blank, so step 1, not_explained.
+  // - «{{», «}}», «{{a»: no `{{id}}` reference, so steps 6–7 pass (no id; slot_ids [] = []); the filled text is the
+  //   template itself, with no number, number word or direction phrase (8–13); parseTemplate finds a brace left
+  //   over: step 14, template_refused.
+  // - «{{}}»: the reference `{{}}` names the id "", which no slot has: step 6, slot_not_in_analysis.
+  // - «{{{a}}}»: `{{` at 0 cannot close (a `{` follows), so the reference is `{{a}}` at 1, id "a": step 6.
+  // - «{{a.gap}}}»: the reference `{{a.gap}}`, id "a.gap", no such slot: step 6.
+  const MALFORMED = [
+    ['', 'not_explained'],
+    ['{{', 'template_refused'],
+    ['}}', 'template_refused'],
+    ['{{a', 'template_refused'],
+    ['{{}}', 'slot_not_in_analysis'],
+    ['{{{a}}}', 'slot_not_in_analysis'],
+    ['{{a.gap}}}', 'slot_not_in_analysis'],
+  ] as const;
+
+  it.each(MALFORMED)('«%s» → %s', (template, reason) => {
+    const row = storedRow(template, ANALYSIS, { slot_ids: [] });
+    expect(() => figureTest(row, ANALYSIS, 'demo')).not.toThrow();
+    expect(figureTest(row, ANALYSIS, 'demo')).toEqual(fails(reason));
+  });
+});

@@ -10,12 +10,15 @@
 //     after a leading group of one to three digits ("1 170 000");
 //   - a decimal comma ("8,02"); a decimal point between digits is not ours
 //     and is unreadable ("8.02");
-//   - U+2212 or hyphen-minus as minus, and "+", right before the digits; a
-//     sign right after a digit is a range, never a minus ("18-49" is 18 and
-//     49); an en dash is never a sign;
+//   - U+2212, hyphen-minus or an en dash as minus, and "+" or "±", right
+//     before the digits; a sign right after a digit is a range, never a
+//     minus ("18-49" and "18–49" are 18 and 49);
 //   - "kr" before or after, and the units "%", "pp", "dager" and
-//     "mill. kr" after, each optionally after one space; units are matched
-//     without case, and a word unit only as a whole word.
+//     "mill. kr" after, each optionally after one space; also the magnitudes
+//     and currency words a model might write ("mill", "mrd", "mrd. kr",
+//     "NOK", "MNOK", "kroner", "‰", "promille"), so a slot followed by one
+//     is a token crossing the slot's edge; units are matched without case,
+//     and a word unit only as a whole word.
 // Fail closed: anything number-like it cannot read is an unreadable token,
 // never skipped. Every \p{N} character of the text lies inside a token: a
 // digit of another script ("٣"), a superscript ("²"), a digit glued to a
@@ -27,7 +30,7 @@
 import { Decimal } from '../engine/decimal.ts';
 
 /** A unit written beside a number. "kr" covers "kr" before or after. */
-export type NumberUnit = 'kr' | '%' | 'pp' | 'dager' | 'mill. kr';
+export type NumberUnit = 'kr' | '%' | 'pp' | 'dager' | 'mill. kr' | 'mrd. kr' | 'mill' | 'mrd' | 'NOK' | 'MNOK' | 'kroner' | '‰';
 
 export type NumberToken =
   | {
@@ -43,15 +46,17 @@ export type NumberToken =
   | { readonly kind: 'unreadable'; readonly start: number; readonly end: number; readonly text: string };
 
 const GROUP_SEPARATORS: ReadonlySet<string> = new Set([' ', '\u00a0', '\u202f']);
-const MINUS_SIGNS: ReadonlySet<string> = new Set(['-', '\u2212']);
-const PLUS = '+';
+// An en dash or «±» right before a digit, with no digit before it, is read as a sign too (review R9);
+// between two digits an en dash, like a hyphen, is a range.
+const MINUS_SIGNS: ReadonlySet<string> = new Set(['-', '\u2212', '\u2013']);
+const OTHER_SIGNS: ReadonlySet<string> = new Set(['+', '\u00b1']);
 const NUMERIC = /^\p{N}$/u;
 const LETTER = /^\p{L}$/u;
 const LETTER_OR_NUMERIC_AT_END = /[\p{L}\p{N}]$/u;
 const LETTER_AT_END = /\p{L}$/u;
 
 const isDigit = (char: string | undefined): boolean => char !== undefined && char >= '0' && char <= '9';
-const isSign = (char: string | undefined): boolean => char !== undefined && (char === PLUS || MINUS_SIGNS.has(char));
+const isSign = (char: string | undefined): boolean => char !== undefined && (OTHER_SIGNS.has(char) || MINUS_SIGNS.has(char));
 
 /** The code point at `at` as a string ("" past the end). */
 function codePointAt(text: string, at: number): string {
@@ -71,14 +76,38 @@ function krStartsAt(text: string, at: number): boolean {
   return !LETTER_OR_NUMERIC_AT_END.test(text.slice(0, at)) && wordEndsAt(text, at, 'kr');
 }
 
+/**
+ * Word units after a number, longest first, each matched as a whole word
+ * without case. Besides the units format.ts writes, the magnitudes and
+ * currency words a model might put beside a slot («{{x.egen}} mrd.»), so a
+ * number with one is one token that crosses the slot's edge (review R8).
+ */
+const WORD_UNITS: readonly (readonly [string, NumberUnit])[] = [
+  ['promille', '‰'],
+  ['kroner', 'kroner'],
+  ['dager', 'dager'],
+  ['mnok', 'MNOK'],
+  ['nok', 'NOK'],
+  ['mill.', 'mill'],
+  ['mill', 'mill'],
+  ['mrd.', 'mrd'],
+  ['mrd', 'mrd'],
+  ['pp', 'pp'],
+  ['kr', 'kr'],
+];
+
 /** The unit at `at`, and how many characters it takes; null when none stands there. */
 function unitAt(text: string, at: number): { readonly unit: NumberUnit; readonly length: number } | null {
-  if (text.slice(at, at + 5).toLocaleLowerCase('nb') === 'mill.' && GROUP_SEPARATORS.has(text[at + 5] ?? '') && wordEndsAt(text, at + 6, 'kr')) {
-    return { unit: 'mill. kr', length: 8 };
+  for (const magnitude of ['mill.', 'mrd.'] as const) {
+    const after = at + magnitude.length;
+    if (text.slice(at, after).toLocaleLowerCase('nb') === magnitude && GROUP_SEPARATORS.has(text[after] ?? '') && wordEndsAt(text, after + 1, 'kr')) {
+      return { unit: magnitude === 'mill.' ? 'mill. kr' : 'mrd. kr', length: magnitude.length + 3 };
+    }
   }
   if (text[at] === '%') return { unit: '%', length: 1 };
-  for (const unit of ['pp', 'dager', 'kr'] as const) {
-    if (wordEndsAt(text, at, unit)) return { unit, length: unit.length };
+  if (text[at] === '‰') return { unit: '‰', length: 1 };
+  for (const [word, unit] of WORD_UNITS) {
+    if (wordEndsAt(text, at, word)) return { unit, length: word.length };
   }
   return null;
 }

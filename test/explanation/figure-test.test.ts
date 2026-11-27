@@ -229,3 +229,22 @@ describe('a malformed template gives a reason and never throws (Spec Change Log,
     expect(figureTest(row, ANALYSIS, 'demo')).toEqual(fails(reason));
   });
 });
+
+describe('review R8–R10: what sits beside a slot, and text in another normal form', () => {
+  it.each([
+    ['«mrd.» after a unitless slot', 'Omløpshastigheten er {{oml.egen}} mrd.'],
+    ['«mill» after a unitless slot', 'Omløpshastigheten er {{oml.egen}} mill i året.'],
+    ['«MNOK» after a unitless slot', 'Omløpshastigheten er {{oml.egen}} MNOK.'],
+    ['«promille» after a unitless slot', 'Omløpshastigheten er {{oml.egen}} promille.'],
+    ['an en dash before a gap slot', 'Gapet er –{{driftsmargin.gap}} per år.'],
+    ['«±» before a gap slot', 'Gapet er ±{{driftsmargin.gap}} per år.'],
+  ])('a magnitude or sign beside a slot crosses its edge: %s', (_label, template) => {
+    expect(check(template)).toEqual(fails('number_across_slot'));
+  });
+
+  it('a number word in NFD form is still refused', () => {
+    const nfd = 'åtte'.normalize('NFD');
+    expect(nfd).not.toBe('åtte');
+    expect(check(`Det er ${nfd} gap, og driftsmarginen er {{driftsmargin.egen}}.`)).toEqual(fails('number_word'));
+  });
+});

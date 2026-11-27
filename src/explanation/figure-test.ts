@@ -206,10 +206,12 @@ export function figureTest(
     return fail('number_across_slot');
   }
 
-  // Words and phrases the model wrote, read outside every slot.
-  const words = outside.flatMap((text) => text.toLocaleLowerCase('nb').split(/[^\p{L}]+/u));
+  // Words and phrases the model wrote, read outside every slot, in NFC, so «åtte» written with a
+  // combining ring is «åtte» (review R10).
+  const written = outside.map((text) => text.normalize('NFC'));
+  const words = written.flatMap((text) => text.toLocaleLowerCase('nb').split(/[^\p{L}]+/u));
   if (words.some((word) => NUMBER_WORD_SET.has(word))) return fail('number_word');
-  if (outside.some((text) => DIRECTION_PHRASE.test(text))) return fail('direction_outside_slot');
+  if (written.some((text) => DIRECTION_PHRASE.test(text))) return fail('direction_outside_slot');
   // Last: parseTemplate's own checks (a brace left over, the placement rule, repeated slot words, a digit outside a slot).
   if (parseTemplate(template, analysis.slots).kind === 'refused') return fail('template_refused');
   return { kind: 'pass' };

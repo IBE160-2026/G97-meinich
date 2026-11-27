@@ -75,7 +75,7 @@ describe('ranges, groups and words', () => {
   });
 
   it('a word unit is a unit only as a whole word', () => {
-    expect(read('5 kroner')).toEqual([number('5', '5', null)]);
+    expect(read('5 kronerne')).toEqual([number('5', '5', null)]);
     expect(read('5 dagers frist')).toEqual([number('5', '5', null)]);
     expect(read('i 5 ppm')).toEqual([number('5', '5', null)]);
   });
@@ -87,6 +87,41 @@ describe('ranges, groups and words', () => {
   it('text with no number reads as nothing', () => {
     expect(read('Driftsmarginen ligger under medianen, i prosent.')).toEqual([]);
     expect(read('kr og \u2212 og %')).toEqual([]);
+  });
+});
+
+describe('magnitudes and currency words beside a number are its unit (review R8)', () => {
+  it.each([
+    ['mrd.', '5 mrd.', 'mrd'],
+    ['mrd', '5 mrd', 'mrd'],
+    ['mill', '5 mill', 'mill'],
+    ['mill.', '5 mill.', 'mill'],
+    ['mrd. kr', `5 mrd.${NBSP}kr`, 'mrd. kr'],
+    ['MNOK', '5 MNOK', 'MNOK'],
+    ['NOK', '5 NOK', 'NOK'],
+    ['nok, in lower case', '5 nok', 'NOK'],
+    ['kroner', '5 kroner', 'kroner'],
+    ['‰', '5 ‰', '‰'],
+    ['promille', '5 promille', '‰'],
+    ['Promille, capitalised', '5 Promille', '‰'],
+  ])('%s: «%s» is one token with its unit', (_label, written, unit) => {
+    expect(read(written)).toEqual([number(written, '5', unit)]);
+  });
+
+  it('only as a whole word: «millioner» and «nokså» are no unit', () => {
+    expect(read('5 millioner')).toEqual([number('5', '5', null)]);
+    expect(read('5 nokså')).toEqual([number('5', '5', null)]);
+  });
+});
+
+describe('an en dash or «±» before a digit is a sign (review R9)', () => {
+  it('right before a digit, with no digit before it', () => {
+    expect(read('fra –5 til 3')).toEqual([number('–5', '-5', null), number('3', '3', null)]);
+    expect(read('±5 kr')).toEqual([number('±5 kr', '5', 'kr')]);
+  });
+
+  it('between two digits an en dash is still a range', () => {
+    expect(read('18–49')).toEqual([number('18', '18', null), number('49', '49', null)]);
   });
 });
 

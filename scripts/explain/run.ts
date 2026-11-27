@@ -10,11 +10,20 @@
 //   EmptyReason (decision "Empty peer group").
 // - A sample is drawn outside the labelled set, by a digest, until it holds
 //   `size` subjects with a peer group; its rows are marked `sample`.
-// - The ceiling (high input, MAX_TOKENS of output on every request) above
-//   --max-usd refuses with nothing sent. The model is reached only after
-//   that check, through the injected factory, which throws without a key.
-// - A response is stored only as a template that `parseTemplate` accepts;
-//   anything else is a failed row with its reason in the run record, and a
+// - The ceiling over all attempts (MAX_ATTEMPTS times one send's: high
+//   input, MAX_TOKENS of output on every request) above --max-usd refuses
+//   with nothing sent, checked once before the first request (Story 4.2,
+//   decision 7). One send covers every company the run may send: the new
+//   work and the companies of a batch an interrupted run left pending. The
+//   model is reached only after that check, through the injected factory,
+//   which throws without a key.
+// - A response is stored only as a template that `parseTemplate` accepts
+//   and the figure test (src/explanation/figure-test.ts) passes. A refused
+//   template or a text cut at max_tokens is sent again, in a new batch of
+//   only those companies, up to MAX_ATTEMPTS sends in all; only after its
+//   last attempt is it a failed row, with its reason in the run record. A
+//   missing result, a changed analysis or another failed response is
+//   failed at once. A resumed batch is attempt 1 (no attempt is stored). A
 //   billed response's tokens are counted either way.
 import type { ExplanationAnalysis, ExplanationPayload } from '../../src/analysis/explanation-payload.ts';
 import { Decimal } from '../../src/engine/decimal.ts';
@@ -34,7 +43,8 @@ import {
   sampleOrder,
   wordingCounts,
 } from './plan.ts';
-import { MODEL_ID, fillTemplate, parseTemplate, promptHash } from './request.ts';
+import { figureTest } from '../../src/explanation/figure-test.ts';
+import { MAX_ATTEMPTS, MODEL_ID, fillTemplate, parseTemplate, promptHash } from './request.ts';
 import { t } from '../../src/messages/index.ts';
 
 /** A subject's default analysis, as the store computes it. */
@@ -95,7 +105,10 @@ export type Counts = {
   empty: Record<string, number>;
   /** Subjects with no SELSKAP filing: no peer group, no call. */
   no_peer_group: number;
+  /** Requests sent, over every attempt. */
   sent: number;
+  /** Companies sent per attempt, attempt 1 first: [n, …] (decision 7). */
+  attempts: number[];
   explained: number;
   failed: number;
   /** Failed rows by reason: a refused template's or the response's. */
@@ -117,6 +130,7 @@ const emptyCounts = (plan: boolean): Counts => ({
   empty: {},
   no_peer_group: 0,
   sent: 0,
+  attempts: [],
   explained: 0,
   failed: 0,
   failure_reasons: {},
@@ -163,7 +177,19 @@ async function workOf(store: Store, options: Options, counts: Counts) {
   counts.unchanged = work.unchanged;
   counts.pending = work.pending;
   counts.wording = wordingCounts(work.send.map((item) => item.analysis));
-  return { work, plan: costPlan(work.send.map((item) => item.analysis)) };
+  const pending = await pendingBatches(store);
+  // A pending company whose analysis still holds may be sent again after its batch (attempt 1).
+  const resumable = [...pending.values()].flatMap((batch) => [...batch.values()]).flatMap((item) => (item.analysis === null ? [] : [item.analysis]));
+  const oneSend = costPlan([...work.send.map((item) => item.analysis), ...resumable]).ceiling;
+  return {
+    work,
+    pending,
+    plan: costPlan(work.send.map((item) => item.analysis)),
+    /** One send's ceiling: every company the run may send, at max_tokens. */
+    oneSend,
+    /** The most a run can spend: MAX_ATTEMPTS sends of every one (decision 7). */
+    allAttempts: oneSend.usd.mul(MAX_ATTEMPTS),
+  };
 }
 
 const millions = (n: number) => new Decimal(n).div(1_000_000).toFixed(4);
@@ -191,15 +217,16 @@ async function recorded<T>(store: Store, now: () => Date, counts: Counts, failur
 export async function planLines(store: Store, options: Options, now: () => Date = () => new Date()): Promise<string[]> {
   const counts = emptyCounts(true);
   return recorded(store, now, counts, [], async () => {
-    const { work, plan } = await workOf(store, options, counts);
-    const name = options.selection.kind === 'sample' ? `sample of ${options.selection.size}, drawn outside the labelled set` : 'every AS in a covered industry';
+    const { work, plan, oneSend, allAttempts } = await workOf(store, options, counts);
+    const name =options.selection.kind === 'sample' ? `sample of ${options.selection.size}, drawn outside the labelled set` : 'every AS in a covered industry';
     return [
       `explain plan (${name}), nothing sent, no explanation written. Model ${MODEL_ID}, Batch API, $${PRICE_PER_MTOK.input.toString()} in / $${PRICE_PER_MTOK.output.toString()} out per MTok (read ${PRICE_DATE}).`,
       `  subjects ${counts.subjects}: with a peer group ${counts.with_peer_group}; empty group, no call: ${tally(counts.empty)}; no filing, no peer group ${counts.no_peer_group}`,
       `  would send ${work.send.length}; unchanged ${work.unchanged}; pending ${work.pending}`,
       planLine('central', plan.central),
       planLine('high', plan.high),
-      planLine('ceiling (max_tokens on every request)', plan.ceiling),
+      planLine('ceiling of one send (max_tokens on every request)', oneSend),
+      `  ceiling over all ${MAX_ATTEMPTS} attempts, checked against --max-usd: ${dollars(allAttempts)}`,
       `  direction words: ${words(counts.wording.direction)}`,
       `  rank words: ${words(counts.wording.rank)}`,
     ];
@@ -231,18 +258,33 @@ type Collected = { readonly orgnr: string; readonly filled: string };
 /** A refused template's text and reason: printed by a sample run, never stored, never with its orgnr. */
 type Refused = { readonly reason: string; readonly text: string };
 
+/** A company to send again: its current analysis and whether its row is a sample's. */
+type Resend = { readonly orgnr: string; readonly analysis: ExplanationAnalysis; readonly sample: boolean };
+
+/** Whether a refusal is sent again before its last attempt: a refused template or a text cut at max_tokens (decision 7). */
+const RESENT_RESPONSE_FAILURES: ReadonlySet<string> = new Set(['stop_max_tokens']);
+
+/**
+ * Reads one batch's results and stores what is final: an explained row, or
+ * a failed one. A company refused before its last attempt (`attempt` <
+ * MAX_ATTEMPTS) for a reason that is sent again is not stored; it is
+ * returned, to go in the next attempt's batch, its row left pending.
+ */
 async function collect(
   deps: Deps,
   model: ModelClient<ExplanationPayload>,
   batchId: string,
   items: ReadonlyMap<string, Pending>,
   dataset: 'demo' | 'full',
+  attempt: number,
   run: { readonly counts: Counts; readonly failures: Failure[]; readonly examples: Collected[]; readonly refused: Refused[] },
-): Promise<void> {
+): Promise<Resend[]> {
   const { counts, failures } = run;
   while (!(await model.ended(batchId))) await deps.sleep(POLL_MS);
   const rows: ExplanationRow[] = [];
+  const resend: Resend[] = [];
   const seen = new Set<string>();
+  const last = attempt >= MAX_ATTEMPTS;
   const row = (orgnr: string, item: Pending, template: { readonly text: string; readonly slotIds: readonly string[] } | null): ExplanationRow => ({
     orgnr,
     status: template === null ? 'failed' : 'explained',
@@ -263,6 +305,15 @@ async function collect(
     failures.push({ orgnr, reason });
     rows.push(row(orgnr, item, null));
   };
+  /** A refusal that is sent again: before the last attempt it goes in the next batch; at the last it is failed. */
+  const refuse = (orgnr: string, item: Pending, analysis: ExplanationAnalysis, reason: string, text: string | null) => {
+    if (!last) {
+      resend.push({ orgnr, analysis, sample: item.sample });
+      return;
+    }
+    fail(orgnr, item, reason);
+    if (text !== null) run.refused.push({ reason, text });
+  };
   const apply = (result: BatchResult) => {
     const item = items.get(result.orgnr);
     if (item === undefined) throw new Error('the batch returned a company it was not asked about');
@@ -271,7 +322,11 @@ async function collect(
       // A response that stopped early was billed: its tokens count (deferred entry of PR #54).
       counts.input_tokens += result.outcome.usage?.inputTokens ?? 0;
       counts.output_tokens += result.outcome.usage?.outputTokens ?? 0;
-      fail(result.orgnr, item, result.outcome.reason);
+      if (item.analysis !== null && RESENT_RESPONSE_FAILURES.has(result.outcome.reason)) {
+        refuse(result.orgnr, item, item.analysis, result.outcome.reason, null);
+      } else {
+        fail(result.orgnr, item, result.outcome.reason);
+      }
       return;
     }
     counts.input_tokens += result.outcome.inputTokens;
@@ -280,19 +335,28 @@ async function collect(
       fail(result.orgnr, item, 'analysis_changed');
       return;
     }
-    const template = parseTemplate(result.outcome.text, item.analysis.slots);
+    const text = result.outcome.text;
+    const template = parseTemplate(text, item.analysis.slots);
     if (template.kind === 'refused') {
-      fail(result.orgnr, item, template.reason);
-      run.refused.push({ reason: template.reason, text: result.outcome.text });
+      refuse(result.orgnr, item, item.analysis, template.reason, text);
+      return;
+    }
+    // The figure test on the row as it would be stored: every number the engine's, at its slot's place.
+    const stored = row(result.orgnr, item, { text: template.template, slotIds: template.slotIds });
+    const figures = figureTest(stored, item.analysis, dataset);
+    if (figures.kind === 'fail') {
+      refuse(result.orgnr, item, item.analysis, figures.reason, text);
       return;
     }
     counts.explained += 1;
-    rows.push(row(result.orgnr, item, { text: template.template, slotIds: template.slotIds }));
+    rows.push(stored);
     run.examples.push({ orgnr: result.orgnr, filled: fillTemplate(template.template, item.analysis.slots) });
   };
   for await (const result of model.results(batchId)) apply(result);
+  // A missing result is failed at once, at any attempt.
   for (const [orgnr, item] of items) if (!seen.has(orgnr)) fail(orgnr, item, 'no_result_in_batch');
   await deps.store.write(rows);
+  return resend;
 }
 
 /** The batches an interrupted run left pending, each checked against the analysis as it is now. */
@@ -329,87 +393,122 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
   return recorded(store, deps.now, counts, failures, async () => {
     const dataset = await store.dataset();
     if (dataset === null) throw new Refusal('no dataset is loaded; run `pnpm seed` first');
-    const { work, plan } = await workOf(store, options, counts);
-    if (plan.ceiling.usd.gt(maxUsd)) {
-      throw new Refusal(`the ceiling ${dollars(plan.ceiling.usd)} is above --max-usd ${maxUsd.toString()}; nothing sent`);
+    const { work, pending, oneSend, allAttempts } = await workOf(store, options, counts);
+    // Once, before anything is sent: the most this run can spend, every company sent MAX_ATTEMPTS times (decision 7).
+    if (allAttempts.gt(maxUsd)) {
+      throw new Refusal(
+        `the ceiling over all ${MAX_ATTEMPTS} attempts ${dollars(allAttempts)} (one send ${dollars(oneSend.usd)}) is above --max-usd ${maxUsd.toString()}; nothing sent`,
+      );
     }
-    const pending = await pendingBatches(store);
     if (work.send.length === 0 && pending.size === 0) {
       log(`explain: nothing to send; unchanged ${counts.unchanged}`);
       return 0;
     }
     const model = deps.model();
-    for (const [batchId, items] of pending) await collect(deps, model, batchId, items, dataset, { counts, failures, examples, refused });
+    const run = { counts, failures, examples, refused };
     const sample = options.selection.kind === 'sample';
-    if (work.send.length > 0) {
-      const batchId = await model.submit(work.send.map(({ orgnr, analysis }) => ({ orgnr, input: analysis.payload })));
-      // Before any row is written: a stop here must not lose a paid batch. The id names no company.
-      log(`explain: batch submitted, id ${batchId}, ${work.send.length} requests`);
-      counts.sent = work.send.length;
-      const at = deps.now();
-      await store.write(
-        work.send.map(({ orgnr, analysis }) => ({
-          orgnr,
-          status: 'pending',
-          template: null,
-          slot_ids: null,
-          filing_year: analysis.filingYear,
-          analysis_digest: analysis.digest,
-          prompt_hash: PROMPT.promptHash,
-          model_id: PROMPT.modelId,
-          dataset,
-          sample,
-          batch_id: batchId,
-          generated_at: at,
-        })),
-      );
-      const items = new Map(
-        work.send.map(({ orgnr, analysis }) => [
-          orgnr,
-          { analysis, digest: analysis.digest, filingYear: analysis.filingYear, ...PROMPT, sample } satisfies Pending,
-        ]),
-      );
-      await collect(deps, model, batchId, items, dataset, { counts, failures, examples, refused });
+    // A batch an interrupted run left pending is attempt 1 of its companies: no attempt is stored.
+    let next: Resend[] = [];
+    for (const [batchId, items] of pending) next.push(...(await collect(deps, model, batchId, items, dataset, 1, run)));
+    let current: Resend[] = work.send.map(({ orgnr, analysis }) => ({ orgnr, analysis, sample }));
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+      counts.attempts.push(current.length);
+      if (current.length > 0) next.push(...(await send(deps, model, current, dataset, attempt, run)));
+      if (next.length === 0) break;
+      current = next;
+      next = [];
     }
-    log(`explain: sent ${counts.sent}; explained ${counts.explained}; failed ${counts.failed} (${tally(counts.failure_reasons)}); unchanged ${counts.unchanged}`);
+    log(
+      `explain: sent ${counts.sent} (per attempt ${counts.attempts.join(', ')}); explained ${counts.explained}; failed ${counts.failed} (${tally(counts.failure_reasons)}); unchanged ${counts.unchanged}`,
+    );
     log(`explain: ${counts.input_tokens} tokens in, ${counts.output_tokens} tokens out, thinking included`);
     // A sample's report shows a few texts as a reader would see them; never its orgnrs.
     if (sample) for (const example of examples.slice(0, SAMPLE_EXAMPLES)) log(`explain: example: ${example.filled}`);
-    // And every refused text with its reason, so a sample explains itself; on one line, as the model wrote it.
+    // And every finally refused text with its reason, so a sample explains itself; on one line, as the model wrote it.
     if (sample) for (const entry of refused) log(`explain: refused (${entry.reason}): ${JSON.stringify(entry.text)}`);
     return counts.failed > 0 ? 1 : 0;
   });
 }
 
+/** One attempt: a batch of `companies`, written pending before the wait, then collected. Returns those to send again. */
+async function send(
+  deps: Deps,
+  model: ModelClient<ExplanationPayload>,
+  companies: readonly Resend[],
+  dataset: 'demo' | 'full',
+  attempt: number,
+  run: Parameters<typeof collect>[6],
+): Promise<Resend[]> {
+  const batchId = await model.submit(companies.map(({ orgnr, analysis }) => ({ orgnr, input: analysis.payload })));
+  // Before any row is written: a stop here must not lose a paid batch. The id names no company.
+  deps.log(`explain: batch submitted, id ${batchId}, ${companies.length} requests, attempt ${attempt} of ${MAX_ATTEMPTS}`);
+  run.counts.sent += companies.length;
+  const at = deps.now();
+  await deps.store.write(
+    companies.map(({ orgnr, analysis, sample }) => ({
+      orgnr,
+      status: 'pending',
+      template: null,
+      slot_ids: null,
+      filing_year: analysis.filingYear,
+      analysis_digest: analysis.digest,
+      prompt_hash: PROMPT.promptHash,
+      model_id: PROMPT.modelId,
+      dataset,
+      sample,
+      batch_id: batchId,
+      generated_at: at,
+    })),
+  );
+  const items = new Map(
+    companies.map(({ orgnr, analysis, sample }) => [
+      orgnr,
+      { analysis, digest: analysis.digest, filingYear: analysis.filingYear, ...PROMPT, sample } satisfies Pending,
+    ]),
+  );
+  return collect(deps, model, batchId, items, dataset, attempt, run);
+}
+
 /**
  * Test mode (AGENTS.md "Peerless runs without our keys"): a model client
  * that answers from stored batch responses, keyed by custom_id, through the
- * real client's reduction (`toBatchResult`). A request with no stored
- * response gets no result.
+ * real client's reduction (`toBatchResult`). A company may have several
+ * stored responses, one per send in order, the last repeated; a request
+ * with no stored response gets no result.
  */
 export function storedResponses(
   entries: readonly unknown[],
 ): ModelClient<ExplanationPayload> & { readonly submitted: readonly (readonly BatchRequest<ExplanationPayload>[])[] } {
-  const byOrgnr = new Map(
-    entries.map((entry) => {
-      const id = (entry as { custom_id?: unknown }).custom_id;
-      if (typeof id !== 'string') throw new TypeError('a stored response has no custom_id');
-      return [id, entry as Parameters<typeof toBatchResult>[0]];
-    }),
-  );
+  type Entry = Parameters<typeof toBatchResult>[0];
+  const byOrgnr = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    const id = (entry as { custom_id?: unknown }).custom_id;
+    if (typeof id !== 'string') throw new TypeError('a stored response has no custom_id');
+    byOrgnr.set(id, [...(byOrgnr.get(id) ?? []), entry as Entry]);
+  }
   const submitted: BatchRequest<ExplanationPayload>[][] = [];
+  // Per batch, which of its company's stored responses each request gets: the n-th send of a company
+  // gets its n-th response, or its last when it has fewer (decision 7's attempts).
+  const answers: (Entry | undefined)[][] = [];
+  const sends = new Map<string, number>();
   return {
     submitted,
     submit(requests) {
       submitted.push([...requests]);
+      answers.push(
+        requests.map((request) => {
+          const stored = byOrgnr.get(request.orgnr) ?? [];
+          const n = sends.get(request.orgnr) ?? 0;
+          sends.set(request.orgnr, n + 1);
+          return stored[Math.min(n, stored.length - 1)];
+        }),
+      );
       return Promise.resolve(`stored-batch-${submitted.length}`);
     },
     ended: () => Promise.resolve(true),
     async *results(batchId) {
       await Promise.resolve();
-      const requests = submitted[Number(batchId.replace('stored-batch-', '')) - 1] ?? [];
-      for (const request of requests) {
-        const entry = byOrgnr.get(request.orgnr);
+      for (const entry of answers[Number(batchId.replace('stored-batch-', '')) - 1] ?? []) {
         if (entry !== undefined) yield toBatchResult(entry);
       }
     },

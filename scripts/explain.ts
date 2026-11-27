@@ -9,10 +9,12 @@
 //   pnpm explain --plan --all
 //   pnpm explain --sample 20 --max-usd 0.05       a real run; needs the key and Meinich's yes to the ceiling
 //
-// A real run refuses when its ceiling is above --max-usd. Prints totals
-// only, never a company; a sample run also prints three of its texts with
-// the slots filled in, and each refused text with its reason, for its
-// report (a refused text is never stored). The full run is Story 4.3's, after
+// A real run refuses when its ceiling over all MAX_ATTEMPTS attempts
+// (scripts/explain/request.ts) is above --max-usd; --plan prints that
+// ceiling and one send's. Prints totals only, never a company; a sample run
+// also prints three of its texts with the slots filled in, and each text
+// refused at its last attempt with its reason, for its report (a refused
+// text is never stored). The full run is Story 4.3's, after
 // the figure and phrase tests guard it.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

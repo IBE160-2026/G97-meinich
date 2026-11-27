@@ -578,7 +578,8 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(1);
     // The left batch was attempt 1; attempts 2 and 3 are new batches of this run.
     expect(model.submitted).toHaveLength(MAX_ATTEMPTS - 1);
-    expect(runs[0]?.counts?.attempts).toEqual([0, 1, 1]);
+    // Attempt 1 counts the resumed company, whose left batch was its first send.
+    expect(runs[0]?.counts?.attempts).toEqual([1, 1, 1]);
     expect(runs[0]?.failures).toEqual([{ orgnr: DIGIT, reason: 'digit_outside_slot' }]);
   });
 
@@ -617,5 +618,20 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     expect(oneSendLines[0]?.endsWith(dollars(oneSend))).toBe(true);
     expect(lines).toContain(`  ceiling over all 3 attempts, checked against --max-usd: ${dollars(oneSend.mul(MAX_ATTEMPTS))}`);
     expect(runs[0]?.counts).toMatchObject({ plan: true, sent: 0, attempts: [] });
+  });
+});
+
+describe('a retried sample company keeps its sample flag (review R3)', () => {
+  it('the pending rows of attempts 2 and 3 and the final row are sample rows', async () => {
+    const { store, rows } = fakeStore({ [RETRIED]: explaining() });
+    const model = storedResponses(RESPONSES);
+    const flags: (boolean | undefined)[] = [];
+    const watched = { ...model, ended: () => (flags.push(rows.get(RETRIED)?.sample), Promise.resolve(true)) };
+    const sample: Options = { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() };
+    expect(await runExplain(deps(store, () => watched), sample, CAP)).toBe(0);
+    expect(model.submitted).toHaveLength(MAX_ATTEMPTS);
+    // One pending write before each attempt's batch is read: attempts 1, 2 and 3.
+    expect(flags).toEqual([true, true, true]);
+    expect(rows.get(RETRIED)).toMatchObject({ status: 'explained', sample: true });
   });
 });

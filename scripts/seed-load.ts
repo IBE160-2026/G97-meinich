@@ -152,7 +152,7 @@ export type Withheld = { readonly orgnr: string; readonly reason: FigureTestReas
 /** The stderr line for a withheld explanation: orgnr and reason only, never its text (decision 8). */
 export const withheldLine = (entry: Withheld): string => `seed: explanation withheld, not loaded: ${entry.orgnr} (${entry.reason})`;
 
-export type LoadResult ={ readonly explanationsLoaded: number; readonly withheld: readonly Withheld[] };
+export type LoadResult = { readonly explanationsLoaded: number; readonly withheld: readonly Withheld[] };
 
 const EXPLANATION_TABLE = 'explanation';
 const EXPLANATION_FILE = `${EXPLANATION_TABLE}.csv`;

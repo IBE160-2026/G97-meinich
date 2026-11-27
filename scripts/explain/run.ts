@@ -107,7 +107,7 @@ export type Counts = {
   no_peer_group: number;
   /** Requests sent, over every attempt. */
   sent: number;
-  /** Companies sent per attempt, attempt 1 first: [n, …] (decision 7). */
+  /** Companies per attempt, attempt 1 first: [n, …] (decision 7). Attempt 1 includes the companies of a resumed batch. */
   attempts: number[];
   explained: number;
   failed: number;
@@ -218,7 +218,7 @@ export async function planLines(store: Store, options: Options, now: () => Date 
   const counts = emptyCounts(true);
   return recorded(store, now, counts, [], async () => {
     const { work, plan, oneSend, allAttempts } = await workOf(store, options, counts);
-    const name =options.selection.kind === 'sample' ? `sample of ${options.selection.size}, drawn outside the labelled set` : 'every AS in a covered industry';
+    const name = options.selection.kind === 'sample' ? `sample of ${options.selection.size}, drawn outside the labelled set` : 'every AS in a covered industry';
     return [
       `explain plan (${name}), nothing sent, no explanation written. Model ${MODEL_ID}, Batch API, $${PRICE_PER_MTOK.input.toString()} in / $${PRICE_PER_MTOK.output.toString()} out per MTok (read ${PRICE_DATE}).`,
       `  subjects ${counts.subjects}: with a peer group ${counts.with_peer_group}; empty group, no call: ${tally(counts.empty)}; no filing, no peer group ${counts.no_peer_group}`,
@@ -409,10 +409,12 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
     const sample = options.selection.kind === 'sample';
     // A batch an interrupted run left pending is attempt 1 of its companies: no attempt is stored.
     let next: Resend[] = [];
+    // Attempt 1 counts the resumed companies too: their batch was their first send.
+    const resumed = [...pending.values()].reduce((sum, items) => sum + items.size, 0);
     for (const [batchId, items] of pending) next.push(...(await collect(deps, model, batchId, items, dataset, 1, run)));
     let current: Resend[] = work.send.map(({ orgnr, analysis }) => ({ orgnr, analysis, sample }));
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-      counts.attempts.push(current.length);
+      counts.attempts.push(current.length + (attempt === 1 ? resumed : 0));
       if (current.length > 0) next.push(...(await send(deps, model, current, dataset, attempt, run)));
       if (next.length === 0) break;
       current = next;

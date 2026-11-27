@@ -94,13 +94,14 @@ context:
   5. `filing_year_mismatch` (the row's `filing_year` against the analysis and the `aar` slot's value)
   6. `slot_not_in_analysis`
   7. `slot_ids_mismatch`
-  8. `template_refused`
-  9. `slot_value_mismatch` (decision 12)
-  10. `unreadable_number`
-  11. `number_outside_slot`
-  12. `number_across_slot`
-  13. `number_word`
-  14. `direction_outside_slot`
+  8. `slot_value_mismatch` (decision 12)
+  9. `unreadable_number`
+  10. `number_outside_slot`
+  11. `number_across_slot`
+  12. `number_word`
+  13. `direction_outside_slot`
+  14. `template_refused` (last: Spec Change Log, 2026-11-27)
+- **`figureTest` takes no argument that changes which checks run.** A malformed template gives a reason and never throws.
 - **A slot's value** is read in its unit, at the precision of decision 12's table:
   - a figure's own value, median and best quartile in `KEY_FIGURE_ROWS[key].unit`;
   - `plassering` in percent, 0–100;
@@ -211,6 +212,8 @@ context:
 ## Implementation Notes
 
 ## Spec Change Log
+
+- **2026-11-27, Meinich:** `template_refused` moved last in the order. Before the move, `parseTemplate`'s digit check made `number_outside_slot` and `unreadable_number` for `\p{Nd}` unreachable with the real code. Found by the implementation subagent. The hook `options.parseTemplate` is rejected as a weakening and removed in its own commit. A test shows that `figureTest` gives a reason, and never throws, for each of these malformed templates: «{{», «}}», «{{a», «{{}}», «{{{a}}}», «{{a.gap}}}» and an empty string. Each expected reason is in a hand-written table.
 
 ## Review Triage Log
 

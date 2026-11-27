@@ -217,6 +217,38 @@ context:
 
 ## Review Triage Log
 
+### Review of the diff from `5341057` (2026-11-27)
+
+Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG). The BMAD session checked each finding against the code before its verdict.
+
+| # | Layer | Finding | Verdict | Route |
+|---|---|---|---|---|
+| R1 | VG | the `antall` slot's grouping is pinned by no test: with `String(...)` back in `explanation-payload.ts`, or at a view site other than the header, every test passes; the `resolved:` line in `deferred-work.md` cites tests that do not reach the slot | medium | patch: a payload test with 1 036 peers, a view test with a count ≥ 1 000, and the `resolved:` line corrected |
+| R2 | BH | no rendered page shows a grouped count (the demo groups are under 1 000) | low | patch, with R1: the view-level unit test |
+| R3 | VG | a retried company's `sample` flag is not asserted on attempts 2 and 3 | medium | patch: a sample-mode retry test |
+| R4 | VG | the loader's dataset check is not tested through the loader | medium | patch: "a row from another dataset is withheld" |
+| R5 | VG | the real payload's days, turnover, kroner-unit and `mangler.dokument` slots never meet `figureTest`, so a drift in `key-figure-rows.ts` would refuse whole classes of text unseen | medium | patch: every real slot of demo A and B through `figureTest` |
+| R6 | BH | a payload fault (`slot_value_mismatch`, digest, year or dataset) is sent again as if the model were at fault | low | reject: decision 7 resends every figure-test refusal; R5's test catches the payload faults in CI before any run |
+| R7 | BH, VG | `moduleRunnerCheck`, the CLI's real path, is run by no test | medium | patch: a test that `moduleRunnerCheck(root)()` resolves both functions |
+| R8 | EC | a magnitude after a unitless slot («{{x.egen}} mrd.», «mill», «MNOK», «‰») reads as the slot's number | medium | patch: the parser reads these as units, so the token crosses the slot's edge |
+| R9 | EC | an en dash or «±» right before a slot («–{{x.gap}}») is read as no sign, though a reader sees a minus | medium | patch: an en dash or «±» with no digit before it and a digit after it is a sign |
+| R10 | EC | text in NFD («åtte» with a combining ring) splits into letters and slips past the number words | low | patch: NFC before the word and phrase checks |
+| R11 | EC, BH | `counts.attempts[0]` leaves out the resumed companies | low | patch: they count at attempt 1 |
+| R12 | BH | formatting slips: `const name =options…` (`run.ts`), `export type LoadResult ={` (`seed-load.ts`) | low | patch |
+| R13 | BH | the known-good set holds six texts; templates `parseTemplate` accepted in 4.1 are not replayed | medium | patch: the stored templates in the 4.1 session file, as templates, with hand-made values |
+| R14 | BH, EC | compound and inflected number words pass: «tjuetre», «tohundre», «trettifem», «dobbelte», «doblet», «halvert», «tredjedel», «dusin» | medium | intent gap: decision 4's list is Meinich's; put to him (a word that decomposes wholly into listed words, plus the inflections) |
+| R15 | BH | after a withheld row, `pnpm seed:export` cannot write `explanation.csv` back unchanged, and `parseCsv` maps `""` to NULL as COPY would not | medium | defer: Story 5.5 lifts `WHERE false` and owns the export's rule and round trip |
+| R16 | BH | `DIRECTION_PHRASE` matches only the three phrases («over median», «under snittet» pass) | low | defer: decision 3 sends the rest to 4.3's phrase test; the 4.3 entry gets these |
+| R17 | BH | an unknown `status` is withheld as `not_explained`; `dataset` is cast | low | reject: each is withheld and reported with its orgnr, not silent; a value that is neither tag fails `dataset_mismatch` |
+| R18 | EC | a malformed `filing_year` or `slot_ids` refuses the whole load | low | reject: a malformed seed file refuses, as the other loader checks do |
+| R19 | EC | `subjectAnalysis` throwing aborts the seed | false | reject: it throws only on an engine invariant, and a loud failure there is correct |
+| R20 | EC | a blank line in `explanation.csv` raises a field-count refusal | false | reject: the committed header-only file loads (`test/db/seed-explanations.test.ts` "the committed seed loads zero explanations"), so the trailing line break gives no row |
+| R21 | EC | a resumed run starts again at attempt 1, so a company can be sent more than three times across resumes | false | reject: decision 7 says a resumed run starts at attempt 1 |
+| R22 | EC | a stop between `collect` and `send` leaves rows pending on an ended batch | low | reject: the next run collects that batch and continues at attempt 1, as decision 7 allows |
+| R23 | BH | `request-path-client.test.ts` misses renamed imports, spread arguments, `src/proxy.ts` and other `src/server` modules | low | reject: no such call exists, and the test covers the decision's scope (`src/app`, `src/components`) |
+| R24 | BH | «every count through `formatCount`» is not enforced by lint; `String(MIN_PEERS)` remains | low | reject: `MIN_PEERS` is a fixed 10, not a counted value |
+| R25 | BH, VG | no session file or `docs/ai-log.md` entry on the branch | false | reject: the Docs task writes both after this review, before the PR |
+
 ## Design Notes
 
 **`format.ts` exports (28 before `formatCount`):**

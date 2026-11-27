@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import nb from '../src/messages/nb.json' with { type: 'json' };
-import { formatMillions } from '../src/engine/format.ts';
+import { formatCount, formatMillions } from '../src/engine/format.ts';
 import type { PeerDisplayRow } from '../src/analysis/peer-rows.ts';
 import { businessType } from '../src/engine/fingerprint.ts';
 import { matchBasis } from '../src/engine/peers.ts';
@@ -44,8 +44,8 @@ test.describe('the peer group (Story 1.7)', () => {
   // A peer only the widened band 1 keeps.
   const widenedOnly = pool1.find((peer) => !inBand0.has(peer.orgnr));
   const peerTable = (page: Page) => page.getByRole('region', { name: nb['peers.regionLabel'] }).locator('table');
-  const peersCount = (n: number) => nb['peers.count'].replace('{n}', String(n));
-  const headerCount = (n: number) => nb['analysis.peerCount'].replace('{n}', String(n));
+  const peersCount = (n: number) => nb['peers.count'].replace('{n}', formatCount(n));
+  const headerCount = (n: number) => nb['analysis.peerCount'].replace('{n}', formatCount(n));
 
   test('the seed gives demo A a group to test with', () => {
     expect(pool0.length).toBeGreaterThan(1);
@@ -161,8 +161,8 @@ test.describe('a covered AS that cannot have peers', () => {
       const aar = newestFiling(subject.orgnr ?? '').filing_year ?? '';
       const other = sentenceId === 'peers.noRevenue' ? 'peers.revenueNotStated' : 'peers.noRevenue';
       await page.goto(`/analyse/${subject.orgnr}/peers`);
-      await expect(page.getByTestId('company-meta')).toContainText(nb['analysis.peerCount'].replace('{n}', '0'));
-      await expect(page.getByTestId('peer-count')).toHaveText(nb['peers.count'].replace('{n}', '0'));
+      await expect(page.getByTestId('company-meta')).toContainText(nb['analysis.peerCount'].replace('{n}', formatCount(0)));
+      await expect(page.getByTestId('peer-count')).toHaveText(nb['peers.count'].replace('{n}', formatCount(0)));
       await expect(page.getByText(nb[sentenceId].replace('{aar}', aar))).toBeVisible();
       await expect(page.getByText(nb[other].replace('{aar}', aar))).toHaveCount(0);
       await expect(page.getByText(nb['peers.none'])).toHaveCount(0);
@@ -174,7 +174,7 @@ test.describe('a covered AS that cannot have peers', () => {
 
   test('a non-calendar year: "0 sammenlignbare" and the non-calendar sentence', async ({ page }) => {
     await page.goto(`/analyse/${nonCalendar.orgnr}/peers`);
-    await expect(page.getByTestId('company-meta')).toContainText(nb['analysis.peerCount'].replace('{n}', '0'));
+    await expect(page.getByTestId('company-meta')).toContainText(nb['analysis.peerCount'].replace('{n}', formatCount(0)));
     await expect(page.getByText(nb['peers.nonCalendar'])).toBeVisible();
     await expect(page.getByText(nb['peers.none'])).toHaveCount(0);
   });
@@ -278,9 +278,9 @@ test.describe('the Peers tab shows why (Story 2.7)', () => {
     await page.goto(`/analyse/${A.orgnr}/peers`);
     const stages = page.getByTestId('funnel-stage');
     await expect(stages).toHaveCount(3);
-    await expect(page.getByTestId('funnel-count')).toHaveText([counts.stage1, counts.stage2, counts.stage3.legalForm].map(String));
+    await expect(page.getByTestId('funnel-count')).toHaveText([counts.stage1, counts.stage2, counts.stage3.legalForm].map((n) => formatCount(n)));
     await expect(stages.nth(2)).toContainText(nb['peers.funnel.segment.legalForm']);
-    await expect(page.getByTestId('funnel-criterion-count')).toHaveText(String(counts.stage3.legalForm));
+    await expect(page.getByTestId('funnel-criterion-count')).toHaveText(formatCount(counts.stage3.legalForm));
     await expect(page.getByTestId('funnel-not-applied')).toHaveText(nb['peers.funnel.notApplied']);
     await expect(page.getByTestId('funnel-flagged')).toHaveCount(0);
     // Three columns side by side at desktop width.
@@ -372,7 +372,7 @@ test.describe('the Peers tab shows why (Story 2.7)', () => {
       await expect(visibleCards.first()).toContainText(rows[0]?.navn ?? '');
       // Demo A's group is larger than the first cards, so "Vis alle" is tested.
       expect(rows.length).toBeGreaterThan(PHONE_CARDS);
-      const more = page.getByRole('button', { name: nb['peers.showAll'].replace('{n}', String(rows.length)) });
+      const more = page.getByRole('button', { name: nb['peers.showAll'].replace('{n}', formatCount(rows.length)) });
       await more.focus();
       await page.keyboard.press('Enter');
       await expect(visibleCards).toHaveCount(rows.length);

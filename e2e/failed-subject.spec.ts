@@ -56,8 +56,8 @@ test('a failed subject keeps its tabs and peers, with the subline and no uncover
   await expect(page.getByText(nb['analysis.uncovered.kicker'])).toHaveCount(0);
   // A peer group of its own: the count is in the header, and the Peers tab lists them.
   const count = page.getByTestId('header-peer-count');
-  // At least one: a count that does not start with 0.
-  await expect(count).toHaveText(/^[1-9]\d* sammenlignbare$/);
+  // At least one: a count that does not start with 0, its thousands grouped by U+00A0 (formatCount).
+  await expect(count).toHaveText(/^[1-9]\d{0,2}(?:\u00a0\d{3})* sammenlignbare$/);
   await page.goto(`${base}/peers`);
   await expect(subline(page)).toHaveText(FAILED);
   await expect(page.getByText(nb['peers.funnel.heading'])).toBeVisible();

@@ -24,7 +24,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { PATH_CONTEXT } from '@/analysis/view';
 import { DEMO_COMPANIES } from '@/demo-companies';
-import { formatKommune, formatOrgnr } from '@/engine/format';
+import { formatCount, formatKommune, formatOrgnr } from '@/engine/format';
 import { classifySearchInput, type SearchInput } from '@/engine/orgnr';
 import { t, type MessageId } from '@/messages';
 import { industryNamed } from '@/messages/industry';
@@ -464,7 +464,7 @@ export function SearchField({ variant, coverage, initialValue = '', initialError
         </button>
       </div>
       <div role="status" className={hero ? 'mt-2.5 text-[14px]' : 'text-[13px]'}>
-        {notice.kind === 'count' ? <span className="sr-only">{t('search.count', { n: String(notice.n) })}</span> : null}
+        {notice.kind === 'count' ? <span className="sr-only">{t('search.count', { n: formatCount(notice.n) })}</span> : null}
         {notice.kind === 'loading' ? <span className="text-slate">{t('search.loading')}</span> : null}
         {notice.kind === 'invalid' ? (
           <p id={messageId} className="m-0 flex items-start gap-2">

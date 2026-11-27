@@ -89,6 +89,12 @@ describe('CompanyHeader peer count (Story 1.7)', () => {
     expect(items(1)).not.toContain('1 sammenlignbare');
   });
 
+  // Story 4.2, decision 1: the count goes through formatCount, never String(...).
+  it('a count of 1 036 is grouped with U+00A0', () => {
+    expect(items(1036)).toContain(`1${NBSP}036 sammenlignbare`);
+    expect(items(1036)).not.toContain('1036 sammenlignbare');
+  });
+
   it('shows "0 sammenlignbare" for an empty group', () => {
     expect(items(0)).toContain('0 sammenlignbare');
   });

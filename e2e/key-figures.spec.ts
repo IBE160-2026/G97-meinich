@@ -11,6 +11,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import nb from '../src/messages/nb.json' with { type: 'json' };
 import {
+  formatCount,
   formatKronerExact,
   formatPercent,
   formatPercentNumber,
@@ -56,7 +57,7 @@ test.describe('the key-figure table (Story 1.8)', () => {
       await expect(cell(page, figure, 'own')).toHaveText(pct(c.subject));
       await expect(cell(page, figure, 'median')).toHaveText(pct(c.median));
       await expect(desktopRow(page, figure).locator('th')).toContainText(
-        `${c.count} sammenlignbare brukt · ${c.leftOut} utelatt`,
+        `${formatCount(c.count)} sammenlignbare brukt · ${formatCount(c.leftOut)} utelatt`,
       );
       const lo = formatPercentNumber(c.lowerQuartile.toString());
       const hi = formatPercentNumber(c.upperQuartile.toString());
@@ -122,7 +123,7 @@ test.describe('the key-figure table (Story 1.8)', () => {
     await page.goto(`/analyse/${belowFloor.orgnr}/nokkeltall`);
     await expect(cell(page, 'driftsmargin', 'own')).toHaveText(pct(narrow.subject));
     const merged = cell(page, 'driftsmargin', 'merged');
-    await expect(merged).toHaveText(`For få sammenlignbare (${narrow.count} av 10)`);
+    await expect(merged).toHaveText(`For få sammenlignbare (${formatCount(narrow.count)} av 10)`);
     await expect(merged).toHaveAttribute('colspan', '5');
     await expect(page.getByTestId('non-small-notice')).toHaveText(nb['keyFigures.nonSmall']);
     await expect(region(page)).not.toContainText(/\d kr/);
@@ -144,13 +145,13 @@ test.describe('the key-figure table (Story 1.8)', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/analyse/${belowFloor.orgnr}/nokkeltall?band=2&ekskl=${ekskl.join(',')}`);
     await expect(notice(page)).toHaveText('');
-    await expect(cell(page, 'driftsmargin', 'merged')).toHaveText(`For få sammenlignbare (${expected.count} av 10)`);
+    await expect(cell(page, 'driftsmargin', 'merged')).toHaveText(`For få sammenlignbare (${formatCount(expected.count)} av 10)`);
 
     const one = expectedGroup(A.orgnr ?? '', 0)[0]?.orgnr ?? '';
     const withoutOne = expectedBenchmark(A.orgnr ?? '', 0, [one]).driftsmargin.comparison;
     if (withoutOne.kind !== 'compared') throw new Error('the subject is not compared without one peer');
     await page.goto(`/analyse/${A.orgnr}/nokkeltall?ekskl=${one}`);
-    await expect(desktopRow(page, 'driftsmargin').locator('th')).toContainText(`${withoutOne.count} sammenlignbare brukt`);
+    await expect(desktopRow(page, 'driftsmargin').locator('th')).toContainText(`${formatCount(withoutOne.count)} sammenlignbare brukt`);
     await expect(cell(page, 'driftsmargin', 'median')).toHaveText(pct(withoutOne.median));
   });
 
@@ -352,7 +353,7 @@ test.describe('the decomposition fold-outs (Story 3.2)', () => {
     await expect(factor).toContainText(label);
     await expect(factor).toContainText(companyName);
     await expect(factor).toContainText(format(c.subject.toString()));
-    await expect(factor).toContainText(`${c.count} sammenlignbare brukt · ${c.leftOut} utelatt`);
+    await expect(factor).toContainText(`${formatCount(c.count)} sammenlignbare brukt · ${formatCount(c.leftOut)} utelatt`);
     await expect(factor).toContainText(`${nb['keyFigures.col.median']}${format(c.median.toString())}`);
     await expect(factor.getByTestId('distribution-strip')).toHaveCount(1);
     // No beste fjerdedel, Plassering or kroner in a factor.

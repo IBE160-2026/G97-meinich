@@ -8,6 +8,7 @@
 // the company header word an absence the same way.
 import type { DocumentBasis } from '../engine/document-inputs.ts';
 import { DOCUMENT_YEARS } from '../engine/document-inputs.ts';
+import { formatCount } from '../engine/format.ts';
 import { MIN_PEERS, type Absence, type UndefinedCause } from '../engine/types.ts';
 import type { MessageId, MessageVars } from '../messages/index.ts';
 
@@ -106,7 +107,7 @@ export function absenceWords(absence: Absence, context: AbsenceContext): Absence
       };
     case 'below_floor':
       return {
-        text: { id: 'keyFigures.belowFloor', vars: { n: String(absence.count), min: String(MIN_PEERS) } },
+        text: { id: 'keyFigures.belowFloor', vars: { n: formatCount(absence.count), min: String(MIN_PEERS) } },
         detail: null,
       };
     case 'not_in_dataset':

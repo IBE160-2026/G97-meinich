@@ -21,6 +21,7 @@
 // Story 2.8: with exclusions, "{n} ekskludert av deg → {m} i analysen"
 // follows the stages.
 import type { ReactNode } from 'react';
+import { formatCount } from '@/engine/format';
 import { V1_FUNNEL, type FunnelCounts, type FunnelOptions } from '@/engine/peers';
 import { t, type MessageId } from '@/messages';
 
@@ -97,7 +98,7 @@ export function PeerFunnel({
             <div className="flex items-baseline justify-between gap-3 md:block">
               <span className="text-[13px] text-slate">{t(stage.name)}</span>
               <span className="figure text-[19px] font-semibold md:block md:text-[24px]" data-testid="funnel-count">
-                {String(stage.count)}
+                {formatCount(stage.count)}
               </span>
             </div>
             <Bar count={stage.count} stage1={counts.stage1} />
@@ -105,7 +106,7 @@ export function PeerFunnel({
               <p key={criterion.name} className="m-0 mt-1.5 flex justify-between gap-3 text-[12px] text-slate md:block">
                 <span>{t(criterion.name)}</span>{' '}
                 <span className="figure" data-testid="funnel-criterion-count">
-                  {String(criterion.count)}
+                  {formatCount(criterion.count)}
                 </span>
               </p>
             ))}
@@ -124,7 +125,7 @@ export function PeerFunnel({
       )}
       {excluded > 0 ? (
         <p className="figure m-0 mt-3 text-[13px] text-slate" data-testid="funnel-excluded">
-          {t('peers.funnel.excluded', { n: String(excluded), m: String(analysisCount) })}
+          {t('peers.funnel.excluded', { n: formatCount(excluded), m: formatCount(analysisCount) })}
         </p>
       ) : null}
     </div>

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatBandFactor,
+  formatCount,
   formatDays,
   formatDaysNumber,
   formatKommune,
@@ -272,5 +273,29 @@ describe('formatPercentFine, shownPercentFine (Story 3.8): two decimals for the 
   });
   it.each(['0.0801612903', '0.00005', '-0.00005', '0.22951613', '0'])('percent %s formats as itself', (value) => {
     expectBytes(formatPercentFine(shownPercentFine(value).toString()), formatPercentFine(value));
+  });
+});
+
+describe('formatCount (Story 4.2, decision 1): every count on the page', () => {
+  it('formatCount groups thousands', () => {
+    expectBytes(formatCount(1036), `1${NBSP}036`);
+    expect(formatCount(1036)).not.toBe('1036');
+    expectBytes(formatCount(1122), `1${NBSP}122`);
+    expectBytes(formatCount(1234567), `1${NBSP}234${NBSP}567`);
+  });
+  it.each([
+    [0, '0'],
+    [1, '1'],
+    [23, '23'],
+    [999, '999'],
+    [1000, `1${NBSP}000`],
+  ])('formatCount %i', (count, expected) => {
+    expectBytes(formatCount(count), expected);
+  });
+  it('refuses what is not a count', () => {
+    expect(() => formatCount(-1)).toThrow(RangeError);
+    expect(() => formatCount(1.5)).toThrow(RangeError);
+    expect(() => formatCount(Number.NaN)).toThrow(RangeError);
+    expect(() => formatCount(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
   });
 });

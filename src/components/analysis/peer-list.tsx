@@ -36,6 +36,7 @@
 import { exclusionCapReached, isStandardGroup } from '@/analysis/peer-change';
 import type { PeerDisplayRow } from '@/analysis/peer-rows';
 import { bandFactors, groupTooSmall, widerBand, type BandStep } from '@/analysis/size-band';
+import { formatCount } from '@/engine/format';
 import { isKnownCurrency, type EmptyReason, type FunnelCounts, type StatedField } from '@/engine/peers';
 import { t } from '@/messages';
 import { DEFAULT_BAND, type AnalysisState } from '@/url/analysis-state';
@@ -211,7 +212,7 @@ function PeerCards({
           key={band}
           band={band}
           listId={HIDDEN_CARDS_ID}
-          label={t('peers.showAll', { n: String(rows.length) })}
+          label={t('peers.showAll', { n: formatCount(rows.length) })}
           rows={rest}
           labels={labels}
           capReached={capReached}
@@ -307,7 +308,7 @@ export function PeerList({
   return (
     <div className="mt-2">
       <p className="m-0 text-slate" data-testid="peer-count">
-        {analysisCount === 1 ? t('peers.countOne') : t('peers.count', { n: String(analysisCount) })}
+        {analysisCount === 1 ? t('peers.countOne') : t('peers.count', { n: formatCount(analysisCount) })}
       </p>
       {emptyReason !== null && cannotHavePeers(emptyReason) ? (
         <p className="m-0 mt-4">{emptySentence}</p>

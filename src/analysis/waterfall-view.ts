@@ -25,7 +25,7 @@
 // scaled by the closable share: no share reaches this module.
 import type { DocumentBenchmark } from '../engine/benchmark.ts';
 import { Decimal } from '../engine/decimal.ts';
-import { formatKroner, formatPercent, formatSignedKroner } from '../engine/format.ts';
+import { formatCount, formatKroner, formatPercent, formatSignedKroner } from '../engine/format.ts';
 import { MIN_PEERS, type Comparison } from '../engine/types.ts';
 import { BAR_FIGURE, type MarginWaterfall, type WaterfallBar } from '../engine/waterfall.ts';
 import { t, type MessageId } from '../messages/index.ts';
@@ -182,7 +182,7 @@ function absentText(waterfall: Exclude<MarginWaterfall, { readonly kind: 'decomp
       const aar = String(filingYear);
       if (waterfall.n === 0) return t('waterfall.tooFewNone', { aar });
       if (waterfall.n === 1) return t('waterfall.tooFewOne', { aar });
-      return t('waterfall.tooFew', { n: String(waterfall.n), aar });
+      return t('waterfall.tooFew', { n: formatCount(waterfall.n), aar });
     }
   }
 }

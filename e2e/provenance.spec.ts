@@ -11,7 +11,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import nb from '../src/messages/nb.json' with { type: 'json' };
 import { Decimal } from '../src/engine/decimal.ts';
-import { formatKroner, formatKronerExact, formatPercent, shownPercent, wholeKroner } from '../src/engine/format.ts';
+import { formatCount, formatKroner, formatKronerExact, formatPercent, shownPercent, wholeKroner } from '../src/engine/format.ts';
 import { apiInputsFromRow } from '../src/engine/inputs.ts';
 import { resolveApiInputs } from '../src/engine/key-figures.ts';
 import { lineIsApproximate, REGISTER_FIELD_NAMES } from '../src/engine/provenance.ts';
@@ -110,7 +110,7 @@ test.describe('the drill-down (Story 3.7)', () => {
       expect(lines.some((line) => line.startsWith('r = driftsresultat / sumDriftsinntekter') && line.endsWith(plain(formatPercent(o.c.subject.toString()))))).toBe(true);
     }).toPass();
     await expect(drill).toContainText(
-      fill('provenance.best', { T: formatPercent(o.best.quartile.toString()), kvartil: nb['provenance.quartile.upper'], n: String(o.c.count) }),
+      fill('provenance.best', { T: formatPercent(o.best.quartile.toString()), kvartil: nb['provenance.quartile.upper'], n: formatCount(o.c.count) }),
     );
     // The filed values, their data date, the source and the data-quality line: the subject is outside the demo data.
     // "Registerets nøkkeltall: " and the header's data date (the same filing year and read date).
@@ -215,7 +215,7 @@ test.describe('the drill-down (Story 3.7)', () => {
     await drill.getByRole('button', { name: nb['provenance.showDistribution'] }).click();
     const list = drill.locator('[data-provenance-distribution] ol');
     await expect(list).toBeVisible();
-    await expect(drill).toContainText(fill('provenance.distribution.caption', { n: String(o.c.count) }));
+    await expect(drill).toContainText(fill('provenance.distribution.caption', { n: formatCount(o.c.count) }));
     await expect(list.locator('li')).toHaveCount(o.c.count);
     await expect(async () => {
       const texts = await list.locator('li').allInnerTexts();

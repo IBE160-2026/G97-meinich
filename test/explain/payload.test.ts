@@ -217,6 +217,19 @@ describe('the meaning of the slot fields', () => {
     expect(analysis.payload.peer_count.text).toBe('1 sammenlignbart');
   });
 
+  it('writes antall with its thousands grouped by U+00A0: 1 036 peers (Story 4.2, decision 1)', () => {
+    // A hand-made group of 1 036: one peer of demo A's default group, copied under invented ids made here.
+    const input = seedInput(A.orgnr);
+    const shown = narrow(analysisOf(input), 'analysis').shown;
+    const first = input.candidates.find((candidate) => candidate.orgnr === shown.peers.map((peer) => peer.orgnr).sort()[0]);
+    if (first === undefined) throw new Error('demo A has no peer');
+    const copies = Array.from({ length: 1036 }, (_, i) => ({ ...first, orgnr: `8${String(i).padStart(8, '0')}` }));
+    const many = narrow(analysisOf({ ...input, candidates: copies }), 'analysis');
+    expect(many.shown.analysisCount).toBe(1036);
+    expect(slot(many.analysis, 'antall')?.text).toBe(`1${NBSP}036 sammenlignbare`);
+    expect(slot(many.analysis, 'antall')?.text).not.toBe('1036 sammenlignbare');
+  });
+
   it("writes antall as the page's own phrase", () => {
     const analysis = explained(A.orgnr);
     const shown = narrow(analysisOf(seedInput(A.orgnr)), 'analysis').shown;

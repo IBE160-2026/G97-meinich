@@ -49,7 +49,7 @@ const GOOD = 'Analysen gjelder {{aar}}, med {{antall}}.';
 // parseTemplate accepts it; the figure test refuses its number word.
 const BAD = 'Analysen gjelder {{aar}}, med {{antall}} og tre gap.';
 
-type Row = { orgnr: string; template: string; digest: string; filingYear: number };
+type Row = { orgnr: string; template: string; digest: string; filingYear: number; dataset?: string };
 
 const quote = (text: string) => `"${text.replaceAll('"', '""')}"`;
 
@@ -80,7 +80,7 @@ function explanationCsv(rows: readonly Row[]): Buffer {
       quote(row.digest),
       quote('a'.repeat(64)),
       quote('claude-haiku-5-5'),
-      quote('demo'),
+      quote(row.dataset ?? 'demo'),
       'f',
       '',
       quote('2026-11-27 12:00:00+00'),
@@ -149,6 +149,18 @@ describe('the loader checks every explanation against the loaded dataset (decisi
       // NO_SUBJECT is no company: not in the dataset, so it has no analysis.
       const result = await loadSeed(tx, withRows([{ orgnr: NO_SUBJECT, template: GOOD, digest: a.digest, filingYear: a.filingYear }]), CHECK);
       expect(result).toEqual({ explanationsLoaded: 0, withheld: [{ orgnr: NO_SUBJECT, reason: 'no_analysis' }] });
+      expect(await stored(tx)).toEqual([]);
+    });
+  });
+
+  it('a row from another dataset is withheld', async () => {
+    await rolledBack(async (tx) => {
+      const a = await analysisOf(tx, A.orgnr);
+      // The committed manifest is the demo dataset; a row written against the full one is not loaded.
+      expect(committed.manifest.dataset).toBe('demo');
+      const plan = withRows([{ orgnr: A.orgnr, template: GOOD, digest: a.digest, filingYear: a.filingYear, dataset: 'full' }]);
+      const result = await loadSeed(tx, plan, CHECK);
+      expect(result).toEqual({ explanationsLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'dataset_mismatch' }] });
       expect(await stored(tx)).toEqual([]);
     });
   });

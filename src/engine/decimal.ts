@@ -22,7 +22,10 @@ export type Decimal = InstanceType<typeof Decimal>;
 
 /**
  * Rounds `value` to `places` decimal places, ties away from zero. The only
- * rounding in Peerless; called only by `format.ts`, at display.
+ * rounding in Peerless: called by `format.ts`, at display, and by the
+ * figure test (`src/explanation/figure-test.ts`, `shownSlotNumber`), which
+ * reads a slot's value at decision 12's precision of Story 4.2 without
+ * calling the formatter it checks.
  */
 export function roundHalfAwayFromZero(value: Decimal, places: number): Decimal {
   if (!Number.isInteger(places) || places < 0) {

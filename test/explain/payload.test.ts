@@ -246,6 +246,9 @@ describe('the meaning of the slot fields', () => {
     expect(meaning('gap')).toMatch(/aldri mot medianen/);
     expect(meaning('retning')).toMatch(/skriv aldri «medianen» rett etter sloten/);
     expect(meaning('plassering')).toMatch(/Skriv alltid «bedre enn» rett foran sloten, i samme setning/);
+    // Meinich, 2026-11-28, after sample run 250: the rank ranks the capital gaps, never the company, right after its own gap.
+    expect(meaning('rang')).toMatch(/^Kapitalgapets plass blant engangsgapene i kapital, aldri selskapets plass blant de sammenlignbare selskapene\./);
+    expect(meaning('rang')).toMatch(/rett etter dets «gap» i samme setning/);
     // «kvartil» only where the legend forbids it.
     expect(payload.slot_fields.filter((entry) => /kvartil/i.test(entry.meaning.replace('aldri «kvartil»', '')))).toEqual([]);
   });

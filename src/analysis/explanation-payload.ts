@@ -121,7 +121,11 @@ export const SLOT_FIELD_MEANINGS: readonly SlotFieldMeaning[] = [
     field: 'retning',
     meaning: 'Om egen verdi ligger over, under eller lik medianen. Teksten slutter allerede med «medianen»: skriv aldri «medianen» rett etter sloten.',
   },
-  { field: 'rang', meaning: 'Kapitalgapets plass blant engangsgapene i kapital. Bruk den bare ved sitt eget kapitalgap.' },
+  {
+    field: 'rang',
+    meaning:
+      'Kapitalgapets plass blant engangsgapene i kapital, aldri selskapets plass blant de sammenlignbare selskapene. Bruk den bare ved sitt eget kapitalgap, rett etter dets «gap» i samme setning.',
+  },
   { field: YEAR_SLOT, meaning: 'Regnskapsåret. Skriv det alltid som denne sloten, aldri som teksten.' },
   {
     field: COUNT_SLOT,

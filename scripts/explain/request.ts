@@ -16,11 +16,12 @@ export const MODEL_ID = 'claude-haiku-5-5';
 
 /**
  * The output cap of one request, thinking included; a text that does not
- * fit is failed (`stop_max_tokens`). 2 000, as classify's: at 1 000, sample
- * run 193 cut 6 of 20 answers, after the legend and rules lengthened the
- * thinking (Meinich, 2026-11-27).
+ * fit is failed (`stop_max_tokens`). 4 000 (Meinich, 2026-11-28): at 2 000,
+ * sample run 247 cut 14 of 37 answers to the capital sample's larger
+ * payloads; the 23 not cut used 288 to 1 907 tokens, median 533. At 1 000,
+ * run 193 cut 6 of 20 (Meinich, 2026-11-27).
  */
-export const MAX_TOKENS = 2000;
+export const MAX_TOKENS = 4000;
 
 /**
  * How many times one run sends a company, in all (Story 4.2, decision 7;

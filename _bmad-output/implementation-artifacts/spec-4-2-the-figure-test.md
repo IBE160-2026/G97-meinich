@@ -71,8 +71,12 @@ context:
     - A word made wholly of words from `NUMBER_WORDS` is refused («tjuetre», «tohundre», «trettifem»).
     - So are the inflections «doblet», «dobbelte» and «halvert», and the fractions «tredjedel» and «fjerdedel».
     - «beste fjerdedel» passes only as that exact phrase; «en fjerdedel av selskapene» is refused.
-    - A test runs every word of `src/messages/nb.json` and of the known-good texts through the rule, and all must pass; «totalkapitalrentabilitet» is a case of its own.
-    - If that test finds a common word refused, implementation stops and shows the word to Meinich before the list changes.
+    - **A guard against false refusals from this rule.** A test runs every word of `src/messages/nb.json` and of the known-good texts through it; «totalkapitalrentabilitet» is a case of its own.
+      - The only words that may be refused are words that are themselves in `NUMBER_WORDS`, and only those in a hand-written list in the test: one entry per text, its nb.json key and the word («tre», «tre», «fire»; Meinich, 2026-11-28).
+      - The hits must equal that list exactly, so a new hit and a hit that disappears both fail.
+      - A comment says why: the page writes fixed numbers in words in its own copy, and the model may not.
+    - `NUMBER_WORDS` and decision 4 are unchanged. A model text with «tre nøkkeltall» is still refused as `number_word`.
+    - If the guard finds a common word refused, implementation stops and shows the word to Meinich before the list changes.
 12. **Slot precision** (Meinich, before approval): `slot_value_mismatch` compares against a hand-written table per field and unit, rounded half away from zero. The precision is never read from the text and never computed with `format.ts`:
     - a percent figure's own value, median and best quartile: one decimal of percent;
     - days: whole days;
@@ -147,7 +151,7 @@ context:
 | Dataset | `dataset` ≠ the loaded tag | `dataset_mismatch` | `figure-test.test.ts` "another dataset" |
 | Unreadable (decision 5) | the six cases | each with its own reason | `figure-test.test.ts` one test per reason |
 | Number words (decision 4) | «tre», «to», «fire» as words; «beste fjerdedel», «totalkapitalrentabilitet», «tredje største kapitalgapet», «i prosent» | refused `number_word`; the others pass | `figure-test.test.ts` "number words: …" |
-| Compound and inflected number words (R14, Meinich 2026-11-28) | «tjuetre», «tohundre», «trettifem»; «doblet», «dobbelte», «halvert»; «tredjedel», «fjerdedel»; «en fjerdedel av selskapene»; «beste fjerdedel»; «totalkapitalrentabilitet»; every word of `src/messages/nb.json` and of the known-good texts | the first eight refused `number_word`; «beste fjerdedel» passes only as that exact phrase; the others pass | `figure-test.test.ts` "compound and inflected number words: …"; "«beste fjerdedel» passes, «en fjerdedel av selskapene» is refused"; "no word of nb.json or the known-good texts is refused" |
+| Compound and inflected number words (R14, Meinich 2026-11-28) | «tjuetre», «tohundre», «trettifem»; «doblet», «dobbelte», «halvert»; «tredjedel», «fjerdedel»; «en fjerdedel av selskapene»; «beste fjerdedel»; «totalkapitalrentabilitet»; every word of `src/messages/nb.json` and of the known-good texts | the first eight refused `number_word`; «beste fjerdedel» passes only as that exact phrase; «tre nøkkeltall» in a template refused; every other word passes, and the refused words of nb.json equal the hand-written list exactly | `figure-test.test.ts` "compound and inflected number words: …"; "«beste fjerdedel» passes, «en fjerdedel av selskapene» is refused"; "no word of nb.json or the known-good texts is refused" |
 | Direction (decision 3) | «under medianen» outside a slot | `direction_outside_slot` | `figure-test.test.ts` "a direction phrase outside its slot" |
 | Known-bad set | `test/fixtures/figure-test/known-bad.json` | each fails with its stated reason; the count is in the title and equals the file's length | `test/explanation/known-bad.test.ts` "rejects all N known-bad texts, each for its own reason" |
 | Known-good set | `test/fixtures/figure-test/known-good.json` | each passes | `known-bad.test.ts` "passes all M known-good texts" |
@@ -224,6 +228,8 @@ context:
 - R14 (compound and inflected number words) was taken into 4.2 as decision 13 (Meinich, 2026-11-28).
 
 ## Spec Change Log
+
+- **2026-11-28, Meinich:** the guard in decision 13 is for false refusals from the R14 rule. The page's own numbers in words in `nb.json` («Tre nøkkeltall fra regnskapet», «Kontroll av de tre andelene», «fire poster») are in an exact list of expected hits. The first wording, «every word of nb.json must pass», was the review session's and too broad.
 
 - **2026-11-28, Meinich:** R14 is taken into 4.2 as decision 13: compound number words, the inflections «doblet», «dobbelte» and «halvert», the fractions «tredjedel» and «fjerdedel», and «beste fjerdedel» only as the exact phrase. A guard against false refusals runs every word of `nb.json` and of the known-good texts through the rule.
 

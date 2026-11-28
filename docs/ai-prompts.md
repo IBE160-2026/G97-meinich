@@ -5362,6 +5362,220 @@ Fra meg: Én rettelse før push. Den er review-sesjonens feil, ikke din: punkt 6
 - CI green on `e589766`. The run on `895cdff` was cancelled by the next push.
 - The review session's review with six line comments, no change asked for before merge: https://github.com/IBE160-2026/G97-meinich/pull/91#pullrequestreview-6092786567
 
+## Story 4.2: the figure test (#92, PR #93)
+
+Every `Fra meg:` prompt below was drafted by the review session and pasted by the human, who made the decisions in it. The BMAD session started a new transcript with `/clear` before the first prompt.
+
+### Prompts to the BMAD session
+
+**2026-11-27 19:57**: the prompt that opened the story.
+```
+Fra meg:
+
+/bmad-build Story 4.2: «The figure test (FR-53)» (epics.md, Story 4.2, linje 2381–2422). Lag branchen story/4.2-figure-test fra origin/main, og opprett issuet.
+
+Stopp ved sjekkpunktet før du endrer kode eller data. Les tallene og påstandene nedenfor selv, og si fra hvis noe ikke stemmer. Jeg har dem fra filene som er nevnt.
+
+(a) Utsatt arbeid og handlingspunkter:
+- Søk i deferred-work.md etter alt som nevner 4.2, figure test eller FR-53. Review-sesjonen fant én oppføring med 4.2 som eier: linje 299, tallet i antall-sloten og i company-header.tsx:53, skrevet med String(...) uten tusenskille. For hver oppføring: tas den inn, eller blir den der den er, og hvorfor.
+  Hvis du tar inn tusenskillet: si hvilke e2e-tester som leser antallet i overskriften, og hvordan de endres.
+- Epic 3-retroen (epic-3-retro-2026-11-22.md), handlingspunkt 11: figurtesten leser de samme strengene som siden, også unntakene med to desimaler (formatPercentFine, formatTurnover). Det står som en AC i epics.md. Si hvordan specen oppfyller den, og hvilken test som feiler hvis det brytes.
+- Handlingspunkt 6 og 10 gjelder hver story. Si hvordan specen dekker dem.
+
+(b) Hva figurtesten sjekker, når teksten er en mal med slots. parseTemplate (scripts/explain/request.ts) nekter allerede sifre utenfor en slot. Legg frem alternativene for hvert ledd i AC-en, med det du anbefaler:
+- Tall som mangler i motorens output: den utfylte teksten leses med parseren uavhengig av slotene. Hvert tall som finnes, skal være verdien til en slot i analysens slot-tabell, på samme plass i teksten.
+- Riktig nøkkeltall: hvordan testen avgjør at et tall står ved det nøkkeltallet slot-id-en sier. For eksempel: navnet foran sloten i samme setning skal være slotens eget navn fra nb.json. Eller: dette er frasearbeid for 4.3.
+- Riktig selskap og år: digesten og aar-sloten.
+- Riktig retning: retningsslotene er motorens. Skal testen også nekte retningsord skrevet utenfor en slot («over», «under», «høyere», «lavere»)?
+- «a text it cannot parse fails; nothing is skipped»: hva det betyr for en mal.
+- Hvor koden ligger: en ren modul som både step 2 og lasteren kan importere, uten modell og uten database.
+
+(c) Parseren:
+- Formatene i AC-en: U+00A0 og U+202F, vanlig mellomrom, desimalkomma, U+2212 og bindestrek som minus, «kr» før eller etter, og «%».
+- Hvilke av de rundt 28 eksporterte funksjonene i src/engine/format.ts som kan havne i en slot, og hvordan testen beviser at parseren leser hver av dem. Ett forslag er en test som går gjennom eksportene, slik at en ny funksjon som ikke er dekket, feiler.
+- Tall skrevet med ord («tre», «fem prosent»): fanges de her eller i 4.3?
+
+(d) Nye forsøk og kjøreposten:
+- AC-en krever at en avvist tekst lages på nytt «after the configured attempts». I dag finnes ingen slik innstilling, og 4.1 sender én batch. Foreslå hvor innstillingen ligger, hvordan en ny batch sendes for de avviste, og hvordan det henger sammen med R13 og P3 i deferred-work.md, som tilhører 4.3.
+- Ingen modellkall i denne storyen uten mitt ja til et tak. Kan alt testes med lagrede svar?
+
+(e) Seed-lasteren (AD-13, AD-16):
+- Figurtesten og digest-sjekken ved pnpm seed. Lasteren skriver bare forklaringer som består, og rapporterer resten med orgnr.
+- Lasteren må regne ut standardanalysen for hvert selskap med en forklaring. Mål tiden for alle AS i 62.100, for eksempel med pnpm explain --plan --all, og si om det holder for pnpm seed. Seeden har ingen forklaringer før Story 5.5.
+- Hvilken fixture-seed (test/fixtures/seed) testen bruker, og at seed:export fortsatt skriver WHERE false.
+
+(f) «Never weakened»:
+- Et committet sett med kjente dårlige tekster, der hver skal feile, på håndlagde analyser. Prøvetekstene fra 4.1 finnes bare ordrett i docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md, fordi seeden ble lastet på nytt.
+- Hva hindrer at settet krymper eller at en sjekk svekkes senere? Ett forslag er en test som teller tilfellene i tittelen, som test/fingerprint-seed.test.ts.
+- Ingen orgnr i fixturene.
+
+(g) Hva kan gå galt: et tall parseren ikke ser, og en sjekk som kan svekkes senere (AGENTS.md Working style). Det skal i docs/ai-log.md.
+
+Regler:
+- Ingen modellkall uten mitt ja. API-nøkkelen står bare i .env og skal aldri skrives ut, committes eller logges.
+- Ingen dump slettes.
+- Hver rad i I/O-matrisen navngir testen som feiler når vernet fjernes, og rapporten viser hvert vern fjernet og testen som feilet.
+- Rapporten lister hver endring specen ikke ba om, med utskriften som viser at den trengtes (handlingspunkt 6).
+- Tester følger AGENTS.md «Testing»: ingen expect i en betingelse, og en løkke sjekker lengden på lista først.
+- Full verifisering i rekkefølgen under «Testing» i AGENTS.md.
+- Commit i logiske steg. Ikke push før jeg sier fra.
+```
+*Changed:* issue #92, the branch `story/4.2-figure-test` and the draft spec, then checkpoint 1 with no code: the deferred entry on counts written without a thousands separator taken in, `--plan --all` measured (run.step2 id 213: 10 371 subjects, 4 632 with a group), and ten questions with recommendations.
+
+**2026-11-27 20:14**: the answers to the ten questions.
+```
+Fra meg: Svar på sjekkpunktet for 4.2. Review-sesjonen har sjekket branchen (8b58a64, uten upstream), issue #92, run.step2 id 213 (plan, 10 371 selskaper, 4 632 med gruppe, 205 s ifølge posten) og e2e/failed-subject.spec.ts:60 og e2e/peers.spec.ts:48.
+
+1. A: alle antall på siden får tusenskille, i én egen commit. Tell før specen fryses hvor mange grupper som har minst 1 000 sammenlignbare (handlingspunkt 10), og si hvor tallet er lest.
+
+2. A, med dette i samme PR:
+   - FR-53 i PRD-en (prd.md) endres så «attached to the wrong figure» står hos FR-54/4.3, med en (change)-linje i .memlog.md.
+   - AC 1 for 4.2 og 4.3 i epics.md endres.
+   - 4.3-oppføringen får sjekken av navnet foran sloten, sammen med «Driftsmargenen».
+   - Linjen «Planning documents:» i PR-en nevner dette.
+
+3. A.
+
+4. A, med tre endringer:
+   - Bare hele ord treffer. Test at «beste fjerdedel», «totalkapitalrentabilitet» og «tredje største kapitalgapet» godtas, og at «tre», «to» og «fire» som egne ord avvises.
+   - «prosent» og «prosentpoeng» tas ut av lista. De er ikke tall, og «driftsmarginen i prosent» skal godtas.
+   - Lista ligger i én fil med en kommentar om hvorfor hvert tvetydig ord er utelatt.
+
+5. A: alle seks tilfellene feiler, hvert med sin egen grunn.
+
+6. A. Rett AGENTS.md i samme PR, fordi den sier at parseTemplate ligger i scripts/explain/request.ts.
+
+7. MAX_ATTEMPTS = 3 er godkjent. Taket som sjekkes mot --max-usd, skal dekke alle forsøk. Det betyr verste tilfelle, MAX_ATTEMPTS × taket for én sending, eller en sjekk før hver ny batch mot det som er igjen av --max-usd. Velg ett, begrunn det, og lag en test som feiler uten.
+   - --plan skal skrive ut taket for alle forsøk.
+   - Ingen prøvekjøring i 4.2.
+
+8. A, med en vakt: en test som feiler hvis noe under src/app eller src/components sender en klient til loadSubject eller loadCandidates. Rett også AGENTS.md der den sier at readerSql() er den eneste klienten i forespørselsstien.
+   - Orgnr på stderr er greit, men aldri malens tekst, og aldri i en committet fil, specen, PR-en eller AI-loggen.
+
+9. Oppføring i deferred-work.md med 5.5 som eier. Ta med målingen fra run.step2 id 213 og et tidskrav for pnpm seed, siden en sensor kjører README-en på 15–20 minutter. Nevn det også for 5.7, ferskt klonet repo.
+
+10. A: håndlagde verdier, ingen ekte tall fra prøveselskapene og ingen orgnr.
+
+Behold specen samlet. Skriv svarene inn som beslutninger, fyll ut matrisen, og legg specen frem for godkjenning før du skriver kode.
+```
+*Changed:* the decisions frozen in the spec, 956 of the 4 632 default groups counted at 1 000 peers or more (action 10), the ceiling over all attempts chosen as the worst case, and the spec put forward for approval.
+
+**20:29**: approved, with three corrections.
+```
+Fra meg: Specen godkjennes etter tre rettelser. Review-sesjonen har lest specen på disk (20,7 kB, matrisen med 23 rader) og migrasjonen supabase/migrations/20261126120000_explanation.sql.
+
+1. Lasteren sletter ikke. Migrasjonen gir loader bare SELECT, INSERT og TRUNCATE på register.explanation, ikke DELETE. Endre beslutning 8:
+   - lasteren laster de andre tabellene først;
+   - deretter sjekker den hver rad fra explanation.csv mot analysen i samme transaksjon;
+   - den setter inn bare radene som består.
+   Da trengs ingen migrasjon og ingen ny tilgang. Matriseraden for lasteren skal feile hvis en rad som ikke består, likevel settes inn.
+
+2. En rad uten analyse. Hvis selskapet ikke finnes i datasettet, ikke har regnskap eller har tom gruppe, finnes ingen ExplanationAnalysis. Legg til en egen grunn, for eksempel no_analysis, først i rekkefølgen etter not_explained eller der du kan begrunne den. Lag en matriserad og et tilfelle i settet med dårlige tekster. Ingenting skal hoppes over.
+
+3. Presisjonen i slot_value_mismatch kommer fra en håndskrevet tabell per felt og enhet (prosent med én desimal, kroner hele, dager hele, omløpshastighet med to desimaler og så videre), med avrunding half away from zero. Den skal ikke leses fra teksten og ikke regnes med format.ts. Lag et testtilfelle der verdien 0,134 med teksten «13 %» feiler. Tabellen testes mot format.ts sine utdata i format-coverage-testen, slik at de to ikke kan skli fra hverandre.
+
+Skriv rettelsene inn i den frosne blokken (beslutning 8, rekkefølgen og matrisen), og sett specen til ready-for-dev. Da er det «Godkjenn og fortsett»: implementer i denne sesjonen, én oppgave om gangen i rekkefølgen i Tasks, med logiske commits. Stopp og rapporter når den fulle verifiseringen er ferdig. Ikke push.
+```
+*Changed:* the spec ready for development (`5341057`); `formatCount` and every count through it (`1eb2f15`), the template functions moved to `src/explanation/` (`24deedc`), the number reader, the number words and the precision table (`592c5e8`, `06940b5`, `7a2f124`), the figure test with its tests and the known-bad and known-good sets (`f4f3906`, `e7b581e`, `19ea29b`); the implementation subagent's `options.parseTemplate` hook, and the BMAD session's question about it.
+
+**21:20**: `template_refused` last, the hook removed.
+```
+Fra meg: A. Flytt template_refused til sist i rekkefølgen, etter direction_outside_slot, og fjern kroken options.parseTemplate helt.
+
+1. Fjern kroken i en egen commit, ikke ved å skrive om de tre commitene. Commit-meldingen skal si hvorfor: den lot hvem som helst som kaller figureTest, slå av siffersjekken. figureTest skal ikke ha noe argument som endrer hvilke sjekker som kjører.
+
+2. Med template_refused sist møter sjekkene foran maler som parseTemplate ellers ville stoppet. Legg til en test som viser at figureTest gir en grunn og aldri kaster unntak for ødelagte maler: «{{», «}}», «{{a», «{{}}», «{{{a}}}», «{{a.gap}}}» og en tom streng. Hvert tilfelle skal ha en forventet grunn i en håndskrevet tabell.
+
+3. Matriseradene «Variants», «Other digits» og «every reason has a known-bad case» skal nå oppfylles med den ekte parseTemplate. «٣» skal gi unreadable_number eller number_outside_slot, ikke template_refused. Vis at testene feiler når figurtestens egen tallsjekk fjernes.
+
+4. Spec Change Log: «2026-11-27, Meinich: template_refused flyttet til sist, fordi parseTemplate sin siffersjekk ellers gjør number_outside_slot og unreadable_number for \p{Nd} uoppnåelige med den ekte koden. Funnet av implementasjonssubagenten. Kroken options.parseTemplate er avvist som en svekkelse.» Oppdater rekkefølgen i den frosne blokken.
+
+Fortsett deretter med oppgave 5.
+```
+*Changed:* the spec's order and change log (`ecca3d5`), the hook removed (`cba69f9`), a reason and no exception for a malformed template (`f21ebb8`); the attempts and the ceiling (`76a8723`, `7d15c2e`), the optional client (`bf998f8`), the loader check before insert (`b4f06a2`, `5e4bee9`), the client boundary test (`76dde96`), AGENTS.md and the planning documents (`b2b5567`, `3eebae0`, `47280ca`); review pass 1, R1–R25, with the fixes (`c57f28a`, `3771faf`, `394d666`, `e99780c`) and the triage (`a7b580c`), the AI log and session file (`1f3481c`); e2e stopped by Claude Code on low memory after 55 passed tests.
+
+**2026-11-28 17:32**: R14 into 4.2, and the full verification again.
+```
+Fra meg: Svar på rapporten for 4.2. Review-sesjonen har sjekket branchen: 1f3481c, 28 commits over origin/main (ikke 26), 38 dårlige og 10 gode tekster i test/fixtures/figure-test/, og ingen options i src/explanation/figure-test.ts.
+
+1. R14: ja, ta den i 4.2, i en egen commit med en matriserad og en Spec Change Log-linje (Meinich, 2026-11-28).
+   - Nekt et ord som består helt av ord fra NUMBER_WORDS («tjuetre», «tohundre», «trettifem»).
+   - Nekt bøyningene doblet, dobbelte og halvert, og brøkene tredjedel og fjerdedel.
+   - «beste fjerdedel» godtas bare som den eksakte frasen. «en fjerdedel av selskapene» skal avvises. Test begge.
+   - Vern mot falske avvisninger: en test kjører hvert ord i src/messages/nb.json og i de gode tekstene gjennom regelen, og alle skal bestå. «totalkapitalrentabilitet» skal være med som eget tilfelle.
+   - Hvis testen finner et vanlig ord som blir avvist, stopp og vis meg ordet før du endrer lista.
+   - Vis at hver nye test feiler når regelen fjernes.
+
+2. Verifisering etter R14: hele rekkefølgen i AGENTS.md «Testing» fra trinn 1, fordi koden er endret.
+   - Ikke bruk CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP. Kjør e2e i forgrunnen, slik du gjorde i 4.1.
+   - Kjør chromium i tre deler med fem spec-filer hver, deretter db-down og til slutt synthetic --no-deps.
+   - Sjekk før hver kjøring at portene 3100 og 3101 er ledige og at ingen Node- eller Chromium-prosess henger igjen. Si hvor mye minne som er ledig.
+   - Kjør pnpm restore:documents til slutt.
+   - Rapporter antall beståtte tester per kjøring.
+
+Deretter sesjonsfila og sesjonsloggen. Ikke push.
+```
+*Changed:* decision 13 in the spec (`a420865`); the implementation subagent stopped, as asked, when the guard against false refusals hit «tre» and «fire» in the page's own copy.
+
+**17:40**: the guard as an exact list of the page's own number words.
+```
+Fra meg: A. Vernet i beslutning 13 var for bredt formulert av review-sesjonen: «alle ord i nb.json skal bestå» treffer sidens egne faste tall med ord («Tre nøkkeltall fra regnskapet», «Kontroll av de tre andelene», «fire poster»). Meningen var å fange falske avvisninger fra den nye R14-regelen.
+
+1. Vernet godtar unntak bare for ord som selv står i NUMBER_WORDS, og bare dem som står i en håndskrevet liste i testen. Lista har én oppføring per tekst: nøkkelen i nb.json og ordet («tre», «tre», «fire»).
+   - Testen sjekker at treffene er nøyaktig lik lista, ikke bare tillatt av den. Et nytt treff og et treff som forsvinner skal begge feile.
+   - En kommentar sier hvorfor: siden skriver faste tall med ord i egen tekst, mens modellen ikke får skrive tall med ord.
+2. NUMBER_WORDS og beslutning 4 er urørt. Et testtilfelle viser at en modelltekst med «tre nøkkeltall» fortsatt avvises som number_word.
+3. Spec Change Log: «2026-11-28, Meinich: vernet i beslutning 13 gjelder falske avvisninger fra R14-regelen. Sidens egne tall med ord i nb.json står i en eksakt liste over forventede treff. Den første formuleringen var review-sesjonens og for bred.»
+
+Gjør deretter resten av beslutning 13 i én commit, med testene og vernene vist feilende, og kjør full verifisering slik jeg beskrev. Ikke push.
+```
+*Changed:* the guard's change log (`219e4eb`), compound and inflected number words (`f5865b0`); the full verification from step 1, e2e in the foreground (chromium 66, 77 and 66, `db-down` 7, `synthetic` 31); the session file, the AI log and a deferred entry (`bbe18d8`, `5f8fe23`, `3617087`), the session log (`d1788ed`).
+
+**18:16**: push and PR.
+```
+Fra meg: Push og PR. Review-sesjonen har sjekket branchen: d1788ed, 35 commits over origin/main, specen in-review, story-en review, sesjonsloggen 945 i egen commit, og ingen orgnr eller nøkler i test/fixtures/figure-test (de to niesifrede tallene er oppdiktede øre-verdier).
+
+1. Push story/4.2-figure-test, og opprett PR-en med Closes #92. PR-teksten skal ha:
+   - FR-53, NFR26 (SM-4) og invariantene AD-7, AD-8, AD-13 og AD-16;
+   - hva figurtesten sjekker: de 14 grunnene i fast rekkefølge, med template_refused sist, og at figureTest ikke har noe argument som endrer hvilke sjekker som kjører;
+   - hva som kan gå galt (AC-en og Working style):
+     - tall parseren ikke ser: tallord utenfor lista, som «dusin», «kvart» og «hundrevis», er overlatt til 4.3;
+     - en sjekk som kan svekkes senere, og hva som hindrer det: settet med dårlige tekster med en grunn per tilfelle, antallet i testtittelen, og vernet mot falske avvisninger med sin eksakte liste;
+   - nye forsøk og taket over alle forsøk, og at ingen modellkall er gjort i 4.2;
+   - lasteren: sjekker hver rad før den settes inn, sletter aldri, og skriver orgnr og grunn på stderr, aldri teksten;
+   - formatCount, og at 956 av 4 632 standardgrupper har minst 1 000 sammenlignbare (lest som reader i den lokale databasen);
+   - den fulle verifiseringen med tallene per kjøring;
+   - review: 25 funn, hva som er rettet, utsatt og avvist, og en linje om hvilke funn og rettelser som kom fra review-sesjonen (vernet som var for bredt formulert, de tre rettelsene før godkjenning, A for template_refused, R14). Krediteringen står i sesjonsfila;
+   - «Planning documents:» med PRD-en (FR-53 og FR-54) og .memlog.md, epics.md 4.2/4.3 AC 1, deferred-work.md, retroraden for handlingspunkt 11 og AGENTS.md.
+   Ingen orgnr i PR-teksten.
+2. Legg PR-lenken inn i sesjonsfila i en egen commit, og push igjen.
+3. Rapporter PR-nummeret og commit-hashen CI kjører på.
+```
+*Changed:* the branch pushed and PR #93 opened; the session file linking the PR (`860d36f`).
+
+### Prompts to the review session
+
+- `gi prompt for 4.2` (2026-11-27 19:56): the review session read Story 4.2 in `epics.md` (lines 2381–2422), the deferred entry owned by 4.2, the Epic 3 retro's action 11, the payload and templates and the seed loader on `main`, found that "attached to the wrong key figure" needs a definition for templates, that no retry setting exists, and that the loader must compute every default analysis, and drafted the 19:57 prompt.
+- The BMAD session's checkpoint (2026-11-27 20:08): the review session checked the branch, issue #92, run.step2 id 213 and the e2e lines, recommended the BMAD session's answers with additions (the PRD and FR-53 edited with the wrong-figure check moved to 4.3, whole-word number words without «prosent», the ceiling over all attempts, a client-boundary test), and drafted the 20:14 prompt.
+- The BMAD session's spec for approval (2026-11-27 20:20): the review session read the spec on disk, found that `loader` holds no DELETE on `register.explanation`, that a row with no analysis had no reason, and that the precision must come from a hand-written table rather than the text, and drafted the 20:29 prompt.
+- The BMAD session's question on the hook (2026-11-27 21:20): the review session recommended moving `template_refused` last and removing the hook, checked that «²» is `\p{No}` and passes `parseTemplate`, asked for a test that a malformed template gives a reason and no exception, and drafted the 21:20 prompt.
+- The BMAD session's report after the memory stop (2026-11-28 17:32): the review session checked the branch (28 commits, not 26), the fixture counts and that the hook was gone, recommended taking R14 in 4.2 with a guard against false refusals, and running e2e again in the foreground, not with the reaping turned off, and drafted the 17:32 prompt.
+- The BMAD session's report that the guard hit (2026-11-28 17:40): the review session found that its own wording of the guard had been too broad, recommended an exact list of the page's number words, and drafted the 17:40 prompt.
+- The BMAD session's report on the full verification (2026-11-28 18:15): the review session checked the branch, the statuses, the session log and that the nine-digit numbers in the fixtures were øre values, not orgnrs, and drafted the 18:16 prompt.
+- The BMAD session's report on PR #93 (2026-11-28 18:27): the review session found the run on `d1788ed` cancelled and watched the run on `860d36f`.
+- `lag review-utkast` (2026-11-28 18:27): the review session read the figure test, the parser, the attempts and the loader, probed the parser and the number words on the branch with `node --experimental-strip-types`, and drafted the review with five line comments.
+- `post review` (2026-11-28 18:32): the review session posted it on `860d36f`, with CI green.
+- `merget` (2026-11-28 18:33): the review session reset `main`, deleted the branch, set the spec and the story to `done`, put the review's P1 (Story 4.3) and P2 (Story 5.5) in the spec's triage log and `deferred-work.md`, added the Merge section to the session file (`16bc14e`), and wrote this section.
+
+### Result
+
+The figure test (FR-53) checks every stored explanation, filled with its slots, against the engine's analysis: 14 reasons in a fixed order with `template_refused` last, no switch that turns a check off, a parser that fails closed, a hand-written precision table held to `format.ts`, and a known-bad set of 38 texts that must each fail for its own reason. `pnpm explain` sends a refused company again up to three times under a ceiling over all attempts, and `pnpm seed` checks each explanation before it is inserted. Every count on the page goes through `formatCount`. No model call was made. PR #93 was merged on 2026-11-28 as `c3aaf56` and closed #92.
+
+### Checks before merging
+
+- CI green on `860d36f`. The run on `d1788ed` was cancelled by the next push.
+- The review session's review with five line comments, no change asked for before merge: https://github.com/IBE160-2026/G97-meinich/pull/93#pullrequestreview-6099566316
+
 ---
 
 ## Going forward

@@ -207,6 +207,7 @@ describe('direction (decision 5)', () => {
 
   it.each([
     ['a comma', 'Driftsmarginen er ikke lav, den ligger {{driftsmargin.retning}}.'],
+    ['«og»', 'Driftsmarginen er ikke lav og ligger {{driftsmargin.retning}}.'],
     ['«men»', 'Driftsmarginen er ikke lav men ligger {{driftsmargin.retning}}.'],
     ['«mens»', 'Driftsmarginen er ikke lav mens den ligger {{driftsmargin.retning}}.'],
     ['«eller»', 'Driftsmarginen er ikke lav eller ligger {{driftsmargin.retning}}.'],

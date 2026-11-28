@@ -4,7 +4,11 @@
 import { describe, expect, it } from 'vitest';
 import { figureTest, type StoredTemplate } from '../../src/explanation/figure-test.ts';
 import type { ExplanationAnalysis } from '../../src/analysis/explanation-payload.ts';
-import { buildAnalysis, storedRow, type SlotPatch } from './figure-fixture.ts';
+import nb from '../../src/messages/nb.json' with { type: 'json' };
+import { NUMBER_WORDS, numberWordsIn } from '../../src/explanation/number-words.ts';
+import { buildAnalysis, readFixture, type KnownGood, storedRow, type SlotPatch } from './figure-fixture.ts';
+
+const knownGood = readFixture<{ readonly cases: readonly KnownGood[] }>('known-good.json');
 
 const NBSP = '\u00a0';
 const NNBSP = '\u202f';
@@ -246,5 +250,58 @@ describe('review R8–R10: what sits beside a slot, and text in another normal f
     const nfd = 'åtte'.normalize('NFD');
     expect(nfd).not.toBe('åtte');
     expect(check(`Det er ${nfd} gap, og driftsmarginen er {{driftsmargin.egen}}.`)).toEqual(fails('number_word'));
+  });
+});
+
+describe('compound and inflected number words (decision 13)', () => {
+  it.each([
+    ['«tjuetre», a compound', 'Det er tjuetre gap, og driftsmarginen er {{driftsmargin.egen}}.'],
+    ['«tohundre», a compound', 'Gapet gjelder tohundre selskaper; driftsmarginen er {{driftsmargin.egen}}.'],
+    ['«trettifem», a compound', 'Trettifem selskaper har lavere margin enn {{driftsmargin.egen}}.'],
+    ['«doblet», an inflection', 'Gapet er doblet, og driftsmarginen er {{driftsmargin.egen}}.'],
+    ['«dobbelte», an inflection', 'Gapet er det dobbelte av {{lgd.gap}}.'],
+    ['«halvert», an inflection', 'Kapitalgapet er halvert til {{lgd.gap}}.'],
+    ['«tredjedel», a fraction', 'En tredjedel av gruppen ligger over {{driftsmargin.median}}.'],
+    ['«fjerdedel», a fraction', 'Driftsmarginen er en fjerdedel av {{driftsmargin.beste}}.'],
+  ])('compound and inflected number words: %s is refused', (_label, template) => {
+    expect(check(template)).toEqual(fails('number_word'));
+  });
+
+  it('«beste fjerdedel» passes, «en fjerdedel av selskapene» is refused', () => {
+    expect(check('Grensen for beste fjerdedel er {{driftsmargin.beste}}.')).toEqual(PASS);
+    expect(check('Grensen for Beste  fjerdedel er {{driftsmargin.beste}}.')).toEqual(PASS);
+    expect(check('En fjerdedel av selskapene har mer enn {{driftsmargin.beste}}.')).toEqual(fails('number_word'));
+    expect(check('Den beste fjerdedel og en fjerdedel til ligger over {{driftsmargin.median}}.')).toEqual(fails('number_word'));
+  });
+
+  it('«totalkapitalrentabilitet», which begins with «to», passes', () => {
+    expect(numberWordsIn('totalkapitalrentabilitet')).toEqual([]);
+    expect(check('Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}.')).toEqual(PASS);
+  });
+
+  it('decision 4 is unchanged: a model text with «tre nøkkeltall» is refused', () => {
+    expect(check('Tre nøkkeltall er svake, blant dem driftsmarginen på {{driftsmargin.egen}}.')).toEqual(fails('number_word'));
+  });
+
+  // The page writes a few fixed numbers in words in its own copy; the model may not (decision 4). Those, and
+  // only those, are the expected hits: one entry per text, its nb.json key and the word. A new hit (a false
+  // refusal by the rule, or new copy) and a hit that disappears both fail. Only words themselves in
+  // NUMBER_WORDS may stand here (Meinich, 2026-11-28).
+  const EXPECTED_HITS = [
+    ['analysis.figures.title', 'tre'],
+    ['keyFigures.checkRow', 'tre'],
+    ['waterfall.summary', 'fire'],
+  ] as const;
+
+  it('no word of nb.json or the known-good texts is refused', () => {
+    const texts: (readonly [string, string])[] = [
+      ...Object.entries(nb as Record<string, string>),
+      ...knownGood.cases.map((entry) => [`known-good: ${entry.name}`, entry.template] as const),
+    ];
+    const words = texts.flatMap(([, text]) => text.split(/[^\p{L}]+/u).filter((word) => word !== ''));
+    expect(words.length).toBeGreaterThan(2500);
+    for (const [, word] of EXPECTED_HITS) expect(NUMBER_WORDS).toContain(word);
+    const hits = texts.flatMap(([key, text]) => numberWordsIn(text).map((word) => [key, word] as const));
+    expect(hits).toEqual(EXPECTED_HITS);
   });
 });

@@ -2,9 +2,12 @@
 // 4; Meinich, 2026-11-27). A number written as a word is a number the digit
 // reader does not see: «tre ganger medianen» states a figure the engine
 // never computed. One list, matched by the figure test only as whole words
-// and without case («Tre» at a sentence start is refused; «tredje»,
-// «totalkapitalrentabilitet» and «fjerdedel» are not, since no listed word
-// stands in them as a word of its own).
+// and without case («Tre» at a sentence start is refused; «tredje» and
+// «totalkapitalrentabilitet» are not, since no listed word stands in them as
+// a word of its own). Decision 13 (Meinich, 2026-11-28): a word made wholly
+// of listed words is refused too («tjuetre», «tohundre»), and so are a few
+// inflections and fractions; «beste fjerdedel» passes only as that exact
+// phrase (`ALLOWED_PHRASES`).
 //
 // Every entry is a Norwegian (bokmål) word that, in a text about a
 // company's figures, means a number or an arithmetic relation. A word that can also mean something else is left
@@ -56,7 +59,57 @@ export const NUMBER_WORDS: readonly string[] = [
   'halvparten',
   'minus',
   'pluss',
+  // Inflections and fractions (decision 13, Meinich 2026-11-28): «doblet», «dobbelte», «halvert» state a ratio
+  // as surely as «dobbelt»; «tredjedel» and «fjerdedel» are fractions («en fjerdedel av selskapene»).
+  // «beste fjerdedel», the page's own phrase, is let through as that exact phrase only (ALLOWED_PHRASES).
+  'doblet',
+  'dobbelte',
+  'halvert',
+  'tredjedel',
+  'fjerdedel',
 ];
+
+/**
+ * Phrases that hold a listed word and are no number: removed before the
+ * words are read, and only as the exact phrase («beste fjerdedel» passes,
+ * «en fjerdedel av selskapene» does not) (decision 13).
+ */
+export const ALLOWED_PHRASES: readonly string[] = ['beste fjerdedel'];
+
+const WORDS: ReadonlySet<string> = new Set(NUMBER_WORDS);
+
+/**
+ * Whether `word` (lower case) is a number word: listed, or made wholly of
+ * listed words, as Norwegian writes compound numbers in one word
+ * («tjuetre», «tohundre», «trettifem»; decision 13).
+ */
+export function isNumberWord(word: string): boolean {
+  if (WORDS.has(word)) return true;
+  // Splits of word[0, end) into listed words, at least two of them for a compound.
+  const parts: number[] = Array.from({ length: word.length + 1 }, () => -1);
+  parts[0] = 0;
+  for (let end = 1; end <= word.length; end += 1) {
+    for (let start = 0; start < end; start += 1) {
+      const before = parts[start] ?? -1;
+      if (before >= 0 && WORDS.has(word.slice(start, end))) parts[end] = Math.max(parts[end] ?? -1, before + 1);
+    }
+  }
+  return (parts[word.length] ?? -1) >= 2;
+}
+
+/**
+ * The number words in a stretch of text: each whole word, without case and
+ * in NFC, that `isNumberWord` refuses, after the allowed phrases are taken
+ * out.
+ */
+export function numberWordsIn(text: string): string[] {
+  let rest = text.normalize('NFC').toLocaleLowerCase('nb');
+  for (const phrase of ALLOWED_PHRASES) {
+    const words = phrase.split(' ').join(String.raw`\s+`);
+    rest = rest.replace(new RegExp(String.raw`(?<!\p{L})` + words + String.raw`(?!\p{L})`, 'gu'), ' ');
+  }
+  return rest.split(/[^\p{L}]+/u).filter((word) => word !== '' && isNumberWord(word));
+}
 
 /**
  * Words deliberately not in NUMBER_WORDS, each with why. They are listed so

@@ -30,7 +30,7 @@ import { KEY_FIGURE_ROWS } from '../analysis/key-figure-rows.ts';
 import { Decimal, roundHalfAwayFromZero } from '../engine/decimal.ts';
 import { fromWire } from '../engine/wire.ts';
 import { readNumbers, type NumberUnit } from './number-parser.ts';
-import { NUMBER_WORDS } from './number-words.ts';
+import { numberWordsIn } from './number-words.ts';
 import { parseTemplate, templateParts } from './template.ts';
 
 /**
@@ -147,7 +147,6 @@ type Span = { readonly start: number; readonly end: number };
 
 // «over medianen», «under medianen», «lik medianen»: the direction slot's own phrases (decision 3).
 const DIRECTION_PHRASE = /(?<![\p{L}\p{N}])(?:over|under|lik)\s+medianen(?![\p{L}\p{N}])/iu;
-const NUMBER_WORD_SET: ReadonlySet<string> = new Set(NUMBER_WORDS);
 
 /**
  * The figure test: pass, or the first reason in `FIGURE_TEST_REASONS` order.
@@ -209,8 +208,7 @@ export function figureTest(
   // Words and phrases the model wrote, read outside every slot, in NFC, so «åtte» written with a
   // combining ring is «åtte» (review R10).
   const written = outside.map((text) => text.normalize('NFC'));
-  const words = written.flatMap((text) => text.toLocaleLowerCase('nb').split(/[^\p{L}]+/u));
-  if (words.some((word) => NUMBER_WORD_SET.has(word))) return fail('number_word');
+  if (written.some((text) => numberWordsIn(text).length > 0)) return fail('number_word');
   if (written.some((text) => DIRECTION_PHRASE.test(text))) return fail('direction_outside_slot');
   // Last: parseTemplate's own checks (a brace left over, the placement rule, repeated slot words, a digit outside a slot).
   if (parseTemplate(template, analysis.slots).kind === 'refused') return fail('template_refused');

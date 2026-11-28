@@ -66,6 +66,14 @@ function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo'
       for (const row of written) rows.set(row.orgnr, row);
       return Promise.resolve();
     },
+    markFailed: (orgnrs, at) => {
+      for (const orgnr of orgnrs) {
+        const row = rows.get(orgnr);
+        if (row === undefined || (row.status !== 'explained' && row.status !== 'pending')) continue;
+        rows.set(orgnr, { ...row, status: 'failed', template: null, slot_ids: null, batch_id: null, generated_at: at });
+      }
+      return Promise.resolve();
+    },
     startRun: () => {
       started += 1;
       runs.push({});
@@ -792,5 +800,65 @@ describe('nothing to explain (Meinich, 2026-11-28, rules before model)', () => {
     const lines = await planLines(store, ALL, () => AT);
     expect(lines).toContain('  nothing to explain (no gap and no strength), no call: 1');
     expect(lines).toContain('  would send 1; unchanged 0; pending 0');
+  });
+});
+
+describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, after run 237)', () => {
+  const nothing: ExplanationAnalysis = {
+    ...demoA,
+    payload: { ...demoA.payload, profit_gaps_per_year: [], capital_gaps_one_off: [], strengths: [] },
+  };
+  const NOTHING = '100000020';
+  const EMPTY = '100000022';
+  const NONE = '100000023';
+
+  it('sets an explained row of a company with nothing to explain to failed, with its reason, and reaches no model', async () => {
+    const { store, rows, runs } = fakeStore({ [NOTHING]: explaining(nothing) });
+    rows.set(NOTHING, storedRow(NOTHING, 'explained', { sample: true, template: '{{mangler.dokument}}', slot_ids: ['mangler.dokument'] }));
+    expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
+    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', template: null, slot_ids: null, batch_id: null, sample: true });
+    expect(runs[0]?.failures).toEqual([{ orgnr: NOTHING, reason: 'nothing_to_explain' }]);
+    expect(runs[0]?.counts).toMatchObject({ nothing_to_explain: 1, stale_failed: { nothing_to_explain: 1 }, sent: 0 });
+  });
+
+  it('does the same for an empty group and for a company with no peer group', async () => {
+    const { store, rows, runs } = fakeStore({
+      [EMPTY]: { kind: 'empty', reason: 'subject_no_revenue' },
+      [NONE]: { kind: 'no_peer_group' },
+    });
+    rows.set(EMPTY, storedRow(EMPTY, 'explained'));
+    rows.set(NONE, storedRow(NONE, 'explained'));
+    expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
+    expect([rows.get(EMPTY)?.status, rows.get(NONE)?.status]).toEqual(['failed', 'failed']);
+    expect(runs[0]?.failures).toEqual([
+      { orgnr: EMPTY, reason: 'empty_group' },
+      { orgnr: NONE, reason: 'no_peer_group' },
+    ]);
+    expect(runs[0]?.counts?.stale_failed).toEqual({ empty_group: 1, no_peer_group: 1 });
+  });
+
+  it('leaves a failed row as it is, and counts nothing', async () => {
+    const { store, rows, runs } = fakeStore({ [NOTHING]: explaining(nothing) });
+    const failed = storedRow(NOTHING, 'failed');
+    rows.set(NOTHING, failed);
+    await runExplain(deps(store, noModel), ALL, CAP);
+    expect(rows.get(NOTHING)).toEqual(failed);
+    expect(runs[0]?.counts?.stale_failed).toEqual({});
+  });
+
+  it('a stale pending row is failed, not resumed: its batch is never read', async () => {
+    const { store, rows } = fakeStore({ [NOTHING]: explaining(nothing) });
+    rows.set(NOTHING, storedRow(NOTHING, 'pending'));
+    expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
+    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', batch_id: null });
+  });
+
+  it('--plan counts the stale rows and writes nothing', async () => {
+    const { store, rows } = fakeStore({ [NOTHING]: explaining(nothing) });
+    const row = storedRow(NOTHING, 'explained');
+    rows.set(NOTHING, row);
+    const lines = await planLines(store, ALL, () => AT);
+    expect(lines).toContain('  stale rows a run would set to failed: nothing_to_explain 1');
+    expect(rows.get(NOTHING)).toEqual(row);
   });
 });

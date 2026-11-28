@@ -12,6 +12,11 @@
 //   gets no row either: it is counted as `nothing_to_explain` (Meinich,
 //   2026-11-28, rules before model). A sample still draws it, so the same
 //   draw stays the same companies.
+// - A stored explained or pending row of a company that now gets no text
+//   (nothing to explain, an empty group, no peer group) is set to failed with
+//   that reason, before anything is sent and with no model call, and counted
+//   (`stale_failed`); --plan counts it and writes nothing (Meinich,
+//   2026-11-28, after sample run 237).
 // - A sample is drawn outside the labelled set, by a digest, until it holds
 //   `size` subjects with a peer group; its rows are marked `sample`. A
 //   capital sample (`--sample-capital`, Story 4.3a decision 9) is drawn the
@@ -90,6 +95,8 @@ export interface Store {
   dataset(): Promise<'demo' | 'full' | null>;
   stored(): Promise<StoredExplanation[]>;
   write(rows: readonly ExplanationRow[]): Promise<void>;
+  /** Sets these companies' explained or pending rows to failed, with no text and no batch (a stale row; see `NoText`). */
+  markFailed(orgnrs: readonly string[], at: Date): Promise<void>;
   startRun(modelId: string, promptHash: string, startedAt: Date): Promise<string>;
   endRun(
     id: string,
@@ -123,6 +130,8 @@ export type Counts = {
   without_capital_gap: number;
   /** Subjects with a peer group whose payload names no gap and no strength: no call, no row (rules before model). */
   nothing_to_explain: number;
+  /** Stored explained or pending rows of companies that now get no text, set to failed, by reason (`NoText`); --plan counts what it would set. */
+  stale_failed: Record<string, number>;
   /** Empty groups by EmptyReason (`no_reason` when no stage gave one): no call. */
   empty: Record<string, number>;
   /** Subjects with no SELSKAP filing: no peer group, no call. */
@@ -151,6 +160,7 @@ const emptyCounts = (plan: boolean): Counts => ({
   with_peer_group: 0,
   without_capital_gap: 0,
   nothing_to_explain: 0,
+  stale_failed: {},
   empty: {},
   no_peer_group: 0,
   sent: 0,
@@ -167,14 +177,23 @@ const emptyCounts = (plan: boolean): Counts => ({
 
 const PROMPT = { modelId: MODEL_ID, promptHash: promptHash() };
 
-/** Computes the selected subjects' analyses and counts them; returns those with a peer group (and, in a capital sample, a capital gap). */
-async function select(store: Store, options: Options, counts: Counts): Promise<WorkItem[]> {
+/**
+ * Why a drawn company gets no text, and so no row: its stored explained or
+ * pending row, if any, is stale and is set to failed with this reason
+ * (Meinich, 2026-11-28, after sample run 237: run 234's row for a company
+ * with nothing to explain stood, «{{mangler.dokument}}» alone).
+ */
+export type NoText = { readonly orgnr: string; readonly reason: 'nothing_to_explain' | 'empty_group' | 'no_peer_group' };
+
+/** Computes the selected subjects' analyses and counts them; returns those to explain (with a peer group, something to explain and, in a capital sample, a capital gap), and those that get no text. */
+async function select(store: Store, options: Options, counts: Counts): Promise<{ items: WorkItem[]; noText: NoText[] }> {
   const subjects = await store.subjects();
   const { selection } = options;
   const sample = isSample(selection) ? selection.size : null;
   const capitalOnly = selection.kind === 'sample_capital';
   const order = sample === null ? subjects : sampleOrder(subjects, options.labelled());
   const items: WorkItem[] = [];
+  const noText: NoText[] = [];
   // A sample draws `size` subjects with a peer group (a capital sample, with a capital gap); one with nothing to
   // explain is drawn and counted, never sent, so the same draw stays the same companies.
   let drawn = 0;
@@ -185,10 +204,12 @@ async function select(store: Store, options: Options, counts: Counts): Promise<W
     switch (computed.kind) {
       case 'no_peer_group':
         counts.no_peer_group += 1;
+        noText.push({ orgnr, reason: 'no_peer_group' });
         break;
       case 'empty': {
         const key = emptyKey(computed.reason);
         counts.empty[key] = (counts.empty[key] ?? 0) + 1;
+        noText.push({ orgnr, reason: 'empty_group' });
         break;
       }
       case 'analysis':
@@ -200,27 +221,34 @@ async function select(store: Store, options: Options, counts: Counts): Promise<W
         drawn += 1;
         if (!namesSomething(computed.analysis.payload)) {
           counts.nothing_to_explain += 1;
+          noText.push({ orgnr, reason: 'nothing_to_explain' });
           break;
         }
         items.push({ orgnr, analysis: computed.analysis });
         break;
     }
   }
-  return items;
+  return { items, noText };
 }
 
 async function workOf(store: Store, options: Options, counts: Counts) {
-  const items = await select(store, options, counts);
-  const work = decideWork(items, await store.stored(), { ...PROMPT, sample: isSample(options.selection) });
+  const { items, noText } = await select(store, options, counts);
+  const stored = await store.stored();
+  const live = new Set(stored.filter((row) => row.status === 'explained' || row.status === 'pending').map((row) => row.orgnr));
+  const stale = noText.filter((entry) => live.has(entry.orgnr));
+  for (const entry of stale) counts.stale_failed[entry.reason] = (counts.stale_failed[entry.reason] ?? 0) + 1;
+  const work = decideWork(items, stored, { ...PROMPT, sample: isSample(options.selection) });
   counts.unchanged = work.unchanged;
   counts.pending = work.pending;
   counts.wording = wordingCounts(work.send.map((item) => item.analysis));
-  const pending = await pendingBatches(store);
+  // A stale pending row is failed, not resumed: its company gets no text.
+  const pending = await pendingBatches(store, new Set(stale.map((entry) => entry.orgnr)));
   // A pending company whose analysis still holds may be sent again after its batch (attempt 1).
   const resumable = [...pending.values()].flatMap((batch) => [...batch.values()]).flatMap((item) => (item.analysis === null ? [] : [item.analysis]));
   const oneSend = costPlan([...work.send.map((item) => item.analysis), ...resumable]).ceiling;
   return {
     work,
+    stale,
     pending,
     plan: costPlan(work.send.map((item) => item.analysis)),
     /** One send's ceiling: every company the run may send, at max_tokens. */
@@ -268,6 +296,7 @@ export async function planLines(store: Store, options: Options, now: () => Date 
       `  subjects ${counts.subjects}: with a peer group ${counts.with_peer_group}; empty group, no call: ${tally(counts.empty)}; no filing, no peer group ${counts.no_peer_group}`,
       ...(selection.kind === 'sample_capital' ? [`  passed over, a peer group but no capital gap: ${counts.without_capital_gap}`] : []),
       `  nothing to explain (no gap and no strength), no call: ${counts.nothing_to_explain}`,
+      `  stale rows a run would set to failed: ${tally(counts.stale_failed)}`,
       `  would send ${work.send.length}; unchanged ${work.unchanged}; pending ${work.pending}`,
       planLine('central', plan.central),
       planLine('high', plan.high),
@@ -412,10 +441,10 @@ async function collect(
 }
 
 /** The batches an interrupted run left pending, each checked against the analysis as it is now. */
-async function pendingBatches(store: Store): Promise<Map<string, Map<string, Pending>>> {
+async function pendingBatches(store: Store, stale: ReadonlySet<string>): Promise<Map<string, Map<string, Pending>>> {
   const byBatch = new Map<string, Map<string, Pending>>();
   for (const row of await store.stored()) {
-    if (row.status !== 'pending' || row.batch_id === null) continue;
+    if (row.status !== 'pending' || row.batch_id === null || stale.has(row.orgnr)) continue;
     const computed = await store.analysis(row.orgnr);
     const analysis = computed.kind === 'analysis' && computed.analysis.digest === row.analysis_digest ? computed.analysis : null;
     const items = byBatch.get(row.batch_id) ?? new Map<string, Pending>();
@@ -445,12 +474,18 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
   return recorded(store, deps.now, counts, failures, async () => {
     const dataset = await store.dataset();
     if (dataset === null) throw new Refusal('no dataset is loaded; run `pnpm seed` first');
-    const { work, pending, oneSend, allAttempts } = await workOf(store, options, counts);
+    const { work, stale, pending, oneSend, allAttempts } = await workOf(store, options, counts);
     // Once, before anything is sent: the most this run can spend, every company sent MAX_ATTEMPTS times (decision 7).
     if (allAttempts.gt(maxUsd)) {
       throw new Refusal(
         `the ceiling over all ${MAX_ATTEMPTS} attempts ${dollars(allAttempts)} (one send ${dollars(oneSend.usd)}) is above --max-usd ${maxUsd.toString()}; nothing sent`,
       );
+    }
+    // A stale row is set to failed with its reason, before anything is sent and with no model call.
+    if (stale.length > 0) {
+      await store.markFailed(stale.map((entry) => entry.orgnr), deps.now());
+      for (const entry of stale) failures.push({ orgnr: entry.orgnr, reason: entry.reason });
+      log(`explain: stale rows set to failed: ${tally(counts.stale_failed)}`);
     }
     if (work.send.length === 0 && pending.size === 0) {
       log(`explain: nothing to send; unchanged ${counts.unchanged}`);

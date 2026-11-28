@@ -140,6 +140,24 @@ describe('the store', () => {
     });
   });
 
+  it('sets a stale explained or pending row to failed, with no text and no batch, and leaves a failed row as it is (Story 4.3a)', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      const first = new Date('2026-11-28T12:00:00Z');
+      const later = new Date('2026-11-28T13:00:00Z');
+      for (const status of ['explained', 'pending'] as const) {
+        await store.write([row(status, { sample: true }) as ExplanationRow]);
+        await store.markFailed([AS], first);
+        const [stored] = await tx`select status, template, slot_ids, batch_id, sample, generated_at from register.explanation where orgnr = ${AS}`;
+        expect(stored, status).toEqual({ status: 'failed', template: null, slot_ids: null, batch_id: null, sample: true, generated_at: first });
+      }
+      await store.markFailed([AS], later);
+      const [kept] = await tx`select generated_at from register.explanation where orgnr = ${AS}`;
+      expect(kept).toEqual({ generated_at: first });
+    });
+  });
+
   it('reads the covered AS companies and the dataset tag', async () => {
     const subjects = await compute.coveredAsOrgnrs();
     expect(subjects).toContain(DEMO_COMPANIES[0].orgnr);

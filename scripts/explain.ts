@@ -94,6 +94,13 @@ export function postgresStore(sql: postgres.Sql | postgres.TransactionSql, compu
             sample = excluded.sample, batch_id = excluded.batch_id, generated_at = excluded.generated_at`;
       }
     },
+    async markFailed(orgnrs, at) {
+      if (orgnrs.length === 0) return;
+      await sql`
+        update register.explanation
+           set status = 'failed', template = null, slot_ids = null, batch_id = null, generated_at = ${at}
+         where orgnr = any(${sql.array([...orgnrs])}) and status in ('explained', 'pending')`;
+    },
     async startRun(modelId, promptHash, startedAt) {
       const [row] = await sql<{ id: string }[]>`
         insert into run.step2 (mode, started_at, model_id, prompt_hash)

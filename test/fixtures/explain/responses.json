@@ -13,7 +13,7 @@
           },
           {
             "type": "text",
-            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år. Arbeidskapitalen er {{arbeidskapital.rang}}, {{arbeidskapital.gap}} som engangsbeløp. Varekostnadsandelen på {{vare.egen}} er en styrke, bedre enn {{vare.plassering}}."
+            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år. Arbeidskapitalen er {{arbeidskapital.rang}}, {{arbeidskapital.gap}} som engangsbeløp. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
           }
         ],
         "usage": {
@@ -157,7 +157,7 @@
           },
           {
             "type": "text",
-            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år. Arbeidskapitalen er {{arbeidskapital.rang}}, {{arbeidskapital.gap}} som engangsbeløp. Varekostnadsandelen på {{vare.egen}} er en styrke, bedre enn {{vare.plassering}}."
+            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år. Arbeidskapitalen er {{arbeidskapital.rang}}, {{arbeidskapital.gap}} som engangsbeløp. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
           }
         ],
         "usage": {
@@ -182,6 +182,78 @@
           {
             "type": "text",
             "text": "Driftsmarginen er {{driftsmargin.egen}}, og tre nøkkeltall er svake."
+          }
+        ],
+        "usage": {
+          "input_tokens": 1800,
+          "output_tokens": 120
+        }
+      }
+    }
+  },
+  {
+    "custom_id": "100000012",
+    "result": {
+      "type": "succeeded",
+      "message": {
+        "stop_reason": "end_turn",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "x"
+          },
+          {
+            "type": "text",
+            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år, og selskapet bør heve den. Arbeidskapitalen er {{arbeidskapital.rang}}, {{arbeidskapital.gap}} som engangsbeløp. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
+          }
+        ],
+        "usage": {
+          "input_tokens": 1800,
+          "output_tokens": 120
+        }
+      }
+    }
+  },
+  {
+    "custom_id": "100000012",
+    "result": {
+      "type": "succeeded",
+      "message": {
+        "stop_reason": "end_turn",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "x"
+          },
+          {
+            "type": "text",
+            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år. Arbeidskapitalen er {{arbeidskapital.rang}}, {{arbeidskapital.gap}} som engangsbeløp. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
+          }
+        ],
+        "usage": {
+          "input_tokens": 1800,
+          "output_tokens": 120
+        }
+      }
+    }
+  },
+  {
+    "custom_id": "100000013",
+    "result": {
+      "type": "succeeded",
+      "message": {
+        "stop_reason": "end_turn",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "",
+            "signature": "x"
+          },
+          {
+            "type": "text",
+            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år, og selskapet bør heve den. Arbeidskapitalen er {{arbeidskapital.rang}}, {{arbeidskapital.gap}} som engangsbeløp. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
           }
         ],
         "usage": {

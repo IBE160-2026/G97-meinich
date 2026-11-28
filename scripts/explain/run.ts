@@ -18,8 +18,9 @@
 //   model is reached only after that check, through the injected factory,
 //   which throws without a key.
 // - A response is stored only as a template that `parseTemplate` accepts
-//   and the figure test (src/explanation/figure-test.ts) passes. A refused
-//   template or a text cut at max_tokens is sent again, in a new batch of
+//   and the figure test (src/explanation/figure-test.ts) and then the phrase
+//   test (src/explanation/phrase-test.ts, Story 4.3a) pass. A refused
+//   template (any of the three) or a text cut at max_tokens is sent again, in a new batch of
 //   only those companies, up to MAX_ATTEMPTS sends in all; only after its
 //   last attempt is it a failed row, with its reason in the run record. A
 //   missing result, a changed analysis or another failed response is
@@ -44,6 +45,7 @@ import {
   wordingCounts,
 } from './plan.ts';
 import { figureTest } from '../../src/explanation/figure-test.ts';
+import { phraseTest } from '../../src/explanation/phrase-test.ts';
 import { MAX_ATTEMPTS, MODEL_ID, fillTemplate, parseTemplate, promptHash } from './request.ts';
 import { t } from '../../src/messages/index.ts';
 
@@ -346,6 +348,12 @@ async function collect(
     const figures = figureTest(stored, item.analysis, dataset);
     if (figures.kind === 'fail') {
       refuse(result.orgnr, item, item.analysis, figures.reason, text);
+      return;
+    }
+    // Then the phrase test (Story 4.3a): a refusal is sent again exactly as a figure refusal.
+    const phrases = phraseTest(stored, item.analysis);
+    if (phrases.kind === 'fail') {
+      refuse(result.orgnr, item, item.analysis, phrases.reason, text);
       return;
     }
     counts.explained += 1;

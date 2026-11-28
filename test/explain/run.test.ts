@@ -26,6 +26,8 @@ import { SLOT_FIELD_MEANINGS, defaultAnalysis, type ExplanationAnalysis, type Ex
 import { DEMO_COMPANIES } from '../../src/demo-companies.ts';
 import { Decimal } from '../../src/engine/decimal.ts';
 import { digest } from '../../src/engine/digest.ts';
+import { figureTest } from '../../src/explanation/figure-test.ts';
+import { phraseTest } from '../../src/explanation/phrase-test.ts';
 import { narrow } from '../narrow.ts';
 import { costPlan } from '../../scripts/explain/plan.ts';
 import { seedInput } from './seed-analysis.ts';
@@ -34,6 +36,8 @@ const AT = new Date('2026-11-27T12:00:00Z');
 const [GOOD, DIGIT, UNKNOWN, TRUNCATED] = ['100000001', '100000002', '100000003', '100000004'] as const;
 // Story 4.2: RETRIED's stored responses are refused, refused, good; WORD's is a number word on every send.
 const [RETRIED, WORD] = ['100000009', '100000010'] as const;
+// Story 4.3a: PHRASED's stored responses are a «bør» the figure test passes, then good; ALWAYS_PHRASED's is that «bør» on every send.
+const [PHRASED, ALWAYS_PHRASED] = ['100000012', '100000013'] as const;
 const RESPONSES: unknown[] = JSON.parse(readFileSync(path.join(import.meta.dirname, '../fixtures/explain/responses.json'), 'utf8'));
 const CAP = new Decimal(10);
 const MARKER = 'sk-ant-test-marker-never-printed';
@@ -549,6 +553,35 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     expect(rows.get(WORD)).toMatchObject({ status: 'failed', template: null });
     expect(runs[0]?.failures).toEqual([{ orgnr: WORD, reason: 'number_word' }]);
     expect(runs[0]?.counts?.attempts).toEqual([1, 1, 1]);
+  });
+
+  it('a phrase refusal is sent again, stored at attempt 2; refused at every attempt, failed with its phrase reason', async () => {
+    const texts = (orgnr: string) =>
+      (RESPONSES as { custom_id: string; result: { message: { content: { type: string; text: string }[] } } }[])
+        .filter((entry) => entry.custom_id === orgnr)
+        .map((entry) => entry.result.message.content.find((part) => part.type === 'text')?.text ?? '');
+    const [refusedText = ''] = texts(ALWAYS_PHRASED);
+    expect(texts(PHRASED)).toEqual([refusedText, expect.any(String)]);
+    // The refused text passes parseTemplate and the figure test: only the phrase test refuses it.
+    const parsed = narrow(parseTemplate(refusedText, demoA.slots), 'template');
+    const row = { ...storedRow(ALWAYS_PHRASED, 'explained'), template: parsed.template, slot_ids: parsed.slotIds };
+    expect(figureTest(row, demoA, 'demo')).toEqual({ kind: 'pass' });
+    expect(phraseTest(row, demoA)).toEqual({ kind: 'fail', reason: 'recommending_phrase' });
+
+    const { store, rows, runs } = fakeStore({ [PHRASED]: explaining(), [ALWAYS_PHRASED]: explaining() });
+    const model = storedResponses(RESPONSES);
+    const lines: string[] = [];
+    const sample: Options = { selection: { kind: 'sample', size: 2 }, labelled: () => new Set() };
+    expect(await runExplain(deps(store, () => model, (line) => lines.push(line)), sample, CAP)).toBe(1);
+    const batches = model.submitted.map((batch) => batch.map((request) => request.orgnr).sort());
+    expect(batches).toEqual([[PHRASED, ALWAYS_PHRASED], [PHRASED, ALWAYS_PHRASED], [ALWAYS_PHRASED]]);
+    expect(rows.get(PHRASED)).toMatchObject({ status: 'explained', template: texts(PHRASED)[1] });
+    expect(rows.get(ALWAYS_PHRASED)).toMatchObject({ status: 'failed', template: null, slot_ids: null });
+    expect(runs[0]?.failures).toEqual([{ orgnr: ALWAYS_PHRASED, reason: 'recommending_phrase' }]);
+    expect(runs[0]?.counts).toMatchObject({ attempts: [2, 2, 1], explained: 1, failed: 1, failure_reasons: { recommending_phrase: 1 } });
+    // The sample prints the finally refused text with its reason, and no orgnr.
+    expect(lines.filter((line) => line.startsWith('explain: refused'))).toEqual([`explain: refused (recommending_phrase): ${JSON.stringify(refusedText)}`]);
+    expect(lines.filter((line) => line.includes(PHRASED) || line.includes(ALWAYS_PHRASED))).toEqual([]);
   });
 
   it('a missing result is not sent again', async () => {

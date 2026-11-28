@@ -62,6 +62,16 @@
       "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Totalkapitalens omløpshastighet gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
     },
     {
+      "name": "a working-capital part outside an aside before {{arbeidskapital.gap}}",
+      "reason": "wrong_figure_name",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Arbeidskapitalen er høy, men leverandørgjeldsdagene gir et gap på {{arbeidskapital.gap}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«kundefordringsdagene» before {{lgd.gap}}",
+      "reason": "wrong_figure_name",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Kundefordringsdagene gir et gap på {{lgd.gap}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
       "name": "«driftsmargenen», a misspelled name",
       "reason": "misspelled_figure_name",
       "template": "Driftsmarginen er {{driftsmargin.egen}}, og driftsmargenen gir et gap på {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"

@@ -45,6 +45,8 @@
     { "id": "lgd.retning", "text": "under medianen", "value": null },
     { "id": "lgd.gap", "text": "640\u00a0000\u00a0kr", "value": "64000000" },
     { "id": "lgd.rang", "text": "det nest største kapitalgapet", "value": null },
+    { "id": "arbeidskapital.gap", "text": "410\u00a0000\u00a0kr", "value": "41000000" },
+    { "id": "arbeidskapital.rang", "text": "det tredje største kapitalgapet", "value": null },
     { "id": "mangler.dokument", "text": "Regnskapstallene for dette selskapet er ikke lastet inn i demoversjonen.", "value": null }
   ]
 }

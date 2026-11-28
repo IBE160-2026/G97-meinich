@@ -111,6 +111,22 @@ describe('required slots (R14)', () => {
 });
 
 describe('slots used twice, and names (decision 4)', () => {
+  it.each([
+    ['«målt i kundefordrings- og leverandørgjeldsdager»', 'Arbeidskapitalen, målt i kundefordrings- og leverandørgjeldsdager, gir et engangsgap på {{arbeidskapital.gap}}.'],
+    ['«målt som kundefordringsdager og leverandørgjeldsdager»', 'Arbeidskapitalen, målt som kundefordringsdager og leverandørgjeldsdager, gir et kapitalgap på {{arbeidskapital.gap}}, {{arbeidskapital.rang}}.'],
+  ])('a part of the working capital in an aside right after its name governs as the total (sample run 247): %s passes', (_label, template) => {
+    expect(check(template)).toEqual(PASS);
+  });
+
+  it.each([
+    ['a part outside an aside', 'Arbeidskapitalen er høy, men leverandørgjeldsdagene gir et gap på {{arbeidskapital.gap}}.'],
+    ['an aside not right after the total', 'Arbeidskapitalen gir, målt i leverandørgjeldsdager, et gap på {{arbeidskapital.gap}}.'],
+    ['a part before the other part’s slot', 'Kundefordringsdagene gir et gap på {{lgd.gap}}.'],
+    ['a part in an aside before a part’s own slot', 'Arbeidskapitalen, målt i kundefordringsdager, gir {{lgd.gap}}.'],
+  ])('a working-capital part still governs as itself: %s is refused', (_label, template) => {
+    expect(check(template)).toEqual(fails('wrong_figure_name'));
+  });
+
   it('a slot used twice', () => {
     expect(check('Driftsmarginen er {{driftsmargin.egen}}; driftsmarginen, {{driftsmargin.egen}}, er lav.')).toEqual(fails('slot_used_twice'));
   });

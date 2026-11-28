@@ -134,6 +134,17 @@ export const SENTENCE_START_IMPERATIVES: readonly string[] = [
 export type NamedFigure = FigureKey | 'arbeidskapital' | 'tkOml';
 
 /**
+ * The working-capital total and its two parts (Meinich, 2026-11-28, after
+ * sample run 247: «Arbeidskapitalen, målt i kundefordrings- og
+ * leverandørgjeldsdager, gir … {{arbeidskapital.gap}}» was refused as
+ * `wrong_figure_name`). A part's name before an `arbeidskapital` slot is
+ * read as the total's only inside an aside set off by commas right after the
+ * total's name; anywhere else it governs as itself.
+ */
+export const WORKING_CAPITAL: NamedFigure = 'arbeidskapital';
+export const WORKING_CAPITAL_PARTS: readonly NamedFigure[] = ['kfd', 'lgd'];
+
+/**
  * Every figure's forms: the nb.json label first, then definite, genitive
  * and plural forms, then paraphrases. `tkOml` («Totalkapitalens
  * omløpshastighet», `fig.tkOml`) is never a slot; it is listed so its name

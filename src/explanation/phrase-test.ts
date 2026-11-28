@@ -30,6 +30,8 @@ import {
   BOUNDARY_COMPARISONS,
   BOUNDARY_WORDS,
   CAUSAL_PHRASES,
+  WORKING_CAPITAL,
+  WORKING_CAPITAL_PARTS,
   CLAUSE_WORDS,
   DIRECTION_BEFORE_AVERAGE,
   DIRECTION_FIELD,
@@ -155,6 +157,31 @@ const FORMS: readonly (readonly [NamedFigure, string])[] = (Object.keys(FIGURE_N
 const FIGURE_OF_FORM: ReadonlyMap<string, NamedFigure> = new Map(FORMS.map(([figure, form]) => [form, figure]));
 const NAME_PATTERN = wholeWords(FORMS.map(([, form]) => form));
 const ONE_WORD_FORMS: readonly string[] = [...new Set(FORMS.map(([, form]) => form).filter((form) => !form.includes(SPACE)))];
+
+// An aside right after a name: no letter or digit, a comma, no clause mark, a closing comma.
+const ASIDE = /^[^\p{L}\p{N},]*,[^,.;:!?()]*,/u;
+
+/**
+ * The governing name of a slot of `figure` from the model's words before it:
+ * the last name, except that a working-capital part's name inside an aside
+ * right after the total's name, before an `arbeidskapital` slot, is the
+ * total's («Arbeidskapitalen, målt i kundefordrings- og
+ * leverandørgjeldsdager, gir {{arbeidskapital.gap}}»). Null when no name
+ * stands before it.
+ */
+function lastName(before: string, figure: NamedFigure): NamedFigure | undefined | null {
+  const text = before.normalize();
+  const names = [...text.matchAll(NAME_PATTERN)];
+  const last = names.at(-1);
+  if (last === undefined) return null;
+  const named = figureOfName(last[0]);
+  if (figure !== WORKING_CAPITAL || named === undefined || !WORKING_CAPITAL_PARTS.includes(named)) return named;
+  const total = names.filter((match) => figureOfName(match[0]) === WORKING_CAPITAL).at(-1);
+  if (total === undefined) return named;
+  const end = total.index + total[0].length;
+  const aside = ASIDE.exec(text.slice(end));
+  return aside !== null && last.index >= end && last.index + last[0].length <= end + aside[0].length ? WORKING_CAPITAL : named;
+}
 
 /** The figure a matched name belongs to (whitespace read as one space). */
 function figureOfName(name: string): NamedFigure | undefined {
@@ -292,8 +319,8 @@ export function phraseTest(row: StoredTemplate, analysis: ExplanationAnalysis): 
     before += SLOT_MARK;
     const figure = figureOfSlot(part.id);
     if (figure === null) return;
-    const last = matchesOf(NAME_PATTERN, before.normalize()).at(-1);
-    governing.push([figure, last === undefined ? firstNameAfter(parts, at) : figureOfName(last)]);
+    const last = lastName(before, figure);
+    governing.push([figure, last === null ? firstNameAfter(parts, at) : last]);
   });
   if (governing.some(([, name]) => name === undefined)) return fail(REASON.figure_without_name);
   if (governing.some(([figure, name]) => name !== figure)) return fail(REASON.wrong_figure_name);

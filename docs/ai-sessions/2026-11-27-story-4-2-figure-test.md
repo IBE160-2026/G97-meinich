@@ -3,7 +3,7 @@
 **Date:** 2026-11-27
 **Tool:** Claude Code (Opus 5.5): the BMAD session (`bmad-build`), with one implementation subagent driven one task at a time, and three review subagents (Blind Hunter, Edge Case Hunter, Verification Gap)
 **Story / issue:** Story 4.2, issue #92
-**Result:** commits on `story/4.2-figure-test` from `5341057` (spec) to the docs commit; not pushed. The PR link is added when it exists.
+**Result:** commits on `story/4.2-figure-test` from `5341057` (spec) to the session-file commit; not pushed. The PR link is added when it exists.
 
 ## Goal
 
@@ -80,7 +80,46 @@ The spec's Review Triage Log holds every finding with its verdict.
   - R15 to Story 5.5: the round trip after a withheld row, and `""` against NULL.
   - R16 to Story 4.3: direction words beyond the three phrases.
 - **Rejected on their evidence:** R6, R17–R25.
-- **To Meinich:** R14, compound and inflected number words.
+- **To Meinich:** R14, compound and inflected number words. Taken into 4.2 as decision 13 (Meinich, 2026-11-28), see below.
+
+## R14: compound and inflected number words (2026-11-28)
+
+- **Meinich's answer:** refuse a word made wholly of listed words, the inflections «doblet», «dobbelte», «halvert», and the fractions «tredjedel», «fjerdedel». «beste fjerdedel» passes only as the exact phrase. A guard runs every word of `nb.json` and of the known-good texts through the rule.
+- **The guard as first worded stopped the work.** The subagent stopped before committing, as told. The only hits were from decision 4's list, not the new rule: «tre» (`analysis.figures.title`, `keyFigures.checkRow`) and «fire» (`waterfall.summary`), the page's own fixed numbers in words.
+  - The BMAD session put three options to Meinich and recommended an exact list of expected hits.
+  - Meinich chose it. He noted that the first wording, «every word of nb.json must pass», was the review session's and too broad (spec Change Log, 2026-11-28).
+- **The commit, `f5865b0`:**
+  - `isNumberWord` and `numberWordsIn` in `src/explanation/number-words.ts`;
+  - the guard test, whose hits must equal the hand-written list (key and word);
+  - «tre nøkkeltall» in a model text still refused;
+  - AGENTS.md's `number_word` line updated by the subagent, so it matches the code.
+- **Guards removed** (each failing its test, then restored):
+  - the compound split;
+  - the five new words;
+  - the exact-phrase allowance;
+  - a word added to the expected list, and one removed from it.
+- **Correction:** the BMAD session's report counted 26 commits over `origin/main`. The review session counted 28, which `git rev-list --count origin/main..HEAD` confirmed.
+
+## Full verification (2026-11-28, after R14)
+
+In the order of AGENTS.md "Testing", from step 1, e2e in the foreground. The first attempt's chromium run (2026-11-27) was stopped by Claude Code for low memory after 55 passing tests and was not counted.
+
+Before each e2e run, ports 3100 and 3101 were free and no Node or Playwright Chromium process was left. Free memory was 2.4–3.5 GB of 15.7 GB.
+
+| Step | Result |
+|---|---|
+| pins, env, lint, typecheck | pass |
+| `pnpm test --maxWorkers=2` | 114 files, 2 492 tests |
+| `pnpm seed` ×2, `pnpm seed:export` | 0 explanations; `git status seed/` empty |
+| `pnpm test:db` | 24 files, 230 tests |
+| `pnpm test:ingest` | 392 tests |
+| `pnpm build`, `pnpm check:routes` | pass; 7 app entries |
+| chromium 1 (analysis-states, demo-payload, demo-waterfall, key-figures, no-ip-stored) | 66 passed (2.9 min), 2.4 GB free before |
+| chromium 2 (oversikt, peer-adjust, peer-change-timing, peers, provenance) | 77 passed (3.1 min), 3.1 GB free before |
+| chromium 3 (rate-limit, search, shell, verdi, wire-identity) | 66 passed (1.5 min), 3.5 GB free before |
+| db-down | 7 passed (1.0 min), 3.5 GB free before |
+| synthetic `--no-deps` | 31 passed (1.0 min), 3.2 GB free before |
+| `pnpm restore:documents` | documents 2 785, columns 5 556, fingerprints 2 537, classification rows 10 371 |
 
 ## Guards removed
 

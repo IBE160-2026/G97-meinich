@@ -2475,6 +2475,11 @@ So that the explanation card has a text for each company, or a recorded reason w
 **When** a later run plans its work
 **Then** it is not sent again unless asked (`decideWork` across runs), and an expired or unknown batch, or a failure while pending rows are written, neither aborts every later run nor loses a paid request (R16, R17) (tests)
 
+**Given** Story 4.3a's sample runs (runs 234–252), which did not meet 4.3a's first-attempt thresholds (Meinich, 2026-11-29)
+**When** 4.3b plans the full run
+**Then** it settles three points first: the text's length (the prompt's «Two to four sentences» against naming every capital gap and strength); `{{antall}}` and `{{aar}}` written twice, from a count made without a model call over every template of runs 234–252 of the refusals caused by that alone, and whether any of them had another fault; and the thresholds, whether at least 95 % stored after three attempts on both samples, with the first attempt only reported
+**And** both samples (the same 20 and the 20 with capital gaps) are run with the final prompt as a confirmation, each with its own `--plan` and Meinich's yes to its ceiling, before the full run
+
 **Given** a full run
 **When** texts are refused at their last attempt
 **Then** they can be read without an orgnr, and no text of a labelled-set company is printed or committed (P3)

@@ -355,8 +355,6 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['explanation.rank.1', 'rank_word_outside_slot', 'største'],
     ['explanation.rank.2', 'rank_word_outside_slot', 'største'],
     ['explanation.rank.3', 'rank_word_outside_slot', 'største'],
-    // The legend: «må» in beste's meaning is rewritten in this story's payload task (decision 3).
-    ['legend: beste', 'recommending_phrase', 'må'],
     ['legend: plassering', 'meta_text', 'sloten'],
     ['legend: retning', 'direction_phrase_outside_slot', 'lik medianen'],
     ['legend: retning', 'meta_text', 'teksten'],
@@ -365,8 +363,6 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['legend: aar', 'meta_text', 'teksten'],
     ['legend: antall', 'meta_text', 'sloten'],
     ['legend: antall', 'meta_text', 'teksten'],
-    ['legend: mangler.dokument', 'note_paraphrase', 'dokumenttall'],
-    ['legend: mangler.dokument', 'note_paraphrase', 'datasettet'],
   ];
 
   const EXPECTED_GOOD_TEXT_RESULTS: readonly (readonly [string, object])[] = [

@@ -3,7 +3,7 @@
   "cases": [
     {
       "name": "every item named, each figure before its slots",
-      "template": "I {{aar}} er driftsmarginen {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}} blant {{antall}} selskaper. Driftsmarginen ligger {{driftsmargin.retning}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av gruppen. Om driftsmarginen nådde grensen for beste fjerdedel, {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år. Omløpshastigheten på driftseiendelene er {{oml.egen}}, og å nå beste fjerdedel ville frigjøre {{oml.gap}} i kapital én gang; det er {{oml.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}} og ligger {{totalkapitalrentabilitet.retning}}. {{mangler.dokument}}"
+      "template": "I {{aar}} er driftsmarginen {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}} blant {{antall}}. Driftsmarginen ligger {{driftsmargin.retning}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av gruppen. Om driftsmarginen nådde grensen for beste fjerdedel, {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år. Omløpshastigheten på driftseiendelene er {{oml.egen}}, og å nå beste fjerdedel ville frigjøre {{oml.gap}} i kapital én gang; det er {{oml.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}} og ligger {{totalkapitalrentabilitet.retning}}. {{mangler.dokument}}"
     },
     {
       "name": "both capital gaps, a placement with its verb",

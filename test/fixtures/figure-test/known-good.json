@@ -19,7 +19,7 @@
     },
     {
       "name": "run 199's third printed example, as slots",
-      "template": "{{driftsmargin.egen}} driftsmargin i {{aar}} ligger {{driftsmargin.retning}}, og selskapet er bedre enn {{driftsmargin.plassering}} av {{antall}} selskaper. For å nå grensen for beste fjerdedel, som er {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år. {{mangler.dokument}}"
+      "template": "{{driftsmargin.egen}} driftsmargin i {{aar}} ligger {{driftsmargin.retning}}, og selskapet er bedre enn {{driftsmargin.plassering}} av {{antall}}. For å nå grensen for beste fjerdedel, som er {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år. {{mangler.dokument}}"
     },
     {
       "name": "«totalkapitalrentabilitet» and «beste fjerdedel»",

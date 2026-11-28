@@ -379,7 +379,7 @@ describe('the plan', () => {
     const { store } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining() });
     const lines = await planLines(store, ALL, () => AT);
     expect(lines).toContain('  direction words: «over medianen» 6, «under medianen» 6, «lik medianen» 0');
-    expect(lines).toContain('  rank words: «det største kapitalgapet» 2, «nest største kapitalgapet» 2, «tredje største kapitalgapet» 2');
+    expect(lines).toContain('  rank words: «det største kapitalgapet» 2, «det nest største kapitalgapet» 2, «det tredje største kapitalgapet» 2');
   });
 
   it('names no company', async () => {

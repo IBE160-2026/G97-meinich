@@ -19,7 +19,7 @@
   ],
   "slots": [
     { "id": "aar", "text": "2025", "value": "2025" },
-    { "id": "antall", "text": "12 sammenlignbare", "value": "12" },
+    { "id": "antall", "text": "12 sammenlignbare selskaper", "value": "12" },
     { "id": "driftsmargin.egen", "text": "\u22125,3\u00a0%", "value": "-0.0531" },
     { "id": "driftsmargin.median", "text": "4,2\u00a0%", "value": "0.0417" },
     { "id": "driftsmargin.beste", "text": "11,8\u00a0%", "value": "0.1176" },
@@ -44,7 +44,7 @@
     { "id": "lgd.plassering", "text": "25\u00a0%", "value": "25" },
     { "id": "lgd.retning", "text": "under medianen", "value": null },
     { "id": "lgd.gap", "text": "640\u00a0000\u00a0kr", "value": "64000000" },
-    { "id": "lgd.rang", "text": "nest største kapitalgapet", "value": null },
+    { "id": "lgd.rang", "text": "det nest største kapitalgapet", "value": null },
     { "id": "mangler.dokument", "text": "Regnskapstallene for dette selskapet er ikke lastet inn i demoversjonen.", "value": null }
   ]
 }

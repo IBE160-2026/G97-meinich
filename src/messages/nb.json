@@ -391,6 +391,11 @@
   "explanation.direction.below": "under medianen",
   "explanation.direction.equal": "lik medianen",
   "explanation.rank.1": "det største kapitalgapet",
-  "explanation.rank.2": "nest største kapitalgapet",
-  "explanation.rank.3": "tredje største kapitalgapet"
+  "explanation.rank.2": "det nest største kapitalgapet",
+  "explanation.rank.3": "det tredje største kapitalgapet",
+  "explanation.peerCount": "{n} sammenlignbare selskaper",
+  "explanation.peerCountOne": "1 sammenlignbart selskap",
+  "explanation.note.documentFailed": "Selskapets årsregnskap kunne ikke leses sikkert, og nøkkeltallene fra årsregnskapet er ikke med i analysen.",
+  "explanation.note.documentMissing": "Selskapets årsregnskap er ikke lest inn, og nøkkeltallene fra årsregnskapet er ikke med i analysen.",
+  "explanation.note.notReadInV1": "Selskapets årsregnskap er ikke lest i denne versjonen, og nøkkeltallene fra årsregnskapet er ikke med i analysen."
 }

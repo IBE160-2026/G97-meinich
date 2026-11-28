@@ -28,8 +28,12 @@
 //   (`SLOT_FIELD_MEANINGS`, no digit) and fixed structural keys. Never an orgnr, a company name, register text, a
 //   peer's identity, a fingerprint, a classification or anything from
 //   stages 4 and 5 (test/explain/payload.test.ts).
-// - A subject outside the dataset (`not_in_dataset`) has no document figure
-//   to name and gets `mangler.dokument`, the page's own sentence.
+// - A subject whose document figures are absent gets `mangler.dokument`
+//   (`noteMessage`, an exhaustive switch over the document basis): outside
+//   the dataset (`not_in_dataset`) the page's own sentence, and for every
+//   other basis but `read` its state's sentence (Story 4.3a, R15), worded as
+//   the page words it (absence-state.ts) but with no year and no digit, so
+//   the slot stays a word.
 //
 // Pure, and it imports nothing from scripts/ or the model's SDK: the request
 // path can compute the same digest in Story 4.4.
@@ -101,7 +105,7 @@ export const SLOT_FIELD_MEANINGS: readonly SlotFieldMeaning[] = [
   {
     field: 'beste',
     meaning:
-      'Grensen for beste fjerdedel blant de sammenlignbare selskapene: verdien et selskap må nå for å høre til den beste fjerdedelen. Det er en grense, aldri ett selskap og aldri den beste verdien i gruppen. Skriv «beste fjerdedel», aldri «kvartil». Der «better» er «lower», som for en kostnadsandel, er lavere bedre, og grensen kan ligge under selskapets egen verdi. Der «better» er «higher», kan den ligge over.',
+      'Grensen for beste fjerdedel blant de sammenlignbare selskapene: verdien som skiller den beste fjerdedelen fra resten. Det er en grense, aldri ett selskap og aldri den beste verdien i gruppen. Skriv «beste fjerdedel», aldri «kvartil». Der «better» er «lower», som for en kostnadsandel, er lavere bedre, og grensen kan ligge under selskapets egen verdi. Der «better» er «higher», kan den ligge over.',
   },
   {
     field: 'plassering',
@@ -122,9 +126,13 @@ export const SLOT_FIELD_MEANINGS: readonly SlotFieldMeaning[] = [
   {
     field: COUNT_SLOT,
     meaning:
-      'Antall sammenlignbare selskaper i analysen, med ordet «sammenlignbare» eller «sammenlignbart» slik siden skriver det. Skriv det alltid som denne sloten, aldri som teksten, og bøy ikke ordet selv.',
+      'Antall sammenlignbare selskaper i analysen, med substantivet: «sammenlignbare selskaper», i entall «sammenlignbart selskap». Skriv det alltid som denne sloten, aldri som teksten, og skriv aldri «selskaper» eller «selskap» rett etter den.',
   },
-  { field: MISSING_DOCUMENT_SLOT, meaning: 'En setning om at selskapets dokumenttall ikke er i datasettet.' },
+  {
+    field: MISSING_DOCUMENT_SLOT,
+    meaning:
+      'En setning om at nøkkeltallene fra selskapets årsregnskap ikke er med i analysen: årsregnskapet er ikke i demodataene, er ikke lest inn, er ikke lest i denne versjonen eller kunne ikke leses sikkert.',
+  },
 ];
 
 /** What the model is sent. Only slot ids, slot texts, names from nb.json, `SLOT_FIELD_MEANINGS` and these keys. */
@@ -155,6 +163,35 @@ const DIRECTION: Readonly<Record<'above' | 'below' | 'equal', MessageId>> = {
 };
 
 const RANK: readonly MessageId[] = ['explanation.rank.1', 'explanation.rank.2', 'explanation.rank.3'];
+
+/** Fails to compile when a basis reaches it: the switch above it is not exhaustive. */
+function unhandled(value: never): never {
+  throw new TypeError(`no note for ${JSON.stringify(value)}`);
+}
+
+/**
+ * The `mangler.dokument` note's text for the subject's document basis, or
+ * null for a document that was read. Grouped as `documentSubline` groups
+ * the page's states: failed, not reconciled and refused read as one.
+ */
+export function noteMessage(basis: DocumentBasis['kind']): MessageId | null {
+  switch (basis) {
+    case 'read':
+      return null;
+    case 'not_in_dataset':
+      return 'keyFigures.notInDataset.state';
+    case 'failed_reconciliation':
+    case 'not_reconciled':
+    case 'refused':
+      return 'explanation.note.documentFailed';
+    case 'document_missing':
+      return 'explanation.note.documentMissing';
+    case 'not_read_in_v1':
+      return 'explanation.note.notReadInV1';
+    default:
+      return unhandled(basis);
+  }
+}
 
 /** The capital candidates' figure order: the tie-break. */
 const CAPITAL_ORDER: readonly CapitalChoice[] = ['working_capital', 'kfd', 'lgd', 'oml'];
@@ -301,8 +338,9 @@ export function explanationAnalysis<P extends Peer>(
   const table = new SlotTable();
 
   const year = table.add(YEAR_SLOT, String(shown.filingYear), new Decimal(shown.filingYear));
-  // The page's own phrase (company-header.tsx), so the model never inflects the noun itself.
-  const countText = shown.analysisCount === 1 ? t('analysis.peerCountOne') : t('analysis.peerCount', { n: formatCount(shown.analysisCount) });
+  // With its noun (Story 4.3a, P2), so the model never inflects it; the page header keeps analysis.peerCount.
+  const countText =
+    shown.analysisCount === 1 ? t('explanation.peerCountOne') : t('explanation.peerCount', { n: formatCount(shown.analysisCount) });
   const peerCount = table.add(COUNT_SLOT, countText, new Decimal(shown.analysisCount));
 
   const profit: PayloadItem[] = [];
@@ -343,8 +381,8 @@ export function explanationAnalysis<P extends Peer>(
     return { name: row.label, better: betterOf(key, api, document), slots: figureSlots(table, key, row, comparison) };
   });
 
-  const notes: PayloadSlot[] =
-    basis === 'not_in_dataset' ? [table.add(MISSING_DOCUMENT_SLOT, t('keyFigures.notInDataset.state'), null)] : [];
+  const note = noteMessage(basis);
+  const notes: PayloadSlot[] = note === null ? [] : [table.add(MISSING_DOCUMENT_SLOT, t(note), null)];
 
   const slots = table.sorted();
   const peers = shown.peers.map((peer) => peer.orgnr).sort(compareBytes);

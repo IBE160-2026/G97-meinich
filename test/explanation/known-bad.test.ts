@@ -35,7 +35,7 @@ function run(known: KnownBad) {
 /** What format.ts or nb.json writes for a fixture slot, by its id. */
 function written(id: string, value: string | null): string {
   if (id === 'aar') return String(value);
-  if (id === 'antall') return nb['analysis.peerCount'].replace('{n}', formatCount(Number(value)));
+  if (id === 'antall') return nb['explanation.peerCount'].replace('{n}', formatCount(Number(value)));
   if (id === 'mangler.dokument') return nb['keyFigures.notInDataset.state'];
   const [figure = '', field = ''] = id.split('.');
   if (value === null) return 'a figure slot with no value';

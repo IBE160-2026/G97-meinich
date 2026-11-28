@@ -4,7 +4,7 @@
 // `fullAnalysis`). phrase-known-bad.test.ts runs the committed sets.
 import { describe, expect, it } from 'vitest';
 import nb from '../../src/messages/nb.json' with { type: 'json' };
-import { SLOT_FIELD_MEANINGS, type ExplanationAnalysis } from '../../src/analysis/explanation-payload.ts';
+import { SLOT_FIELD_MEANINGS, type ExplanationAnalysis, type PayloadItem } from '../../src/analysis/explanation-payload.ts';
 import { KEY_FIGURE_ROWS } from '../../src/analysis/key-figure-rows.ts';
 import { phraseTest, TEXT_MATCHERS, type TextReason } from '../../src/explanation/phrase-test.ts';
 import {
@@ -79,11 +79,11 @@ describe('recommending phrases and imperatives (decision 3)', () => {
 });
 
 describe('required slots (R14)', () => {
-  const FULL =
-    'Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}';
+  const CAPITAL = 'Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}.';
+  const FULL = `Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. ${CAPITAL} Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}`;
   const leftOut: readonly (readonly [Item, string, string])[] = [
     ['profit', 'the profit gap', '{{driftsmargin.gap}}'],
-    ['capital', 'the largest capital gap', '{{oml.gap}}'],
+    ['capital', 'the capital gaps', CAPITAL],
     ['strength', 'the first strength', '{{totalkapitalrentabilitet.egen}}'],
     ['note', 'the note', '{{mangler.dokument}}'],
   ];
@@ -100,8 +100,45 @@ describe('required slots (R14)', () => {
   });
 
   it('a template that leaves out the largest capital gap and names the second is refused', () => {
-    const template = FULL.replace('Omløpshastigheten gir {{oml.gap}}', 'Leverandørgjeldsdagene gir {{lgd.gap}}');
+    const template = FULL.replace('Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. ', '');
+    expect(template).not.toBe(FULL);
     expect(check(template, fullAnalysis())).toEqual(fails('required_slot_missing'));
+  });
+
+  // Every capital item with its gap and its rank (Meinich, 2026-11-28, after sample run 250).
+  it.each([
+    ['the second capital gap', ' Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}.'],
+    ['a capital item’s gap, its rank kept', '{{oml.gap}} i kapital én gang'],
+    ['the largest capital gap’s rank', ', {{oml.rang}}'],
+    ['the second capital gap’s rank', ', {{lgd.rang}}'],
+  ])('a template that leaves out %s is refused', (_label, slot) => {
+    const template = FULL.replace(slot, '');
+    expect(template).not.toBe(FULL);
+    expect(check(template, fullAnalysis())).toEqual(fails('required_slot_missing'));
+  });
+
+  it('the working capital and its parts: each part is required with its rank, also beside the total', () => {
+    const slot = (id: string, text: string) => ({ id, text });
+    const total: PayloadItem = {
+      name: nb['oversikt.capital.workingCapital'],
+      slots: [slot('arbeidskapital.gap', '410 000 kr'), slot('arbeidskapital.rang', nb['explanation.rank.1'])],
+    };
+    const kfd: PayloadItem = {
+      name: nb['fig.kfd'],
+      better: 'lower',
+      slots: [slot('kfd.gap', '300 000 kr'), slot('kfd.rang', nb['explanation.rank.2'])],
+    };
+    const lgd: PayloadItem = {
+      name: nb['fig.lgd'],
+      better: 'higher',
+      slots: [slot('lgd.gap', '110 000 kr'), slot('lgd.rang', nb['explanation.rank.3'])],
+    };
+    const base = fullAnalysis(['profit', 'strength', 'note']);
+    const analysis: ExplanationAnalysis = { ...base, payload: { ...base.payload, capital_gaps_one_off: [total, kfd, lgd] } };
+    const KFD = ' Kundefordringsdagene gir {{kfd.gap}} én gang, {{kfd.rang}}.';
+    const template = `Arbeidskapitalen gir {{arbeidskapital.gap}} én gang, {{arbeidskapital.rang}}.${KFD} Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}.`;
+    expect(check(template, analysis)).toEqual(PASS);
+    expect(check(template.replace(KFD, ''), analysis)).toEqual(fails('required_slot_missing'));
   });
 
   it('any slot of the first strength counts', () => {
@@ -276,6 +313,45 @@ describe('direction (decision 5)', () => {
   });
 });
 
+describe('rank slots (Meinich, 2026-11-28, after sample run 250)', () => {
+  it.each([
+    [
+      'in the sentence before its gap (sample run 250)',
+      'Omløpshastigheten er {{oml.egen}}, og den ligger {{oml.rang}} blant engangsgapene i kapital. Grensen for beste fjerdedel er {{oml.beste}}, og gapet er {{oml.gap}}.',
+    ],
+    ['before its gap in the same sentence', 'Omløpshastigheten har {{oml.rang}} blant engangsgapene i kapital, {{oml.gap}} én gang.'],
+    ['in the next sentence after its gap', 'Omløpshastigheten gir {{oml.gap}} i kapital én gang. Det er {{oml.rang}} blant engangsgapene i kapital.'],
+    ['with no gap of its own', 'Omløpshastigheten har {{oml.rang}} blant engangsgapene i kapital.'],
+    ['after another figure’s gap', 'Omløpshastigheten gir {{oml.gap}} og leverandørgjeldsdagene {{lgd.rang}} blant engangsgapene i kapital.'],
+  ])('a rank %s is refused', (_label, template) => {
+    expect(check(template)).toEqual(fails('rank_not_after_its_gap'));
+  });
+
+  it('a rank right after its own gap in the same sentence passes', () => {
+    expect(check('Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}} blant engangsgapene i kapital.')).toEqual(PASS);
+  });
+
+  it('a rank among the companies is refused (sample run 250)', () => {
+    const template = 'Arbeidskapitalen gir {{arbeidskapital.gap}}, og det er {{arbeidskapital.rang}} blant de sammenlignbare selskapene i {{aar}} av {{antall}}.';
+    expect(check(template)).toEqual(fails('rank_among_companies'));
+  });
+
+  it.each([
+    ['«blant engangsgapene i kapital»', 'Omløpshastigheten gir {{oml.gap}}, {{oml.rang}} blant engangsgapene i kapital.'],
+    ['«selskapet» in the next clause', 'Omløpshastigheten gir {{oml.gap}}, {{oml.rang}}, og selskapet ligger {{oml.retning}}.'],
+  ])('a rank among the capital gaps passes: %s', (_label, template) => {
+    expect(check(template)).toEqual(PASS);
+  });
+
+  it.each(['med engang', 'med en gang', 'umiddelbart', 'Umiddelbart'])('a one-off amount released «%s» is refused', (phrase) => {
+    expect(check(`Omløpshastigheten gir {{oml.gap}} i kapital ${phrase}.`)).toEqual(fails('immediate_word'));
+  });
+
+  it('a one-off amount released «én gang» passes', () => {
+    expect(check('Omløpshastigheten gir {{oml.gap}} i kapital én gang.')).toEqual(PASS);
+  });
+});
+
 describe('other wording (decision 6)', () => {
   it('a rank word outside a slot', () => {
     expect(check('Det største engangsgapet er {{oml.gap}} for omløpshastigheten.')).toEqual(fails('rank_word_outside_slot'));
@@ -428,7 +504,7 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ].map(([key, text]) => [key, withoutPlaceholders(text).normalize().toLowerCase()] as const);
     expect(texts.length).toBeGreaterThan(300);
     const reasons = Object.keys(TEXT_MATCHERS) as TextReason[];
-    expect(reasons).toHaveLength(13);
+    expect(reasons).toHaveLength(14);
     const hits = texts.flatMap(([key, text]) => reasons.flatMap((reason) => TEXT_MATCHERS[reason](text).map((match) => [key, reason, match] as const)));
     expect(hits).toEqual(EXPECTED_TEXT_HITS);
 

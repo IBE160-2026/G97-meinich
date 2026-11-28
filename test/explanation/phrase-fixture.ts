@@ -2,7 +2,8 @@
 // fixture (test/fixtures/figure-test/analysis.json, invented values, no
 // orgnr) with a payload that names a profit gap (driftsmargin), two capital
 // gaps (oml first, then lgd), one strength (totalkapitalrentabilitet) and
-// the missing-document note, so R14's required slots are those four.
+// the missing-document note, so R14's required slots are the profit gap,
+// each capital gap with its rank, a slot of the strength and the note.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import nb from '../../src/messages/nb.json' with { type: 'json' };

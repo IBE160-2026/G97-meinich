@@ -13,8 +13,8 @@ const KNOWN_BAD = readPhraseFixture<{ readonly cases: readonly PhraseKnownBad[] 
 const KNOWN_GOOD = readPhraseFixture<{ readonly cases: readonly PhraseKnownGood[] }>('known-good.json').cases;
 
 describe('the phrase test’s known-bad texts (FR-54)', () => {
-  it('rejects all 30 known-bad texts, each for its own reason, and each passes the figure test', () => {
-    expect(KNOWN_BAD).toHaveLength(30);
+  it('rejects all 35 known-bad texts, each for its own reason, and each passes the figure test', () => {
+    expect(KNOWN_BAD).toHaveLength(35);
     for (const known of KNOWN_BAD) {
       const analysis = fullAnalysis(known.without);
       const row = storedRow(known.template, analysis);
@@ -24,7 +24,7 @@ describe('the phrase test’s known-bad texts (FR-54)', () => {
   });
 
   it('every reason has a known-bad case', () => {
-    expect(PHRASE_TEST_REASONS).toHaveLength(19);
+    expect(PHRASE_TEST_REASONS).toHaveLength(22);
     const stated = new Set(KNOWN_BAD.map((known) => known.reason));
     for (const reason of PHRASE_TEST_REASONS) expect(stated.has(reason), reason).toBe(true);
   });
@@ -40,7 +40,7 @@ describe('the phrase test’s known-bad texts (FR-54)', () => {
 
   it('holds no orgnr: no nine-digit run in any name or template', () => {
     const strings = [...KNOWN_BAD, ...KNOWN_GOOD].flatMap((known) => [known.name, known.template]);
-    expect(strings).toHaveLength(70);
+    expect(strings).toHaveLength(80);
     expect(strings.filter((text) => /\d{9}/.test(text))).toEqual([]);
   });
 });

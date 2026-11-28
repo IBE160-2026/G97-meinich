@@ -13,7 +13,7 @@
           },
           {
             "type": "text",
-            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år. Arbeidskapitalen er {{arbeidskapital.rang}}, {{arbeidskapital.gap}} som engangsbeløp. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
+            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år. Arbeidskapitalen gir {{arbeidskapital.gap}} som engangsbeløp, {{arbeidskapital.rang}}. Kundefordringsdagene gir {{kfd.gap}} én gang, {{kfd.rang}}, og leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
           }
         ],
         "usage": {
@@ -157,7 +157,7 @@
           },
           {
             "type": "text",
-            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år. Arbeidskapitalen er {{arbeidskapital.rang}}, {{arbeidskapital.gap}} som engangsbeløp. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
+            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år. Arbeidskapitalen gir {{arbeidskapital.gap}} som engangsbeløp, {{arbeidskapital.rang}}. Kundefordringsdagene gir {{kfd.gap}} én gang, {{kfd.rang}}, og leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
           }
         ],
         "usage": {
@@ -205,7 +205,7 @@
           },
           {
             "type": "text",
-            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år, og selskapet bør heve den. Arbeidskapitalen er {{arbeidskapital.rang}}, {{arbeidskapital.gap}} som engangsbeløp. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
+            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år, og selskapet bør heve den. Arbeidskapitalen gir {{arbeidskapital.gap}} som engangsbeløp, {{arbeidskapital.rang}}. Kundefordringsdagene gir {{kfd.gap}} én gang, {{kfd.rang}}, og leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
           }
         ],
         "usage": {
@@ -229,7 +229,7 @@
           },
           {
             "type": "text",
-            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år. Arbeidskapitalen er {{arbeidskapital.rang}}, {{arbeidskapital.gap}} som engangsbeløp. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
+            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år. Arbeidskapitalen gir {{arbeidskapital.gap}} som engangsbeløp, {{arbeidskapital.rang}}. Kundefordringsdagene gir {{kfd.gap}} én gang, {{kfd.rang}}, og leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
           }
         ],
         "usage": {
@@ -253,7 +253,7 @@
           },
           {
             "type": "text",
-            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år, og selskapet bør heve den. Arbeidskapitalen er {{arbeidskapital.rang}}, {{arbeidskapital.gap}} som engangsbeløp. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
+            "text": "Driftsmarginen i {{aar}} var {{driftsmargin.egen}}, {{driftsmargin.retning}} på {{driftsmargin.median}}; til beste fjerdedel er gapet {{driftsmargin.gap}} per år, og selskapet bør heve den. Arbeidskapitalen gir {{arbeidskapital.gap}} som engangsbeløp, {{arbeidskapital.rang}}. Kundefordringsdagene gir {{kfd.gap}} én gang, {{kfd.rang}}, og leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Varekostnadsandelen på {{vare.egen}} er en styrke, og den er bedre enn {{vare.plassering}}."
           }
         ],
         "usage": {

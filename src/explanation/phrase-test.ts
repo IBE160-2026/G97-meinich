@@ -30,6 +30,9 @@ import {
   BOUNDARY_COMPARISONS,
   BOUNDARY_WORDS,
   CAUSAL_PHRASES,
+  IMMEDIATE_WORDS,
+  RANK_COMPANY_WORDS,
+  RANK_FIELD,
   WORKING_CAPITAL,
   WORKING_CAPITAL_PARTS,
   CLAUSE_WORDS,
@@ -124,6 +127,8 @@ const DIRECTION_PHRASE_PATTERN = wholeWords(
 );
 const AVERAGE_ALONE_PATTERN = wholeWords(AVERAGE_ALONE);
 const BOUNDARY_COMPARISON_PATTERN = wholeWords(BOUNDARY_COMPARISONS);
+const RANK_COMPANY_PATTERN = wholeWords(RANK_COMPANY_WORDS);
+const IMMEDIATE_PATTERN = wholeWords(IMMEDIATE_WORDS);
 const BOUNDARY_WORD_PATTERN = wholeWords(BOUNDARY_WORDS);
 
 /** The comparison words of every sentence of `text` that names the boundary (compares_with_boundary). */
@@ -234,6 +239,7 @@ export const TEXT_MATCHERS = {
   causal_phrase: (text: string) => matchesOf(CAUSAL_PATTERN, text),
   sum_phrase: (text: string) => matchesOf(SUM_PATTERN, text),
   other_years: (text: string) => matchesOf(OTHER_YEARS_PATTERN, text),
+  immediate_word: (text: string) => matchesOf(IMMEDIATE_PATTERN, text),
   note_paraphrase: (text: string) => matchesOf(NOTE_PATTERN, text),
   meta_text: (text: string) => matchesOf(META_PATTERN, text),
   english_text: (text: string) => matchesOf(ENGLISH_PATTERN, text),
@@ -249,6 +255,7 @@ const LATER_TEXT_REASONS: readonly TextReason[] = [
   REASON.causal_phrase,
   REASON.sum_phrase,
   REASON.other_years,
+  REASON.immediate_word,
   REASON.note_paraphrase,
   REASON.meta_text,
   REASON.english_text,
@@ -264,6 +271,36 @@ function figureOfSlot(id: string): NamedFigure | null {
 }
 
 const fieldOfSlot = (id: string): string => id.split(DOT)[1] ?? EMPTY;
+
+/** The model's words after a slot up to its clause's end: the next clause mark, «og», «men», «mens» or «eller», or the next slot. */
+function clauseAfter(parts: readonly TemplatePart[], at: number): string {
+  const next = parts[at + 1];
+  if (next === undefined || next.kind !== KIND.text) return EMPTY;
+  const clause = next.text.normalize().toLowerCase().split(CLAUSE_MARK)[0] ?? EMPTY;
+  return clause.split(CLAUSE_WORD_PATTERN)[0] ?? EMPTY;
+}
+
+/**
+ * Whether a rank slot stands in another sentence than its own gap slot, or
+ * before it (Meinich, 2026-11-28, after sample run 250: «den ligger
+ * {{oml.rang}} blant engangsgapene» a sentence before {{oml.gap}}).
+ */
+function ranksBeforeOrAwayFromTheirGap(parts: readonly TemplatePart[]): boolean {
+  const where = new Map<string, readonly [number, number]>();
+  let sentence = 0;
+  parts.forEach((part, at) => {
+    if (part.kind === KIND.text) {
+      sentence += part.text.split(SENTENCE_END).length - 1;
+      return;
+    }
+    if (!where.has(part.id)) where.set(part.id, [sentence, at]);
+  });
+  return [...where.entries()].some(([id, [rankSentence, rankAt]]) => {
+    if (fieldOfSlot(id) !== RANK_FIELD) return false;
+    const gap = where.get(id.split(DOT)[0] + DOT + GAP_FIELD);
+    return gap === undefined || gap[0] !== rankSentence || gap[1] > rankAt;
+  });
+}
 
 /** The model's words before a slot back to its clause's start (decision 5). */
 function clauseBefore(parts: readonly TemplatePart[], at: number): string {
@@ -297,7 +334,10 @@ export function phraseTest(row: StoredTemplate, analysis: ExplanationAnalysis): 
   // R14: the profit gap, the largest capital gap, a slot of the first strength, and the note, when the payload has them.
   const { payload } = analysis;
   const gapOf = (item: PayloadItem | undefined) => item?.slots.find((slot) => fieldOfSlot(slot.id) === GAP_FIELD)?.id;
-  const required = [gapOf(payload.profit_gaps_per_year[0]), gapOf(payload.capital_gaps_one_off[0]), ...payload.notes.map((note) => note.id)];
+  // Every capital gap with its rank (Meinich, 2026-11-28, after sample run 250: the working capital's parts left out).
+  const slotOf = (item: PayloadItem, field: string) => item.slots.find((slot) => fieldOfSlot(slot.id) === field)?.id;
+  const capital = payload.capital_gaps_one_off.flatMap((item) => [slotOf(item, GAP_FIELD), slotOf(item, RANK_FIELD)]);
+  const required = [gapOf(payload.profit_gaps_per_year[0]), ...capital, ...payload.notes.map((note) => note.id)];
   const strength = payload.strengths[0];
   if (
     required.some((id) => id !== undefined && !slots.includes(id)) ||
@@ -335,6 +375,10 @@ export function phraseTest(row: StoredTemplate, analysis: ExplanationAnalysis): 
   if (hits(REASON.direction_phrase_outside_slot)) return fail(REASON.direction_phrase_outside_slot);
   if (hits(REASON.compares_with_boundary) || bestSentenceComparisons(parts).length > 0) return fail(REASON.compares_with_boundary);
   if (clauseHas(PLACEMENT_FIELD, PLACEMENT_VERB_PATTERN).some((has) => !has)) return fail(REASON.placement_without_verb);
+  if (ranksBeforeOrAwayFromTheirGap(parts)) return fail(REASON.rank_not_after_its_gap);
+  if (parts.some((part, at) => part.kind === KIND.slot && fieldOfSlot(part.id) === RANK_FIELD && matchesOf(RANK_COMPANY_PATTERN, clauseAfter(parts, at)).length > 0)) {
+    return fail(REASON.rank_among_companies);
+  }
 
   for (const reason of LATER_TEXT_REASONS) if (hits(reason)) return fail(reason);
   return PHRASE_PASS;

@@ -1,25 +1,25 @@
 {
-  "comment": "Texts the phrase test must pass (Story 4.3a, FR-54), and the figure test too, against the figure test's analysis.json with the full payload of test/explanation/phrase-fixture.ts (profit gap driftsmargin, capital gaps oml then lgd, strength totalkapitalrentabilitet, the missing-document note). Hand-made: no orgnr, no figure from a sample company.",
+  "comment": "Texts the phrase test must pass (Story 4.3a, FR-54), and the figure test too, against the figure test's analysis.json with the full payload of test/explanation/phrase-fixture.ts (profit gap driftsmargin, capital gaps oml then lgd, each named with its gap and its rank, strength totalkapitalrentabilitet, the missing-document note). Hand-made: no orgnr, no figure from a sample company.",
   "cases": [
     {
       "name": "every item named, each figure before its slots",
-      "template": "I {{aar}} er driftsmarginen {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}} blant {{antall}}. Driftsmarginen ligger {{driftsmargin.retning}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av gruppen. Om driftsmarginen nådde grensen for beste fjerdedel, {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år. Omløpshastigheten på driftseiendelene er {{oml.egen}}, og å nå beste fjerdedel ville frigjøre {{oml.gap}} i kapital én gang; det er {{oml.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}} og ligger {{totalkapitalrentabilitet.retning}}. {{mangler.dokument}}"
+      "template": "I {{aar}} er driftsmarginen {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}} blant {{antall}}. Driftsmarginen ligger {{driftsmargin.retning}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av gruppen. Om driftsmarginen nådde grensen for beste fjerdedel, {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år. Omløpshastigheten på driftseiendelene er {{oml.egen}}, og å nå beste fjerdedel ville frigjøre {{oml.gap}} i kapital én gang; det er {{oml.rang}} blant engangsgapene i kapital. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}} og ligger {{totalkapitalrentabilitet.retning}}. {{mangler.dokument}}"
     },
     {
       "name": "both capital gaps, a placement with its verb",
-      "template": "Driftsmarginen i {{aar}} er {{driftsmargin.egen}} og ligger {{driftsmargin.retning}}; gapet til beste fjerdedel er {{driftsmargin.gap}} per år. Omløpshastigheten er {{oml.egen}} mot {{oml.median}} i medianen, og kapitalgapet er {{oml.gap}} én gang. Leverandørgjeldsdagene er {{lgd.egen}}, og gapet i kapital er {{lgd.gap}} én gang. Totalkapitalrentabiliteten er bedre enn {{totalkapitalrentabilitet.plassering}} av de {{antall}} selskapene. {{mangler.dokument}}"
+      "template": "Driftsmarginen i {{aar}} er {{driftsmargin.egen}} og ligger {{driftsmargin.retning}}; gapet til beste fjerdedel er {{driftsmargin.gap}} per år. Omløpshastigheten er {{oml.egen}} mot {{oml.median}} i medianen, og kapitalgapet er {{oml.gap}} én gang, {{oml.rang}}. Leverandørgjeldsdagene er {{lgd.egen}}, og gapet i kapital er {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er bedre enn {{totalkapitalrentabilitet.plassering}} av de {{antall}} selskapene. {{mangler.dokument}}"
     },
     {
       "name": "a pronoun after the name, «dermed» and «altså»",
-      "template": "Driftsmarginen er {{driftsmargin.egen}} i {{aar}}. Den ligger {{driftsmargin.retning}}, og dermed er gapet {{driftsmargin.gap}} per år. For omløpshastigheten på driftseiendelene er gapet {{oml.gap}} én gang, altså kapital som frigjøres. Totalkapitalrentabiliteten ligger {{totalkapitalrentabilitet.retning}}. {{mangler.dokument}}"
+      "template": "Driftsmarginen er {{driftsmargin.egen}} i {{aar}}. Den ligger {{driftsmargin.retning}}, og dermed er gapet {{driftsmargin.gap}} per år. For omløpshastigheten på driftseiendelene er gapet {{oml.gap}} én gang, {{oml.rang}}, altså kapital som frigjøres. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten ligger {{totalkapitalrentabilitet.retning}}. {{mangler.dokument}}"
     },
     {
       "name": "a name after the slot in its sentence, and a label with a colon",
-      "template": "{{driftsmargin.egen}} er driftsmarginen i {{aar}}, og gapet til beste fjerdedel er {{driftsmargin.gap}} per år. Omløpshastighet driftseiendeler: {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+      "template": "{{driftsmargin.egen}} er driftsmarginen i {{aar}}, og gapet til beste fjerdedel er {{driftsmargin.gap}} per år. Omløpshastighet driftseiendeler: {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdager: {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
     },
     {
       "name": "«et kutt» mid-sentence, and «bedre enn {{x.plassering}} og {{x.retning}}»",
-      "template": "Et kutt i kostnadene er ikke regnet inn; driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir et kapitalgap på {{oml.gap}}. Totalkapitalrentabiliteten er bedre enn {{totalkapitalrentabilitet.plassering}} og {{totalkapitalrentabilitet.retning}}. {{mangler.dokument}}"
+      "template": "Et kutt i kostnadene er ikke regnet inn; driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir et kapitalgap på {{oml.gap}}, {{oml.rang}}. Leverandørgjeldsdagene gir et kapitalgap på {{lgd.gap}}, {{lgd.rang}}. Totalkapitalrentabiliteten er bedre enn {{totalkapitalrentabilitet.plassering}} og {{totalkapitalrentabilitet.retning}}. {{mangler.dokument}}"
     }
   ]
 }

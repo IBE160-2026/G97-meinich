@@ -34,11 +34,14 @@ export const PHRASE_TEST_REASONS = [
   'direction_phrase_outside_slot',
   'compares_with_boundary',
   'placement_without_verb',
+  'rank_not_after_its_gap',
+  'rank_among_companies',
   'rank_word_outside_slot',
   'absence_claim',
   'causal_phrase',
   'sum_phrase',
   'other_years',
+  'immediate_word',
   'note_paraphrase',
   'meta_text',
   'english_text',
@@ -62,6 +65,7 @@ export const PHRASE_PASS: PhraseTestResult = { kind: KIND.pass };
 export const DIRECTION_FIELD: SlotField = 'retning';
 export const PLACEMENT_FIELD: SlotField = 'plassering';
 export const GAP_FIELD: SlotField = 'gap';
+export const RANK_FIELD: SlotField = 'rang';
 export const BEST_FIELD: SlotField = 'beste';
 
 // ---------------------------------------------------------------------------
@@ -287,6 +291,20 @@ export const ABSENCE_WINDOW = 60;
 
 /** causal_phrase. «altså» and «dermed» are not causal. */
 export const CAUSAL_PHRASES: readonly string[] = ['derfor', 'fordi', 'hvilket betyr', 'som betyr', 'som følge', ', så', 'slik at'];
+
+/**
+ * rank_among_companies: a rank slot ranks the company's own one-off capital
+ * gaps, never the company among the peers (Meinich, 2026-11-28, after sample
+ * run 250: «{{arbeidskapital.rang}} blant de sammenlignbare selskapene»). Any
+ * of these in the clause right after a rank slot refuses.
+ */
+export const RANK_COMPANY_WORDS: readonly string[] = ['selskap…'];
+
+/**
+ * immediate_word: a one-off amount is released «én gang», not at once («med
+ * engang» means immediately; Meinich, 2026-11-28, after sample run 250).
+ */
+export const IMMEDIATE_WORDS: readonly string[] = ['med engang', 'med en gang', 'umiddelbart'];
 
 /** sum_phrase: profit and capital gaps are never added. */
 export const SUM_PHRASES: readonly string[] = ['til sammen', 'totalt', 'i alt', 'sammenlagt', 'summen'];

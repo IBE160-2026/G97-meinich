@@ -156,8 +156,12 @@ describe('a run', () => {
       'driftsmargin.retning',
       'driftsmargin.median',
       'driftsmargin.gap',
-      'arbeidskapital.rang',
       'arbeidskapital.gap',
+      'arbeidskapital.rang',
+      'kfd.gap',
+      'kfd.rang',
+      'lgd.gap',
+      'lgd.rang',
       'vare.egen',
       'vare.plassering',
     ]);

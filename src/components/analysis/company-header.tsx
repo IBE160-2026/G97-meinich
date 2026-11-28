@@ -17,7 +17,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { documentSubline } from '@/analysis/absence-state';
 import { displayName, type Subject } from '@/analysis/view';
-import { formatKommune, formatMillions, formatOrgnr, formatReadDate } from '@/engine/format';
+import { formatCount, formatKommune, formatMillions, formatOrgnr, formatReadDate } from '@/engine/format';
 import { t } from '@/messages';
 import { industryNamed } from '@/messages/industry';
 import { PendingCount } from './peer-change';
@@ -50,7 +50,7 @@ function metaItems(subject: Subject, peerCount: number | undefined, widened: boo
     items.push(text(t('analysis.revenue', { belop: formatMillions(revenue) })));
   }
   if (peerCount !== undefined) {
-    const count = peerCount === 1 ? t('analysis.peerCountOne') : t('analysis.peerCount', { n: String(peerCount) });
+    const count = peerCount === 1 ? t('analysis.peerCountOne') : t('analysis.peerCount', { n: formatCount(peerCount) });
     items.push({
       key: 'peer-count',
       node: (

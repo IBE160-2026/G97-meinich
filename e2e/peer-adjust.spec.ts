@@ -13,7 +13,7 @@ import { PHONE_CARDS } from '../src/components/analysis/phone-cards.ts';
 import { PANEL_HEADING_ID } from '../src/analysis/view.ts';
 import { BUDGETS } from '../src/rate-limit/budgets.ts';
 import { expect, test } from './fixtures.ts';
-import { formatPercent, formatTurnover } from '../src/engine/format.ts';
+import { formatCount, formatPercent, formatTurnover } from '../src/engine/format.ts';
 import { A, OUTSIDE, expectedBenchmark, expectedGroup, expectedTurnover, floorSubject, noSidewaysScroll, notice, tabs } from './seed.ts';
 import { expectHistoryLength, historyLength } from './history.ts';
 import { narrow } from '../test/narrow.ts';
@@ -41,7 +41,7 @@ const shown = (page: Page) => {
   const url = new URL(page.url());
   return `${url.pathname}${url.search}`;
 };
-const count = (n: number) => (n === 1 ? nb['peers.countOne'] : fill('peers.count', { n: String(n) }));
+const count = (n: number) => (n === 1 ? nb['peers.countOne'] : fill('peers.count', { n: formatCount(n) }));
 
 async function open(page: Page, path: string, width = 1280): Promise<void> {
   await page.setViewportSize({ width, height: 900 });
@@ -64,7 +64,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
 
     await action(page, peer).click();
     await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${peer}`);
-    await expect(status(page)).toHaveText(fill('peers.announce.excluded', { navn, m: String(group0.length - 1) }));
+    await expect(status(page)).toHaveText(fill('peers.announce.excluded', { navn, m: formatCount(group0.length - 1) }));
     // The row stays, struck through and tagged; the button is now "Ta med igjen {Navn}", with focus.
     const excluded = desktopRows(page).and(page.locator('[data-excluded="true"]'));
     await expect(excluded).toHaveCount(1);
@@ -75,16 +75,16 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await expect(action(page, peer)).toHaveText(nb['peers.action.restore']);
     await expect(action(page, peer)).toBeFocused();
     await expect(page.getByTestId('funnel-excluded')).toHaveText(
-      fill('peers.funnel.excluded', { n: '1', m: String(group0.length - 1) }),
+      fill('peers.funnel.excluded', { n: '1', m: formatCount(group0.length - 1) }),
     );
     await expect(peerCount(page)).toHaveText(count(group0.length - 1));
-    await expect(headerCount(page)).toHaveText(fill('analysis.peerCount', { n: String(group0.length - 1) }));
+    await expect(headerCount(page)).toHaveText(fill('analysis.peerCount', { n: formatCount(group0.length - 1) }));
     await expectHistoryLength(page).toBe(before + 1);
 
     // Restore by keyboard, from the focused button.
     await page.keyboard.press('Enter');
     await expect.poll(() => shown(page)).toBe(PEERS);
-    await expect(status(page)).toHaveText(fill('peers.announce.restored', { navn, m: String(group0.length) }));
+    await expect(status(page)).toHaveText(fill('peers.announce.restored', { navn, m: formatCount(group0.length) }));
     await expect(action(page, peer)).toHaveAccessibleName(fill('peers.action.excludeName', { navn }));
     await expect(action(page, peer)).toBeFocused();
     await expect(page.getByTestId('funnel-excluded')).toHaveCount(0);
@@ -124,7 +124,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await expect(page.getByTestId('widened-tag')).toHaveText(nb['peers.band.widened']);
     await page.getByRole('link', { name: nb['peers.reset'] }).click();
     await expect.poll(() => shown(page)).toBe(PEERS);
-    await expect(status(page)).toHaveText(fill('peers.announce.reset', { n: String(group0.length) }));
+    await expect(status(page)).toHaveText(fill('peers.announce.reset', { n: formatCount(group0.length) }));
     await expect(page.locator(`#${PANEL_HEADING_ID}`)).toBeFocused();
     await expect(page.getByTestId('widened-tag')).toHaveCount(0);
     await expect(page.locator('[data-band-step="0"]')).toHaveAttribute('aria-checked', 'true');
@@ -142,7 +142,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await page.locator('[data-band-step="0"]').focus();
     await page.keyboard.press('ArrowRight');
     await expect.poll(() => shown(page)).toBe(`${PEERS}?band=1`);
-    await expect(status(page)).toHaveText(fill('peers.announce.band', { b: bandFactors(1), n: String(group1.length) }));
+    await expect(status(page)).toHaveText(fill('peers.announce.band', { b: bandFactors(1), n: formatCount(group1.length) }));
     const step = page.locator('[data-band-step="1"]');
     await expect(step).toBeFocused();
     await expect(step).toHaveAttribute('aria-checked', 'true');
@@ -176,7 +176,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     const peer = first?.orgnr ?? '';
     await action(page, peer).click();
     await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${peer}`);
-    await expect(status(page)).toHaveText(fill('peers.announce.excluded', { navn: first?.navn ?? '', m: String(group0.length - 1) }));
+    await expect(status(page)).toHaveText(fill('peers.announce.excluded', { navn: first?.navn ?? '', m: formatCount(group0.length - 1) }));
     await expect(notice(page)).toHaveText('');
   });
 
@@ -204,7 +204,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await expect(notice(page)).toHaveText('');
     await action(page, peer).click();
     await expect.poll(() => shown(page)).toBe(`${path}?ekskl=${peer}&andel=median`);
-    await expect(status(page)).toHaveText(fill('peers.announce.excluded', { navn: subjectFirst?.navn ?? '', m: String(subjectGroup.length - 1) }));
+    await expect(status(page)).toHaveText(fill('peers.announce.excluded', { navn: subjectFirst?.navn ?? '', m: formatCount(subjectGroup.length - 1) }));
     await expect(notice(page)).toHaveText('');
     await page.locator('[data-band-step="1"]').click();
     await expect.poll(() => shown(page)).toBe(`${path}?ekskl=${peer}&band=1&andel=median`);
@@ -241,8 +241,8 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await expect(page.getByTestId('too-small-block')).toHaveCount(0);
 
     await action(page, next).click();
-    await expect(page.getByTestId('too-small-block')).toContainText(fill('peers.tooSmall', { n: '9' }));
-    await expect(headerCount(page)).toHaveText(fill('analysis.peerCount', { n: '9' }));
+    await expect(page.getByTestId('too-small-block')).toContainText(fill('peers.tooSmall', { n: formatCount(9) }));
+    await expect(headerCount(page)).toHaveText(fill('analysis.peerCount', { n: formatCount(9) }));
     await page.getByRole('link', { name: nb['tabs.nokkeltall'] }).click();
     await expect(page.getByText(belowFloor).first()).toBeVisible();
 
@@ -280,7 +280,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
       // Nine peers: both factors keep the subject's value and are below the floor (the seed's floor subject).
       const c = narrow(comparison, 'below_floor', `factor ${i}`);
       await expect(factor).toContainText(format(c.subject.toString()));
-      await expect(factor).toContainText(fill('keyFigures.belowFloor', { n: String(c.count), min: '10' }));
+      await expect(factor).toContainText(fill('keyFigures.belowFloor', { n: formatCount(c.count), min: '10' }));
       await expect(factor).not.toContainText(nb['keyFigures.col.median']);
       await expect(factor.getByTestId('distribution-strip')).toHaveCount(0);
     }
@@ -290,13 +290,13 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await open(page, PEERS, 375);
     const cards = page.getByTestId('peer-cards').locator('[data-testid="peer-card"]:visible');
     await expect(cards).toHaveCount(PHONE_CARDS);
-    await page.getByRole('button', { name: fill('peers.showAll', { n: String(group0.length) }) }).click();
+    await page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group0.length) }) }).click();
     await expect(cards).toHaveCount(group0.length);
     const revealed = group0[PHONE_CARDS];
     await action(page, revealed?.orgnr ?? '').click();
     await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${revealed?.orgnr ?? ''}`);
     await expect(status(page)).toHaveText(
-      fill('peers.announce.excluded', { navn: revealed?.navn ?? '', m: String(group0.length - 1) }),
+      fill('peers.announce.excluded', { navn: revealed?.navn ?? '', m: formatCount(group0.length - 1) }),
     );
     await expect(cards).toHaveCount(group0.length);
     await expect(action(page, revealed?.orgnr ?? '')).toBeFocused();
@@ -305,7 +305,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await page.locator('[data-band-step="1"]').click();
     await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${revealed?.orgnr ?? ''}&band=1`);
     await expect(cards).toHaveCount(PHONE_CARDS);
-    await expect(page.getByRole('button', { name: fill('peers.showAll', { n: String(group1.length) }) })).toBeVisible();
+    await expect(page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group1.length) }) })).toBeVisible();
   });
 
   test('a pending change dims the figures and marks them busy', async ({ page }) => {
@@ -415,7 +415,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await expect.poll(() => rscRequests).toBe(2);
     release();
     await expect.poll(() => shown(page)).toBe(PEERS);
-    await expect(status(page)).toHaveText(fill('peers.announce.band', { b: bandFactors(0), n: String(group0.length) }));
+    await expect(status(page)).toHaveText(fill('peers.announce.band', { b: bandFactors(0), n: formatCount(group0.length) }));
     await expect(peerCount(page)).toHaveText(count(group0.length));
     await expect(page.locator('[data-band-step="0"]')).toHaveAttribute('aria-checked', 'true');
   });

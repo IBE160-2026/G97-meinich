@@ -2390,8 +2390,9 @@ So that "the model never calculates" is enforced, not hoped for.
 
 **Given** a stored explanation with its slot references resolved against the engine output for its company, year and dataset
 **When** the figure test runs
-**Then** it rejects the text if it contains any figure absent from the engine's output, or a present figure attached to the wrong key figure, company, year or direction
+**Then** it rejects the text if it contains any figure absent from the engine's output, or a present figure in the wrong place: another company's, year's or dataset's, or not the value of the slot it stands in, so every number lies exactly on one slot (a sign, unit or digit beside a slot fails), a direction phrase outside its slot fails, and a number word fails
 **And** a text it cannot parse fails; nothing is skipped
+**And** whether the name before a slot is its own figure's, and a direction word before a direction slot, are wording and Story 4.3's (Meinich, 2026-11-27, Story 4.2 decision 2)
 
 **Given** the test's number parser
 **When** it reads text
@@ -2406,6 +2407,7 @@ So that "the model never calculates" is enforced, not hoped for.
 **Given** step 2 generating an explanation
 **When** the figure test rejects it
 **Then** the explanation is regenerated or, after the configured attempts, not stored and written to step 2's run record as failed
+**And** the attempts are `MAX_ATTEMPTS` (3) sends within one run, each refused company again in a new batch of only those companies, and the ceiling checked against `--max-usd` is `MAX_ATTEMPTS` times one send's (Story 4.2 decision 7); sending a failed row again in a later run is Story 4.3's
 
 **Given** the loader
 **When** `pnpm seed` loads explanations
@@ -2433,10 +2435,11 @@ So that Peerless never tells a company what it should do.
 **Given** the recommending and imperative phrase list ("bør", "anbefaler", "må redusere", …)
 **When** the repository is read
 **Then** it lives in one reviewable file (e.g. `src/explanation/recommending-phrases.ts`), and no other file holds phrases
+**And** the wording around a slot is checked here too: the name written before a figure's slot is that figure's own (the right number against the wrong key figure, «Driftsmargenen» among the cases), and «høyere», «lavere» or «ikke» before a direction slot does not contradict it (moved from Story 4.2's figure test, Meinich 2026-11-27, decision 2; tests)
 
 **Given** step 2 generating an explanation
 **When** the text contains a listed phrase
-**Then** it is regenerated, and after the configured attempts it is not stored and written to step 2's run record
+**Then** it is regenerated, and after the configured attempts it is not stored and written to step 2's run record (the attempts within one run are Story 4.2's `MAX_ATTEMPTS`; sending a failed row again in a later run is this story's)
 
 **Given** the loader
 **When** a stored explanation contains a listed phrase

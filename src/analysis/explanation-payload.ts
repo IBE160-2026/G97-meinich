@@ -44,7 +44,7 @@ import {
 import { Decimal } from '../engine/decimal.ts';
 import { digest } from '../engine/digest.ts';
 import type { DocumentBasis } from '../engine/document-inputs.ts';
-import { formatKronerExact, formatWholePercent, wholePercent } from '../engine/format.ts';
+import { formatCount, formatKronerExact, formatWholePercent, wholePercent } from '../engine/format.ts';
 import { assemblePeerGroup, V1_FUNNEL, type CandidateFiling, type EmptyReason, type FunnelSubject, type SizeBand } from '../engine/peers.ts';
 import type { Comparison } from '../engine/types.ts';
 import { toWire, type WireDecimal } from '../engine/wire.ts';
@@ -302,8 +302,7 @@ export function explanationAnalysis<P extends Peer>(
 
   const year = table.add(YEAR_SLOT, String(shown.filingYear), new Decimal(shown.filingYear));
   // The page's own phrase (company-header.tsx), so the model never inflects the noun itself.
-  // The thousands separator is Story 4.2's (deferred-work.md): the count is still String(...).
-  const countText = shown.analysisCount === 1 ? t('analysis.peerCountOne') : t('analysis.peerCount', { n: String(shown.analysisCount) });
+  const countText = shown.analysisCount === 1 ? t('analysis.peerCountOne') : t('analysis.peerCount', { n: formatCount(shown.analysisCount) });
   const peerCount = table.add(COUNT_SLOT, countText, new Decimal(shown.analysisCount));
 
   const profit: PayloadItem[] = [];

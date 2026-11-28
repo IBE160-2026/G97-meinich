@@ -3,7 +3,7 @@
 // modules, are strings, booleans and strip geometry only: never a Decimal,
 // a bigint, an amount in øre or a document basis (AD-4).
 import { describe, expect, it } from 'vitest';
-import { keyFigureTableView } from '../../src/analysis/key-figure-rows.ts';
+import { keyFigureRows, keyFigureTableView } from '../../src/analysis/key-figure-rows.ts';
 import { benchmarkApiFigures, benchmarkDocumentFigures, benchmarkTotalAssetTurnover } from '../../src/engine/benchmark.ts';
 import { marginWaterfall } from '../../src/engine/waterfall.ts';
 import type { ApiInputs } from '../../src/engine/types.ts';
@@ -70,6 +70,14 @@ function expectMarks(parts: Walk): void {
 }
 
 describe('the key-figure view', () => {
+  // Story 4.2, decision 1: a count of a thousand or more is grouped with U+00A0, as format.ts writes numbers.
+  it('a count of 1 036 compared peers is grouped: «1 036 sammenlignbare brukt»', () => {
+    const peers: ApiInputs[] = Array.from({ length: 1036 }, (_, i) => ({ ...API, driftsresultat: BigInt((i + 1) * 10_000) }));
+    const rows = keyFigureRows(benchmarkApiFigures(API, peers, 'NOK'), benchmarkDocumentFigures(NOT_IN_DATASET, TEN_PEERS, 'NOK'), 2025);
+    const margin = rows.find((row) => row.key === 'driftsmargin');
+    expect(margin?.counts).toBe('1\u00a0036 sammenlignbare brukt · 0 utelatt');
+  });
+
   it('row view holds only strings and strip marks', () => {
     const cases = [
       [daysBasis(50n, 5n), TEN_PEERS],

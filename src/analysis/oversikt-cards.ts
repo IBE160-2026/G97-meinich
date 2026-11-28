@@ -26,7 +26,7 @@ import {
   type DocumentBenchmark,
 } from '../engine/benchmark.ts';
 import type { DocumentBasis } from '../engine/document-inputs.ts';
-import { wholePercent } from '../engine/format.ts';
+import { formatCount, wholePercent } from '../engine/format.ts';
 import type { Decimal } from '../engine/decimal.ts';
 import { t, type MessageId } from '../messages/index.ts';
 import { capitalAmountText } from './kroner-amount.ts';
@@ -156,7 +156,7 @@ export function missingBasisCard(rows: readonly KeyFigureRow[]): MissingBasisVie
     value: first.own.text,
     topNote: false,
     lines: reason === null ? [] : [reason],
-    more: missing.length > 1 ? t('oversikt.missing.more', { n: String(missing.length - 1) }) : null,
+    more: missing.length > 1 ? t('oversikt.missing.more', { n: formatCount(missing.length - 1) }) : null,
   };
 }
 

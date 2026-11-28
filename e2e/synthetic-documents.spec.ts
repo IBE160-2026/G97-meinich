@@ -45,6 +45,7 @@ import {
   type DocumentField,
 } from '../src/engine/document-inputs.ts';
 import {
+  formatCount,
   formatDays,
   formatKroner,
   formatKronerExact,
@@ -115,7 +116,7 @@ const cell = (page: Page, figure: string, name: string) => desktopRow(page, figu
 
 /** The header shows the oracle's group: the synthetic peers and the seed's companies in the band. */
 async function expectGroupSize(page: Page): Promise<void> {
-  await expect(page.getByTestId('header-peer-count')).toHaveText(`${syntheticGroup.length} sammenlignbare`);
+  await expect(page.getByTestId('header-peer-count')).toHaveText(`${formatCount(syntheticGroup.length)} sammenlignbare`);
 }
 
 // The document figures with a direction have a beste fjerdedel and a Plassering; 5, 14 and kontantandel have none.
@@ -138,7 +139,7 @@ test('every document row is compared against the engine', async ({ page }) => {
     expect(c.count, key).toBe(peers.length);
     await expect(cell(page, key, 'own'), key).toHaveText(format(c.subject.toString()));
     await expect(cell(page, key, 'median'), key).toHaveText(format(c.median.toString()));
-    await expect(desktopRow(page, key).locator('th'), key).toContainText(`${c.count} sammenlignbare brukt · ${leftOut} utelatt`);
+    await expect(desktopRow(page, key).locator('th'), key).toContainText(`${formatCount(c.count)} sammenlignbare brukt · ${formatCount(leftOut)} utelatt`);
   }
   for (const key of WITH_BEST) {
     const best = narrow(expected[key].comparison, 'compared', key).best;
@@ -881,7 +882,7 @@ test('each bar recomputes from its drill-down', async ({ page }) => {
   const vare = wfDrill(body, 'd', 'vare');
   await expect(vare).toContainText(nb['waterfall.prov.pooled'].replace('{n}', '10').replace('{aar}', '2025'));
   await expect(vare).toContainText(
-    `10 av ${peers.length + outside} sammenlignbare er med. Ikke med: ${outside} ikke i demodataene.`,
+    `10 av ${formatCount(peers.length + outside)} sammenlignbare er med. Ikke med: ${formatCount(outside)} ikke i demodataene.`,
   );
   const date = vare.locator('[data-provenance-pooled] p', { hasText: 'Peer-gruppen samlet: Regnskapsår 2025' });
   await expect(date).toHaveText(/^Peer-gruppen samlet: Regnskapsår 2025 · årsregnskapene hentet \d{1,2}\. \S+ \d{4}$/);

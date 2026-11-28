@@ -32,6 +32,7 @@ import { Decimal } from '../engine/decimal.ts';
 import type { DocumentBasis, DocumentField } from '../engine/document-inputs.ts';
 import { DAYS_PER_YEAR, documentKeyFigureFractions } from '../engine/document-key-figures.ts';
 import {
+  formatCount,
   formatDays,
   formatFactor,
   formatKroner,
@@ -235,10 +236,10 @@ function distribution(c: WithBest, direction: Exclude<Direction, 'none'>, unit: 
   if (quartileLineView.kind === 'between') marked.add(quartileLineView.k);
   const lineText =
     quartileLineView.kind === 'at'
-      ? t('provenance.distribution.at', { k: String(quartileLineView.k), T })
+      ? t('provenance.distribution.at', { k: formatCount(quartileLineView.k), T })
       : t(quartileLineView.approximate ? 'provenance.distribution.betweenApprox' : 'provenance.distribution.between', {
-          k: String(quartileLineView.k),
-          k1: String(quartileLineView.k + 1),
+          k: formatCount(quartileLineView.k),
+          k1: formatCount(quartileLineView.k + 1),
           a: operand(shown(unit, quartileLineView.a).text),
           b: shown(unit, quartileLineView.b).text,
           f: formatFactor(quartileLineView.f.toString()),
@@ -248,10 +249,10 @@ function distribution(c: WithBest, direction: Exclude<Direction, 'none'>, unit: 
     best: t('provenance.best', {
       T,
       kvartil: t(quartile.which === 'upper' ? 'provenance.quartile.upper' : 'provenance.quartile.lower'),
-      n: String(c.count),
+      n: formatCount(c.count),
     }),
     view: {
-      caption: t('provenance.distribution.caption', { n: String(c.count) }),
+      caption: t('provenance.distribution.caption', { n: formatCount(c.count) }),
       values: c.sorted.map((value, i) => ({ text: shown(unit, value).text, marked: marked.has(i) })),
       line: lineText,
     },
@@ -784,8 +785,8 @@ export function outsideLine(n: number, facts: WaterfallFacts): string | null {
   const total = OUTSIDE_REASONS.reduce((sum, reason) => sum + facts.outside[reason], 0);
   if (n + total !== facts.groupSize) throw new Error('P and the peers outside it are not the group');
   if (outside.length === 0) return null;
-  const liste = joinList(outside.map((reason) => t(OUTSIDE_COPY[reason], { k: String(facts.outside[reason]) })));
-  return t('waterfall.prov.outside', { n: String(n), gruppe: String(facts.groupSize), liste });
+  const liste = joinList(outside.map((reason) => t(OUTSIDE_COPY[reason], { k: formatCount(facts.outside[reason]) })));
+  return t('waterfall.prov.outside', { n: formatCount(n), gruppe: formatCount(facts.groupSize), liste });
 }
 
 /**
@@ -830,7 +831,7 @@ export function waterfallProvenance(subject: ProvenanceSubject, waterfall: Margi
   const M = fine(waterfall.aggregateMargin);
   const m = fine(waterfall.subjectMargin);
   const notes = [
-    t('waterfall.prov.pooled', { n: String(waterfall.n), aar: String(subject.filingYear) }),
+    t('waterfall.prov.pooled', { n: formatCount(waterfall.n), aar: String(subject.filingYear) }),
     outsideLine(waterfall.n, facts),
     samletDateLine(subject.filingYear, facts.readDates),
   ].filter((note): note is string => note !== null);

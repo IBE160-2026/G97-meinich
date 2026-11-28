@@ -36,7 +36,17 @@ import { businessTypeFromColumn, fingerprintFromColumns, type FingerprintColumns
 import { API_KEY_FIGURE_COLUMNS, apiKeyFigures, parseId, parseOre, type ApiKeyFiguresRow } from '../engine/inputs.ts';
 import { subjectBenchmarkFiling, type CandidateFiling } from '../engine/peers.ts';
 import { failureKind, log } from '../logger.ts';
+import type postgres from 'postgres';
 import { readerSql } from './db.ts';
+
+/**
+ * The client a read runs on: the request path's `readerSql()` by default.
+ * Only batch code passes another (Story 4.2, decision 8): the seed loader
+ * passes its transaction, so an explanation is checked against the rows it
+ * is loading. Nothing under src/app or src/components passes one
+ * (test/request-path-client.test.ts).
+ */
+export type AnalysisSql = postgres.Sql | postgres.TransactionSql;
 
 export type SubjectRow = SubjectRowFields & DocumentBasisColumns;
 
@@ -184,8 +194,8 @@ export function toSubject(rows: readonly SubjectRow[]): Subject {
 }
 
 /** The subject for a valid orgnr, or null when Peerless has no such company. Throws when the read fails. */
-export async function loadSubject(orgnr: string): Promise<Subject | null> {
-  const rows = await readerSql().unsafe<SubjectRow[]>(SUBJECT_SQL, [orgnr]);
+export async function loadSubject(orgnr: string, sql: AnalysisSql = readerSql()): Promise<Subject | null> {
+  const rows = await sql.unsafe<SubjectRow[]>(SUBJECT_SQL, [orgnr]);
   const row = rows[0];
   if (row === undefined) return null;
   const subject = toSubject(rows);
@@ -322,8 +332,13 @@ export function toCandidate(row: CandidateRow): Candidate {
 }
 
 /** The candidate filings for a subject: same naeringskode1, the benchmark year. Throws when the read fails. */
-export async function loadCandidates(orgnr: string, naeringskode1: string, filingYear: number): Promise<Candidate[]> {
-  const rows = await readerSql().unsafe<CandidateRow[]>(CANDIDATES_SQL, [orgnr, naeringskode1, filingYear]);
+export async function loadCandidates(
+  orgnr: string,
+  naeringskode1: string,
+  filingYear: number,
+  sql: AnalysisSql = readerSql(),
+): Promise<Candidate[]> {
+  const rows = await sql.unsafe<CandidateRow[]>(CANDIDATES_SQL, [orgnr, naeringskode1, filingYear]);
   const candidates = rows.map(toCandidate);
   logCandidatesRead(candidates.map((candidate) => candidate.documentBasis));
   return candidates;

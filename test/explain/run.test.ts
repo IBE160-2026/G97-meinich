@@ -8,7 +8,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseArgs } from '../../scripts/explain.ts';
 import { type ModelClient, NoModelKey, createModelClient, toBatchResult } from '../../scripts/classify/model-client.ts';
-import { MODEL_ID, MAX_TOKENS, REQUEST_SETTINGS, SYSTEM_PROMPT, parseTemplate, promptHash, requestParams } from '../../scripts/explain/request.ts';
+import { MAX_ATTEMPTS, MODEL_ID, MAX_TOKENS, REQUEST_SETTINGS, SYSTEM_PROMPT, parseTemplate, promptHash, requestParams } from '../../scripts/explain/request.ts';
 import {
   type Computed,
   type Counts,
@@ -27,10 +27,13 @@ import { DEMO_COMPANIES } from '../../src/demo-companies.ts';
 import { Decimal } from '../../src/engine/decimal.ts';
 import { digest } from '../../src/engine/digest.ts';
 import { narrow } from '../narrow.ts';
+import { costPlan } from '../../scripts/explain/plan.ts';
 import { seedInput } from './seed-analysis.ts';
 
 const AT = new Date('2026-11-27T12:00:00Z');
 const [GOOD, DIGIT, UNKNOWN, TRUNCATED] = ['100000001', '100000002', '100000003', '100000004'] as const;
+// Story 4.2: RETRIED's stored responses are refused, refused, good; WORD's is a number word on every send.
+const [RETRIED, WORD] = ['100000009', '100000010'] as const;
 const RESPONSES: unknown[] = JSON.parse(readFileSync(path.join(import.meta.dirname, '../fixtures/explain/responses.json'), 'utf8'));
 const CAP = new Decimal(10);
 const MARKER = 'sk-ant-test-marker-never-printed';
@@ -217,8 +220,10 @@ describe('a run', () => {
     expect(await runExplain(deps(store, () => storedResponses(RESPONSES)), ALL, CAP)).toBe(1);
     expect(rows.get(TRUNCATED)?.status).toBe('failed');
     expect(runs[0]?.failures).toEqual([{ orgnr: TRUNCATED, reason: 'stop_max_tokens' }]);
-    expect(runs[0]?.counts?.input_tokens).toBe(1800);
-    expect(runs[0]?.counts?.output_tokens).toBe(1000);
+    // Story 4.2: a text cut at max_tokens is sent again; each of the MAX_ATTEMPTS billed responses counts.
+    expect(runs[0]?.counts?.attempts).toEqual([1, 1, 1]);
+    expect(runs[0]?.counts?.input_tokens).toBe(1800 * MAX_ATTEMPTS);
+    expect(runs[0]?.counts?.output_tokens).toBe(1000 * MAX_ATTEMPTS);
   });
 
   it('an empty group makes no call and is counted by reason', async () => {
@@ -497,5 +502,136 @@ describe('the request and the template', () => {
       template: '{{aar}}: {{driftsmargin.egen}} og {{aar}}.',
       slotIds: ['aar', 'driftsmargin.egen'],
     });
+  });
+});
+
+describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
+  it('MAX_ATTEMPTS is 3, in total', () => {
+    expect(MAX_ATTEMPTS).toBe(3);
+  });
+
+  it('a refused company is sent again, up to MAX_ATTEMPTS', async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining(), [RETRIED]: explaining() });
+    const model = storedResponses(RESPONSES);
+    expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(0);
+    // Attempt 1 sends both; attempts 2 and 3 only the refused company, each in a new batch.
+    expect(model.submitted.map((batch) => batch.map((request) => request.orgnr))).toEqual([[GOOD, RETRIED], [RETRIED], [RETRIED]]);
+    expect(rows.get(RETRIED)).toMatchObject({ status: 'explained', batch_id: null });
+    expect(rows.get(GOOD)).toMatchObject({ status: 'explained' });
+    expect(runs[0]?.counts).toMatchObject({ attempts: [2, 1, 1], sent: 4, explained: 2, failed: 0 });
+    // Refused before its last attempt, it is no failure.
+    expect(runs[0]?.failures).toEqual([]);
+  });
+
+  it('failed after the last attempt, with its reason', async () => {
+    const { store, rows, runs } = fakeStore({ [DIGIT]: explaining() });
+    const model = storedResponses(RESPONSES);
+    const statuses: (string | undefined)[] = [];
+    const watched = { ...model, ended: () => (statuses.push(rows.get(DIGIT)?.status), Promise.resolve(true)) };
+    expect(await runExplain(deps(store, () => watched), ALL, CAP)).toBe(1);
+    expect(model.submitted).toHaveLength(MAX_ATTEMPTS);
+    // Pending while each attempt's batch runs; written failed only after the last.
+    expect(statuses).toEqual(['pending', 'pending', 'pending']);
+    expect(rows.get(DIGIT)).toMatchObject({ status: 'failed', template: null, batch_id: null });
+    expect(runs[0]?.failures).toEqual([{ orgnr: DIGIT, reason: 'digit_outside_slot' }]);
+    expect(runs[0]?.counts).toMatchObject({ attempts: [1, 1, 1], sent: 3, failed: 1, failure_reasons: { digit_outside_slot: 1 } });
+  });
+
+  it('the figure test refuses what parseTemplate accepts', async () => {
+    const stored = RESPONSES.filter((entry) => (entry as { custom_id?: unknown }).custom_id === WORD) as {
+      result: { message: { content: { type: string; text: string }[] } };
+    }[];
+    expect(stored).toHaveLength(1);
+    const text = stored[0]?.result.message.content.find((part) => part.type === 'text')?.text ?? '';
+    expect(parseTemplate(text, demoA.slots)).toMatchObject({ kind: 'template' });
+    const { store, rows, runs } = fakeStore({ [WORD]: explaining() });
+    expect(await runExplain(deps(store, () => storedResponses(RESPONSES)), ALL, CAP)).toBe(1);
+    expect(rows.get(WORD)).toMatchObject({ status: 'failed', template: null });
+    expect(runs[0]?.failures).toEqual([{ orgnr: WORD, reason: 'number_word' }]);
+    expect(runs[0]?.counts?.attempts).toEqual([1, 1, 1]);
+  });
+
+  it('a missing result is not sent again', async () => {
+    const MISSING = '100000011';
+    const { store, rows, runs } = fakeStore({ [MISSING]: explaining() });
+    const model = storedResponses(RESPONSES);
+    expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(1);
+    expect(model.submitted).toHaveLength(1);
+    expect(rows.get(MISSING)).toMatchObject({ status: 'failed' });
+    expect(runs[0]?.failures).toEqual([{ orgnr: MISSING, reason: 'no_result_in_batch' }]);
+    expect(runs[0]?.counts?.attempts).toEqual([1]);
+  });
+
+  it('a changed analysis is not sent again', async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
+    rows.set(GOOD, storedRow(GOOD, 'pending', { analysis_digest: '0'.repeat(64) }));
+    const model = resuming([GOOD]);
+    expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(1);
+    expect(model.submitted).toEqual([]);
+    expect(runs[0]?.failures).toEqual([{ orgnr: GOOD, reason: 'analysis_changed' }]);
+  });
+
+  it('a resumed batch is attempt 1: its refused company is sent again in this run', async () => {
+    const { store, rows, runs } = fakeStore({ [DIGIT]: explaining() });
+    rows.set(DIGIT, storedRow(DIGIT, 'pending'));
+    const model = resuming([DIGIT]);
+    expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(1);
+    // The left batch was attempt 1; attempts 2 and 3 are new batches of this run.
+    expect(model.submitted).toHaveLength(MAX_ATTEMPTS - 1);
+    // Attempt 1 counts the resumed company, whose left batch was its first send.
+    expect(runs[0]?.counts?.attempts).toEqual([1, 1, 1]);
+    expect(runs[0]?.failures).toEqual([{ orgnr: DIGIT, reason: 'digit_outside_slot' }]);
+  });
+
+  const oneSend = costPlan([demoA]).ceiling.usd;
+  const dollars = (amount: Decimal) => `$${amount.toFixed(4)}`;
+
+  it('refuses when the ceiling over all attempts is above --max-usd', async () => {
+    expect(oneSend.gt(0)).toBe(true);
+    // Above one send's ceiling, below MAX_ATTEMPTS times it: refused, nothing sent.
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
+    const model = storedResponses(RESPONSES);
+    await expect(runExplain(deps(store, () => model), ALL, oneSend.mul(MAX_ATTEMPTS - 1))).rejects.toBeInstanceOf(Refusal);
+    expect(model.submitted).toEqual([]);
+    expect(rows.size).toBe(0);
+    expect(runs[0]?.error).toMatch(/ceiling over all 3 attempts .* is above --max-usd/);
+    // At MAX_ATTEMPTS times it, the run goes ahead.
+    const ok = fakeStore({ [GOOD]: explaining() });
+    expect(await runExplain(deps(ok.store, () => storedResponses(RESPONSES)), ALL, oneSend.mul(MAX_ATTEMPTS))).toBe(0);
+  });
+
+  it('the ceiling counts the companies of a batch left pending', async () => {
+    const { store, rows } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining() });
+    rows.set(DIGIT, storedRow(DIGIT, 'pending'));
+    const model = resuming([DIGIT]);
+    // One company to send and one resumable: one send covers both, so three sends of one company is not enough.
+    expect(costPlan([demoA, demoA]).ceiling.usd.gt(oneSend)).toBe(true);
+    await expect(runExplain(deps(store, () => model), ALL, oneSend.mul(MAX_ATTEMPTS))).rejects.toBeInstanceOf(Refusal);
+    expect(model.submitted).toEqual([]);
+  });
+
+  it('--plan prints the ceiling over all attempts', async () => {
+    const { store, runs } = fakeStore({ [GOOD]: explaining() });
+    const lines = await planLines(store, ALL, () => AT);
+    const oneSendLines = lines.filter((line) => line.startsWith('  ceiling of one send (max_tokens on every request):'));
+    expect(oneSendLines).toHaveLength(1);
+    expect(oneSendLines[0]?.endsWith(dollars(oneSend))).toBe(true);
+    expect(lines).toContain(`  ceiling over all 3 attempts, checked against --max-usd: ${dollars(oneSend.mul(MAX_ATTEMPTS))}`);
+    expect(runs[0]?.counts).toMatchObject({ plan: true, sent: 0, attempts: [] });
+  });
+});
+
+describe('a retried sample company keeps its sample flag (review R3)', () => {
+  it('the pending rows of attempts 2 and 3 and the final row are sample rows', async () => {
+    const { store, rows } = fakeStore({ [RETRIED]: explaining() });
+    const model = storedResponses(RESPONSES);
+    const flags: (boolean | undefined)[] = [];
+    const watched = { ...model, ended: () => (flags.push(rows.get(RETRIED)?.sample), Promise.resolve(true)) };
+    const sample: Options = { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() };
+    expect(await runExplain(deps(store, () => watched), sample, CAP)).toBe(0);
+    expect(model.submitted).toHaveLength(MAX_ATTEMPTS);
+    // One pending write before each attempt's batch is read: attempts 1, 2 and 3.
+    expect(flags).toEqual([true, true, true]);
+    expect(rows.get(RETRIED)).toMatchObject({ status: 'explained', sample: true });
   });
 });

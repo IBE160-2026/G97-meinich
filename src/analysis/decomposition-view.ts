@@ -24,7 +24,7 @@ import {
   type DocumentBenchmark,
   type TurnoverBenchmark,
 } from '../engine/benchmark.ts';
-import { formatPercent, formatTurnover } from '../engine/format.ts';
+import { formatCount, formatPercent, formatTurnover } from '../engine/format.ts';
 import { MIN_PEERS, type Comparison, type Direction } from '../engine/types.ts';
 import { t, type MessageId } from '../messages/index.ts';
 import { absenceDetail, absenceText } from './figure-text.ts';
@@ -95,13 +95,13 @@ function factorView(factor: Factor, filingYear: number): FactorView {
     return { label, own: absenceText(c.absence, context), detail: absenceDetail(c.absence, context) };
   }
   const own = factor.format(c.subject.toString());
-  const counts = t('keyFigures.counts', { n: String(c.count), k: String(c.leftOut) });
+  const counts = t('keyFigures.counts', { n: formatCount(c.count), k: formatCount(c.leftOut) });
   const direction = t(DIRECTION_WORDS[factor.direction]);
   if (c.kind === 'below_floor') {
     return {
       label,
       own,
-      belowFloor: t('keyFigures.belowFloor', { n: String(c.count), min: String(MIN_PEERS) }),
+      belowFloor: t('keyFigures.belowFloor', { n: formatCount(c.count), min: String(MIN_PEERS) }),
       counts,
       direction,
     };

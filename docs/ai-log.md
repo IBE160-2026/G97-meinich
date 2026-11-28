@@ -16,12 +16,12 @@ Routine work that went as expected is not logged.
 
 | Tag | Entries |
 |---|---|
-| auth | 42 |
+| auth | 43 |
 | money | 37 |
-| parsing | 19 |
-| llm-boundary | 9 |
+| parsing | 21 |
+| llm-boundary | 11 |
 | scope | 18 |
-| docs | 35 |
+| docs | 36 |
 
 ## Entry template
 
@@ -1197,3 +1197,68 @@ After the zod refresh: `check:pins`, lint, typecheck, `pnpm test --maxWorkers=2`
 **Caught by:** The guard removal for every row of the spec's I/O matrix, each undone afterwards (the session file `docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md`, section "Guards removed"). Two first attempts showed weak guards and were replaced: removing the strength sort did not fail the database test (demo A's first strength is first in figure order too), so the guard reverses the tie order instead; and replacing the run-record wrapper broke the call rather than the record, so the guard swaps the store's run-record methods.
 **Outcome:** Commits on `story/4.1-explanations-batch` from `5993045`. Five sample runs of the same 20 companies were made, each after Meinich's yes to its ceiling: `run.step2` ids 181, 185, 193, 195 and 199, with 13, 20, 9, 9 and 17 explained, $0.0168 in all.
 
+### 2026-11-27 — Story 4.2: the figure test, a number the parser misses, and a check that could be weakened later
+**Tags:** llm-boundary, parsing, auth, docs
+**Tool:** Claude Code (Opus 5.5): an implementation subagent dispatched by the BMAD session, one task at a time
+**Asked:** Implement Story 4.2's spec (issue #92): the figure test, in three places:
+- in a pure module in `src/explanation/` (an independent number parser, number words, the figure test, the template functions moved from `scripts/explain`);
+- in `pnpm explain`, which sends a refused company again up to `MAX_ATTEMPTS`, with the ceiling over all attempts;
+- in `pnpm seed`, which inserts only the explanations that pass against the loaded dataset.
+
+It also asked for a committed known-bad set, and for every count on the page through `formatCount`. No model call.
+**Got:**
+- `src/explanation/{number-parser,number-words,figure-test,template}.ts`: 14 reasons in a fixed order;
+- the attempts in `scripts/explain/run.ts`;
+- the loader check in `scripts/seed-load.ts`;
+- an optional sql client on `loadSubject` and `loadCandidates`;
+- `formatCount` at every count site;
+- `test/fixtures/figure-test/` (known-bad 38, known-good 10).
+
+**Problem:** The subagent's first figure test had a hook, `options.parseTemplate`, that let any caller switch off the digit check. It added the hook to reach two reasons that the frozen order had made unreachable: `template_refused` came before the figure test's own number checks, so `number_outside_slot` and `unreadable_number` for `\p{Nd}` could never be returned with the real code. Meinich rejected the hook as a weakening and moved `template_refused` last (spec Change Log).
+
+What could still go wrong:
+1. **A number the parser does not see.**
+   - The parser fails closed. Any `\p{N}` character outside a readable number fails, and every number must cover exactly one slot's span. So a sign, unit or magnitude beside a slot fails as `number_across_slot`: «−{{x.gap}}», «kr {{x.gap}}», «–{{x.gap}}», «±{{x.gap}}», «{{x.egen}} mrd.» (`test/explanation/figure-test.test.ts` "a sign or unit beside a slot crosses its edge" and the R8/R9 cases).
+   - «18-49» is a range, never −49 (`test/explanation/number-parser.test.ts` "a hyphen between digits is a range").
+   - Every number `format.ts` writes is read back (`test/explanation/format-coverage.test.ts` "the parser reads every number string format.ts writes"), and a new export unclassified fails (`format-coverage.test.ts` "every export of format.ts is classified").
+   - **What passes today:** compound or inflected number words («tjuetre», «tohundre», «doblet», «tredjedel»). Decision 4's list matches whole words only; this is put to Meinich as R14.
+   - **Also passing:** direction words other than the slot's three phrases («over median», «under snittet»), which decision 3 gives to Story 4.3.
+2. **A check weakened later.**
+   - Each check has its own reason, and each known-bad case asserts its reason, not only that it fails (`test/explanation/known-bad.test.ts` "rejects all 38 known-bad texts, each for its own reason").
+   - Every reason has a case (`known-bad.test.ts` "every reason has a known-bad case").
+   - The count in the title must equal the file's length, so the set cannot shrink unnoticed.
+   - `figureTest` takes no argument that changes which checks run, and a malformed template gives a reason instead of an exception (`figure-test.test.ts`, the malformed-template table).
+   - A check made too strict is caught by the known-good set (`known-bad.test.ts` "passes all 10 known-good texts") and by every real slot of demo A and B passing (`test/explanation/real-slots.test.ts`).
+3. **A slot whose text is not its value.** The precision is a hand-written table per field and unit. It is tested against `format.ts`'s outputs (`format-coverage.test.ts` "the precision table matches format.ts"), and 0,134 written as «13 %» fails (`figure-test.test.ts`).
+4. **Data access.**
+   - The loader computes the analysis inside its own transaction, as `loader`, and inserts only passing rows. It holds no DELETE on `register.explanation` (`test/db/seed-explanations.test.ts` "inserts only explanations that pass, and names the rest", "a stale digest is withheld", "a row from another dataset is withheld", "a row without an analysis is withheld").
+   - It reports orgnr and reason, never the text.
+   - The new client parameter is never passed from `src/app` or `src/components`, so the request path still reads as `reader` (`test/request-path-client.test.ts`).
+   - A seed with explanation rows and no check refuses to load (`seed-explanations.test.ts`, "refused without a figure test to check it").
+5. **Money.**
+   - The ceiling checked against `--max-usd` is `MAX_ATTEMPTS` × one send, counting resumable pending companies too, and it is checked before anything is sent (`test/explain/run.test.ts` "refuses when the ceiling over all attempts is above --max-usd", "the ceiling counts the companies of a batch left pending").
+   - A missing result or a changed analysis is not sent again (`run.test.ts` "a missing result is not sent again", "a changed analysis is not sent again").
+   - No model call was made in this story.
+6. **A sample row stored as a full-run row on a retry.** `sample` is carried through every attempt (`run.test.ts`, the sample-mode retry test).
+
+**Caught by:**
+- The subagent's guard removal for each matrix row, each undone afterwards, which found one guard that failed nothing (`filing_year` against the analysis, now with its own test).
+- The BMAD session's reading of task 4, which found the hook.
+- Review pass 1 (Blind Hunter, Edge Case Hunter, Verification Gap), spec Review Triage Log R1–R25.
+
+**Outcome:** Commits on `story/4.2-figure-test` from `5341057`; the review fixes are `c57f28a`, `3771faf`, `394d666` and `e99780c`.
+
+### 2026-11-28 — Story 4.2: compound number words, and a guard worded too broadly
+**Tags:** llm-boundary, parsing
+**Tool:** Claude Code (Opus 5.5): the implementation subagent, dispatched by the BMAD session
+**Asked:** Close R14 from the previous entry, compound and inflected number words, which passed the figure test. Refuse a word made wholly of listed number words, «doblet», «dobbelte», «halvert», «tredjedel» and «fjerdedel», with «beste fjerdedel» passing only as the exact phrase. A guard should show that the rule refuses no word of `nb.json` or of the known-good texts.
+**Got:** `isNumberWord` and `numberWordsIn` in `src/explanation/number-words.ts`, used by `figureTest` (`f5865b0`).
+**Problem:** The guard as worded, «every word of nb.json must pass», could not hold. The page itself writes «Tre nøkkeltall fra regnskapet», «Kontroll av de tre andelene» and «fire poster», and decision 4 refuses those words. The new rule caused none of the hits. The subagent stopped before committing, as instructed. Meinich made the guard exact: the hits must equal a hand-written list of nb.json key and word, so a new hit and a vanished hit both fail (spec Change Log, 2026-11-28). The first wording was the review session's. What could still go wrong: a number word outside the list and its compounds, such as «dusin» or «kvart», still passes; such words are left to Story 4.3.
+**Caught by:** The guard test itself, on its first run, before any commit.
+**Outcome:** `test/explanation/figure-test.test.ts`:
+- "compound and inflected number words: …" (eight cases);
+- "«beste fjerdedel» passes, «en fjerdedel av selskapene» is refused";
+- "decision 4 is unchanged: a model text with «tre nøkkeltall» is refused";
+- "no word of nb.json or the known-good texts is refused".
+
+Each fails with its rule removed (session file, "R14").

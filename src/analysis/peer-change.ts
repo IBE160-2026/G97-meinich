@@ -13,6 +13,7 @@
 // (so an `ekskl` item the server dropped never comes back, Story 2.8), the
 // share and the multiple from the live URL, each parsed with the server's
 // median step, so `andel=median` survives a peer change (Epic 2 retro B6).
+import { formatCount } from '../engine/format.ts';
 import { t } from '../messages/index.ts';
 import {
   DEFAULT_BAND,
@@ -132,7 +133,7 @@ export function isStandardGroup(state: Pick<AnalysisState, 'ekskl' | 'band'>): b
 /** The announcement for a committed change, with the analysis's new count; the singular form for one. */
 export function announcement(change: PeerChange, commit: PeerCommit): string {
   const one = commit.count === 1;
-  const m = String(commit.count);
+  const m = formatCount(commit.count);
   switch (change.kind) {
     case 'exclude':
       return one ? t('peers.announce.excludedOne', { navn: change.navn }) : t('peers.announce.excluded', { navn: change.navn, m });

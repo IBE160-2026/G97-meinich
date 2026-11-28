@@ -8,7 +8,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import nb from '../src/messages/nb.json' with { type: 'json' };
 import { atOrBeyondBest, heroContext, type ApiBenchmark } from '../src/engine/benchmark.ts';
-import { formatKronerExact, formatPercent, formatPercentagePoints, formatWholePercent } from '../src/engine/format.ts';
+import { formatCount, formatKronerExact, formatPercent, formatPercentagePoints, formatWholePercent } from '../src/engine/format.ts';
 import { apiInputsFromRow } from '../src/engine/inputs.ts';
 import { computeApiKeyFigures } from '../src/engine/key-figures.ts';
 import {
@@ -259,7 +259,7 @@ test.describe('the rest of Oversikt (Story 3.4)', () => {
     const c = expectedBenchmark(S.orgnr ?? '', 0).driftsmargin.comparison;
     if (c.kind !== 'compared' || c.best === null) throw new Error('the subject’s driftsmargin is not compared');
     return (
-      `Driftsmargin for ${c.count} sammenlignbare. ${S.navn ?? ''} ${pct(c.subject)}, median ${pct(c.median)}, ` +
+      `Driftsmargin for ${formatCount(c.count)} sammenlignbare. ${S.navn ?? ''} ${pct(c.subject)}, median ${pct(c.median)}, ` +
       `beste fjerdedel ${pct(c.best.quartile)}, bedre enn ${formatWholePercent(c.best.percentile.toString())}.`
     );
   }

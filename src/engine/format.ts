@@ -222,6 +222,17 @@ export function formatBandFactor(value: string): string {
   return render(decimal(value), 2, { trimTrailingZeros: true });
 }
 
+/**
+ * A count (peers, values, companies) → grouped thousands: "1 036", "23", "0"
+ * (Story 4.2, decision 1). A count is a whole number of things, never
+ * negative; anything else throws. A year is not a count and takes no
+ * separator: write it with String(...).
+ */
+export function formatCount(count: number): string {
+  if (!Number.isSafeInteger(count) || count < 0) throw new RangeError(`not a count: ${String(count)}`);
+  return groupThousands(String(count));
+}
+
 /** A nine-digit organisation number → grouped 3-3-3: "912 345 678". */
 export function formatOrgnr(orgnr: string): string {
   if (!/^\d{9}$/.test(orgnr)) throw new TypeError(`not a nine-digit orgnr: ${JSON.stringify(orgnr)}`);

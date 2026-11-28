@@ -25,7 +25,7 @@
 // coordinates as Numbers, which are geometry only.
 import { stripPosition } from '../engine/benchmark.ts';
 import { Decimal } from '../engine/decimal.ts';
-import { formatOrgnr, formatPercent, formatWholePercent } from '../engine/format.ts';
+import { formatCount, formatOrgnr, formatPercent, formatWholePercent } from '../engine/format.ts';
 import { apiInputsFromRow } from '../engine/inputs.ts';
 import { computeApiKeyFigures } from '../engine/key-figures.ts';
 import { MIN_PEERS, type Comparison } from '../engine/types.ts';
@@ -358,8 +358,8 @@ function layout(
     median: at(domain.median),
     best: at(domain.best.quartile),
     edges: {
-      low: lows === 0 ? null : { x: 2, text: t('oversikt.beeswarm.edgeLow', { k: String(lows) }), anchor: 'start' },
-      high: highs === 0 ? null : { x: spec.width - 2, text: t('oversikt.beeswarm.edgeHigh', { k: String(highs) }), anchor: 'end' },
+      low: lows === 0 ? null : { x: 2, text: t('oversikt.beeswarm.edgeLow', { k: formatCount(lows) }), anchor: 'start' },
+      high: highs === 0 ? null : { x: spec.width - 2, text: t('oversikt.beeswarm.edgeHigh', { k: formatCount(highs) }), anchor: 'end' },
     },
     ticks: ticks(domain, spec),
   };
@@ -460,7 +460,7 @@ export function beeswarmView({
     kind: 'shown',
     heading,
     summary: t('oversikt.beeswarm.summary', {
-      n: String(domain.count),
+      n: formatCount(domain.count),
       selskap: subject.name,
       own: pct(domain.subject),
       median: pct(domain.median),
@@ -474,13 +474,13 @@ export function beeswarmView({
       edge: edgeShown ? t('oversikt.beeswarm.edgeLegend') : null,
     },
     betterRight: t('keyFigures.betterRight'),
-    noMargin: without.length === 0 ? null : t('oversikt.beeswarm.noMargin', { k: String(without.length) }),
+    noMargin: without.length === 0 ? null : t('oversikt.beeswarm.noMargin', { k: formatCount(without.length) }),
     entries,
     layouts: { desktop, phone },
     nearest: {
       caption: t('oversikt.beeswarm.nearest'),
       rows: withCompany(nearest),
-      seeAll: t('oversikt.beeswarm.seeAll', { n: String(analysisCount) }),
+      seeAll: t('oversikt.beeswarm.seeAll', { n: formatCount(analysisCount) }),
     },
     table: {
       caption: t('oversikt.beeswarm.caption'),
@@ -515,7 +515,7 @@ export function groupBeeswarm<P extends GroupPeer>(
   const comparison = group.benchmark.driftsmargin.comparison;
   let absent: string;
   if (comparison.kind === 'below_floor') {
-    absent = t('keyFigures.belowFloor', { n: String(comparison.count), min: String(MIN_PEERS) });
+    absent = t('keyFigures.belowFloor', { n: formatCount(comparison.count), min: String(MIN_PEERS) });
   } else if (comparison.kind === 'subject_absent') {
     absent = absenceText(comparison.absence, { denominator: 'analysis.figures.reason.revenueNotPositive', filingYear: group.filingYear });
   } else if (comparison.best === null) {

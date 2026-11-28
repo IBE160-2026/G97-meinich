@@ -20,6 +20,7 @@ import type {
 } from '../engine/benchmark.ts';
 import type { DocumentKeyFigure } from '../engine/document-absence.ts';
 import {
+  formatCount,
   formatDays,
   formatKronerExact,
   formatPercent,
@@ -259,7 +260,7 @@ function row(definition: RowDefinition, benchmark: RowBenchmark, filingYear: num
   const { direction, comparison: c } = benchmark;
   const check = definition.role === 'check';
   const directionText = check ? t('keyFigures.checkRow') : t(DIRECTION_WORDS[direction]);
-  const counts = t('keyFigures.counts', { n: String(c.count), k: String(c.leftOut) });
+  const counts = t('keyFigures.counts', { n: formatCount(c.count), k: formatCount(c.leftOut) });
   const context = { denominator: definition.denominator, filingYear };
   const own =
     c.kind === 'subject_absent'
@@ -285,7 +286,7 @@ function row(definition: RowDefinition, benchmark: RowBenchmark, filingYear: num
       strip: stripMarks(c, direction),
     };
   } else if (c.kind === 'below_floor') {
-    const vars = { n: String(c.count), min: String(MIN_PEERS) };
+    const vars = { n: formatCount(c.count), min: String(MIN_PEERS) };
     shown = { kind: 'below_floor', text: t('keyFigures.belowFloor', vars), short: t('keyFigures.belowFloorShort', vars) };
   } else {
     shown = { kind: 'subject_absent' };

@@ -20,7 +20,7 @@
 // Story 1.9 left out: the same drill-down the table's driftsmargin cell opens
 // (src/analysis/provenance.ts), at full convergence.
 import { heroContext, type FigureBenchmark } from '@/engine/benchmark';
-import { formatPercent, formatPercentagePoints, formatWholePercent } from '@/engine/format';
+import { formatCount, formatPercent, formatPercentagePoints, formatWholePercent } from '@/engine/format';
 import type { EmptyReason, StatedField } from '@/engine/peers';
 import { MIN_PEERS } from '@/engine/types';
 import { t, type MessageId } from '@/messages';
@@ -71,7 +71,7 @@ function heroModel(figure: FigureBenchmark, emptyReason: EmptyReason, empty: Emp
   if (emptyReason !== null) return { kind: 'empty', own, sentence: emptyText(emptyReason, empty) };
   if (c.kind === 'subject_absent') return { kind: 'absent', own };
   if (c.kind === 'below_floor') {
-    return { kind: 'below_floor', own, text: t('keyFigures.belowFloor', { n: String(c.count), min: String(MIN_PEERS) }) };
+    return { kind: 'below_floor', own, text: t('keyFigures.belowFloor', { n: formatCount(c.count), min: String(MIN_PEERS) }) };
   }
   const context = heroContext(c);
   // A compared driftsmargin always has a beste fjerdedel (it has a direction).

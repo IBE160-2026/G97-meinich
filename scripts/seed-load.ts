@@ -14,12 +14,22 @@
 //    - COPY … FROM STDIN of the checked bytes, with each file's header as the
 //      column list, in foreign-key order. No amount is parsed in JS;
 //    - the covered_industry rows from seed/coverage.json and the one dataset
-//      row holding the manifest.
+//      row holding the manifest;
+//    - last, register.explanation (Story 4.2, decision 8; AD-16): its file is
+//      not copied. Each row of explanation.csv is checked, in the same
+//      transaction, against the company's default analysis computed from
+//      the rows just loaded (scripts/explain-compute.ts, on the
+//      transaction), with the figure test (src/explanation/figure-test.ts),
+//      which covers the dataset, the digest and the year. Only the rows that
+//      pass are inserted; the loader holds no DELETE on the table, and
+//      deletes nothing. Each withheld row is reported on stderr with its
+//      orgnr and reason, never its text.
 //    Any failure rolls the whole transaction back.
 //
 // Running it twice leaves the same state. It runs no DDL.
 //
 // Run: node scripts/seed-load.ts   (from the repository root)
+import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
@@ -29,6 +39,7 @@ import { setting } from './run-ingest.ts';
 import {
   COVERAGE_FILE as COVERAGE_LABEL,
   LOADER_TABLES,
+  MANIFEST_FILE,
   SEED_TABLES,
   type SeedPlan,
   SeedRefusal,
@@ -36,7 +47,11 @@ import {
   defaultSeedPaths,
   prepareSeed,
   seedFileName,
+  parseCsv,
 } from './seed-format.ts';
+import type { ExplanationAnalysis } from '../src/analysis/explanation-payload.ts';
+import type { FigureTestReason, FigureTestResult, StoredTemplate } from '../src/explanation/figure-test.ts';
+import type { AnalysisSql } from '../src/server/analysis.ts';
 
 const quoteIdent = (name: string): string => `"${name.replaceAll('"', '""')}"`;
 
@@ -116,9 +131,97 @@ export async function copyIn(tx: postgres.TransactionSql, table: string, columns
   await Promise.race([pipeline(Readable.from([bytes]), writable), failed]);
 }
 
+/**
+ * What the explanation check needs, loaded only when explanation.csv holds
+ * a row: the default analysis on a given client (scripts/explain-compute.ts)
+ * and the figure test. The CLI reaches both through Vite's module runner,
+ * because src/ imports JSON without an import attribute; the tests import
+ * them directly.
+ */
+export type ExplanationCheck = () => Promise<{
+  readonly subjectAnalysis: (
+    orgnr: string,
+    sql: AnalysisSql,
+  ) => Promise<{ readonly kind: 'no_peer_group' } | { readonly kind: 'empty' } | { readonly kind: 'analysis'; readonly analysis: ExplanationAnalysis }>;
+  readonly figureTest: (row: StoredTemplate, analysis: ExplanationAnalysis | null, dataset: 'demo' | 'full') => FigureTestResult;
+}>;
+
+/** An explanation row the loader did not insert, and why. Never its text. */
+export type Withheld = { readonly orgnr: string; readonly reason: FigureTestReason };
+
+/** The stderr line for a withheld explanation: orgnr and reason only, never its text (decision 8). */
+export const withheldLine = (entry: Withheld): string => `seed: explanation withheld, not loaded: ${entry.orgnr} (${entry.reason})`;
+
+export type LoadResult = { readonly explanationsLoaded: number; readonly withheld: readonly Withheld[] };
+
+const EXPLANATION_TABLE = 'explanation';
+const EXPLANATION_FILE = `${EXPLANATION_TABLE}.csv`;
+const STATUSES: readonly string[] = ['explained', 'failed', 'pending'];
+
+/**
+ * Checks each row of explanation.csv against the analysis computed on `tx`
+ * and inserts only those the figure test passes (decision 8). A row's empty
+ * field is NULL, as COPY csv writes it.
+ */
+async function loadExplanations(
+  tx: postgres.TransactionSql,
+  plan: SeedPlan,
+  header: readonly string[],
+  bytes: Buffer,
+  check: ExplanationCheck | undefined,
+): Promise<LoadResult> {
+  const file = EXPLANATION_FILE;
+  const rows = parseCsv(bytes.toString('utf8')).slice(1);
+  if (rows.length === 0) return { explanationsLoaded: 0, withheld: [] };
+  if (check === undefined) throw new SeedRefusal(`${file}: ${rows.length} rows and no figure test to check them; load through pnpm seed`);
+  const { subjectAnalysis, figureTest } = await check();
+  const dataset = plan.manifest.dataset;
+  if (dataset !== 'demo' && dataset !== 'full') throw new SeedRefusal(`${MANIFEST_FILE}: dataset ${JSON.stringify(dataset)} is not demo or full`);
+  const withheld: Withheld[] = [];
+  let loaded = 0;
+  for (const [at, fields] of rows.entries()) {
+    if (fields.length !== header.length) throw new SeedRefusal(`${file} row ${at + 1}: ${fields.length} fields, the header has ${header.length}`);
+    const record = Object.fromEntries(header.map((column, i) => [column, fields[i] === '' ? null : (fields[i] ?? null)])) as Record<string, string | null>;
+    const orgnr = record.orgnr ?? '';
+    const filingYear = record.filing_year ?? '';
+    if (!/^\d{4}$/.test(filingYear)) throw new SeedRefusal(`${file} row ${at + 1}: filing_year is not a year`);
+    // slot_ids as Postgres reads a text[] (`{a,b}`), so the loader parses no array syntax itself.
+    const slotText = record.slot_ids ?? null;
+    let slotIds: string[] | null = null;
+    if (slotText !== null) {
+      const [parsed] = await tx<{ ids: string[] }[]>`select ${slotText}::text[] as ids`;
+      slotIds = parsed?.ids ?? null;
+    }
+    const status = record.status ?? '';
+    const row: StoredTemplate = {
+      // An unknown status is no explained row: the figure test gives not_explained.
+      status: (STATUSES.includes(status) ? status : 'failed') as StoredTemplate['status'],
+      template: record.template ?? null,
+      slot_ids: slotIds,
+      filing_year: Number(filingYear),
+      analysis_digest: record.analysis_digest ?? '',
+      // Compared with the loaded tag as written: a value that is neither tag fails as dataset_mismatch.
+      dataset: (record.dataset ?? '') as StoredTemplate['dataset'],
+    };
+    const computed = await subjectAnalysis(orgnr, tx);
+    const result = figureTest(row, computed.kind === 'analysis' ? computed.analysis : null, dataset);
+    if (result.kind === 'fail') {
+      withheld.push({ orgnr, reason: result.reason });
+      continue;
+    }
+    await tx`
+      insert into register.explanation
+      select * from json_populate_record(null::register.explanation, ${JSON.stringify(record)}::text::json)
+    `;
+    loaded += 1;
+  }
+  return { explanationsLoaded: loaded, withheld };
+}
+
 // Writes a checked plan in the caller's transaction. The CLI wraps it in
-// sql.begin; the tests in a transaction they roll back.
-export async function loadSeed(tx: postgres.TransactionSql, plan: SeedPlan): Promise<void> {
+// sql.begin; the tests in a transaction they roll back. `check` is needed
+// only when explanation.csv holds a row.
+export async function loadSeed(tx: postgres.TransactionSql, plan: SeedPlan, check?: ExplanationCheck): Promise<LoadResult> {
   await tx.unsafe(`SET LOCAL TimeZone = 'UTC'`);
   await tx.unsafe(`SET LOCAL DateStyle = 'ISO, YMD'`);
   await tx.unsafe(`SET LOCAL client_encoding = 'UTF8'`);
@@ -133,6 +236,8 @@ export async function loadSeed(tx: postgres.TransactionSql, plan: SeedPlan): Pro
     if (bytes === undefined) throw new SeedRefusal(`${file}: not in the checked plan`);
     const header = headerColumns(file, bytes);
     await checkHeader(tx, file, table.name, header);
+    // Explanations are checked against the loaded rows, after every other table (decision 8).
+    if (table.name === EXPLANATION_TABLE) continue;
     await copyIn(tx, table.name, header, bytes);
   }
 
@@ -158,6 +263,37 @@ export async function loadSeed(tx: postgres.TransactionSql, plan: SeedPlan): Pro
     insert into register.dataset (id, dataset, format_version, migration_id, manifest)
     values (1, ${manifest.dataset}, ${manifest.format_version}, ${manifest.migration_id}, ${JSON.stringify(manifest)}::text::jsonb)
   `;
+
+  const explanationFile = EXPLANATION_FILE;
+  const explanationBytes = plan.files.get(explanationFile);
+  if (explanationBytes === undefined) throw new SeedRefusal(`${explanationFile}: not in the checked plan`);
+  return loadExplanations(tx, plan, headerColumns(explanationFile, explanationBytes), explanationBytes, check);
+}
+
+/**
+ * The explanation check for the CLI: explain-compute and the figure test
+ * through Vite's module runner, as scripts/explain.ts loads explain-compute,
+ * imported only when a row needs them.
+ */
+export function moduleRunnerCheck(root: string): ExplanationCheck {
+  return async () => {
+    const { runnerImport } = await import('vite');
+    const config = {
+      root,
+      configFile: false as const,
+      logLevel: 'error' as const,
+      resolve: { alias: { 'server-only': path.join(root, 'node_modules', 'server-only', 'empty.js') } },
+    };
+    const compute = await runnerImport<{ subjectAnalysis: Awaited<ReturnType<ExplanationCheck>>['subjectAnalysis'] }>(
+      path.join(root, 'scripts', 'explain-compute.ts'),
+      config,
+    );
+    const figures = await runnerImport<{ figureTest: Awaited<ReturnType<ExplanationCheck>>['figureTest'] }>(
+      path.join(root, 'src', 'explanation', 'figure-test.ts'),
+      config,
+    );
+    return { subjectAnalysis: compute.module.subjectAnalysis, figureTest: figures.module.figureTest };
+  };
 }
 
 export async function main(root: string): Promise<number> {
@@ -176,7 +312,9 @@ export async function main(root: string): Promise<number> {
   }
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
-    await sql.begin((tx) => loadSeed(tx, plan));
+    const result = await sql.begin((tx) => loadSeed(tx, plan, moduleRunnerCheck(root)));
+    // Orgnr and reason only, never a template's text (decision 8).
+    for (const entry of result.withheld) process.stderr.write(`${withheldLine(entry)}\n`);
     const counts = await sql<{ name: string; n: string }[]>`
       select 'company' as name, count(*)::text as n from register.company
       union all select 'filing', count(*)::text from register.filing

@@ -822,7 +822,9 @@ No number may appear in generated text that is absent from the engine's calculat
 **Consequences (testable):**
 - An automated test rejects generated text containing any figure not present in the engine's output. Once that test exists it is never weakened.
 - In v1 the test runs against the stored explanation fixtures of FR-73, so it runs in CI and on a sensor's machine without a model key.
-- The test also rejects a figure that **is** in the engine's output but **attached to the wrong thing** — the right number against the wrong key figure, company, year or direction. Containment alone would pass that, and it is the more likely failure.
+- The test also rejects a figure that **is** in the engine's output but **in the wrong place** — another company's, year's or dataset's, or not the value of the slot it stands in. Every number in the text lies exactly on one slot and is the engine's value for that slot; a sign, unit or digit beside a slot fails, and so does a direction phrase («over medianen», «under medianen», «lik medianen») written outside its slot. Containment alone would pass that, and it is the more likely failure.
+- A number written as a word («tre», «dobbelt») is refused, from one reviewable list.
+- Whether the words around a slot name the right thing — the figure's own name before its slot, a direction word that does not contradict its slot — is wording, checked under FR-54.
 - The test parses **Norwegian number formats**, so `1 234 567,89`, a non-breaking or narrow space as thousands separator, a comma as decimal separator, `kr` before or after the amount, and `%` are all recognised as the figures they are. A figure the test cannot parse is a failure, not a pass.
 - The model's only two jobs are classification into fixed categories (FR-11) and explanatory text (FR-52). It performs no arithmetic.
 - Peer inclusion reasons are rules-generated, not model-generated (FR-16).
@@ -834,6 +836,7 @@ Generated text describes what the figures show and does not prescribe action.
 
 **Consequences (testable):**
 - A list of recommending and imperative phrases (for example "bør", "anbefaler", "må redusere") lives in one reviewable file in the repository.
+- The text names the right thing: the name written before a figure's slot is that figure's own, so the right number is never set against the wrong key figure, and a word before a direction slot («høyere», «lavere», «ikke») does not contradict it.
 - It is checked at generation: a hit means the explanation is regenerated.
 - It is checked again at seed load: a hit means the explanation is withheld and reported, never shown.
 - Before the demo seed is published, 30 random stored explanations are read by a person and the result is recorded in `docs/ai-sessions/`; any recommending phrasing the list missed is added to it.

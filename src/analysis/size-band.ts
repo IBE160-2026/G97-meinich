@@ -5,7 +5,7 @@
 // client control receives strings only. The factors come from the engine's
 // SIZE_BANDS, the one place the band is defined; no literal here.
 import { Decimal } from '../engine/decimal.ts';
-import { formatBandFactor, formatMillionsNumber } from '../engine/format.ts';
+import { formatBandFactor, formatCount, formatMillionsNumber } from '../engine/format.ts';
 import { SIZE_BANDS, type SizeBand } from '../engine/peers.ts';
 import { MIN_PEERS } from '../engine/types.ts';
 import { t } from '../messages/index.ts';
@@ -74,7 +74,7 @@ export function groupTooSmall(memberCount: number, analysisCount: number, band: 
   if (memberCount === 0) return { text: t('peers.none'), widen: null };
   if (analysisCount === 0) return { text: t('peers.allExcluded'), widen: null };
   const one = analysisCount === 1;
-  const n = String(analysisCount);
+  const n = formatCount(analysisCount);
   if (wider === null) {
     return { text: one ? t('peers.tooSmallWidestOne') : t('peers.tooSmallWidest', { n }), widen: null };
   }

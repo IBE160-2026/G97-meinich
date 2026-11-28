@@ -397,3 +397,8 @@
   owner: Story 5.5, in its reading of 30 stored explanations (Meinich, 2026-11-28, after sample run 234).
   summary: A wording the phrase test does not refuse: «Driftsmarginen ville øke driftsresultatet med {{driftsmargin.gap}}» (a margin does not raise a result; the gap is what the result would gain if the margin reached the boundary). 5.5's reading looks for it, and for the like, and decides whether a phrase is added to `src/explanation/phrases.ts`, under the guard against false refusals.
   evidence: Sample run 234 (run.step2 id 234, local database, 2026-11-28): one stored template of 19. The templates are in `.local/` only. Totals only.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
+  owner: Story 5.5, in its reading of 30 stored explanations, and the Epic 4 retrospective (Meinich, 2026-11-28, after sample run 237).
+  summary: Uniform text. After prompt round 1 (`d02bcd8`, a worked pattern for driftsmargin), 15 of the 19 stored texts of sample run 237 are that pattern almost word for word: «Driftsmarginen er … og ligger …. Den er bedre enn … av … i …. Grensen for beste fjerdedel er …, og driftsresultatet ville øke med … per år om driftsmarginen nådde den.» They hold every rule. The question for 5.5's reading and the retrospective: does the model give anything beyond a fixed template, and if not, is a rules-written text (no model) the better design for FR-52 (rules before model)? Not corrected in 4.3a.
+  evidence: Sample run 237 (run.step2 id 237, local database, 2026-11-28): 19 explained, 0 failed; the templates are in `.local/` only. Totals only.

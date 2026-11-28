@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-10-2026 21:44
-last_updated: 11-25-2026 19:38
+last_updated: 11-28-2026 20:02
 project: Peerless
 project_key: NOKEY
 tracking_system: file-system
@@ -85,7 +85,7 @@ development_status:
   epic-4: in-progress
   4-1-explanations-generated-in-batch: done
   4-2-the-figure-test-fr-53: done  # issue #92
-  4-3a-the-phrase-test-fr-54: ready-for-dev  # issue #94
+  4-3a-the-phrase-test-fr-54: in-progress  # issue #94
   4-3b-the-full-explanation-run: backlog  # issue #95
   4-4-the-explanation-card: backlog
   epic-4-retrospective: optional

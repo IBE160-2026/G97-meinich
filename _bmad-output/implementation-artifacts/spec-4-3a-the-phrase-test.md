@@ -1,0 +1,224 @@
+---
+title: 'Story 4.3a: The phrase test (FR-54)'
+type: 'feature'
+created: '2026-11-28'
+status: 'ready-for-dev'
+baseline_commit: 'ad804bdca913df7cb5b68bb7b23a62f99d24e14a'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-4-context.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Story 4.2's figure test checks numbers only. Nothing refuses a template that recommends («bør», «må redusere»), names the wrong key figure before a slot, contradicts its direction slot, claims what the payload does not say, or holds a self-correction. The payload has no note for a document that failed reconciliation, two rank words that cannot share a sentence, and a count whose noun the model inflects (issue #94; FR-54, AD-7, AD-16).
+
+**Approach:**
+- A pure `phraseTest` in `src/explanation/phrase-test.ts`, with every phrase in one file, `src/explanation/phrases.ts`.
+- It runs after the figure test, at generation (sent again within `MAX_ATTEMPTS`) and in the seed loader (withheld and reported).
+- The payload, legend and prompt are corrected.
+- Two approved sample runs try the rules and the prompt before they freeze.
+- The full run and its machinery are Story 4.3b.
+
+## Decisions (Meinich, checkpoint 1, 2026-11-28)
+
+1. **Split (ii):**
+   - **4.3a:** the phrase test, the name and direction checks, the number words, R14, R15, P1, P2, the legend and the prompt, and the two sample runs (the same 20; 20 with capital gaps).
+   - **4.3b:** R13, P4, R16, R17, `decideWork` across runs, P3 and the full run.
+   - `epics.md` and `sprint-status.yaml` are split in this PR.
+2. **Own function:** `phraseTest`, separate from `figureTest`. `FIGURE_TEST_REASONS` and the figure test's known-bad set are unchanged.
+3. **Phrase lists** (in `phrases.ts`):
+   - **Recommending, anywhere:** «bør», «burde», «anbefaler», «anbefales», «anbefalt», «anbefaling(en|er|ene)», «må», «måtte», «tilrår», «tilrådes», «oppfordres», «nødt til», «trenger å», «(det) er lurt», «kan med fordel», «lønner seg».
+   - **Imperatives that are no other word, anywhere:** «reduser», «øk», «vurder», «senk», «prioriter», «fokuser», «effektiviser», «optimaliser», «sørg».
+   - **Imperatives that are also another word**, matched only as the first word of a sentence or after «:»: «kutt», «hev», «flytt», «juster», «selg», «kjøp», «behold», «tenk», «se på».
+   - «gjør» and «forbedre» are not listed: their present tense or infinitive is the same word.
+   - The legend's `beste` meaning is rewritten without «må».
+4. **Names:**
+   - Each figure, and `arbeidskapital`, has a hand-written list of its forms in `phrases.ts`: the nb.json label, definite, genitive and plural forms, and paraphrases («omløpshastigheten på driftseiendelene»).
+   - **The rule:** a figure slot's governing name is the last name before it anywhere in the template. If there is none, it is the first name after it in its own sentence. No governing name refuses; one that is another figure's refuses.
+   - **Pronouns and unlisted paraphrases** are allowed: they read as the last name.
+   - **Misspellings:** a word not in the list is refused when it lies within edit distance 1 of a listed form (word of ≥ 8 letters) or 2 (≥ 12 letters).
+   - Every listed inflection passes («driftsmarginene» among them).
+5. **Direction:**
+   - **The clause before a slot:** the model's words since the latest of the sentence start, `.`, `!`, `?`, `,`, `;`, `:`, `(`, `)`, the words «og», «men», «mens», «eller», or the previous slot.
+   - **Direction word before a direction slot:** «ikke», «aldri», «høyere», «lavere», «bedre», «dårligere», «mer», «mindre», «over» or «under» in that clause refuses. «bedre enn {{x.plassering}} og {{x.retning}}» passes.
+   - **R16:** outside a slot, «over», «under», «lik», «høyere enn», «lavere enn», «bedre enn», «dårligere enn», «rundt» or «nær» before «median(en)», «snittet» or «gjennomsnittet» refuses. So do «snitt(et)» and «gjennomsnitt(et|lig)» alone.
+6. **Other wording:**
+   - **Absence claims** («ingen gap», «ingen kapitalgap», «ingen styrker», «ingen av nøkkeltallene …») are always refused. The prompt says the text never names what is missing.
+   - **Causal words:** «derfor», «fordi», «hvilket betyr», «som betyr», «som følge», and «, så». «altså» and «dermed» are not causal.
+7. **Number words** (PR #93): the figure test's list gets stricter, never looser.
+   - New words: «dobbel», «tredel», «tredeler», «fjerdedeler», «tredjedeler», «dusin», «kvart», «hundrevis», «tusenvis».
+   - A listed number word followed by one of the closed suffixes «årig», «årige», «dobbel», «dobbelt», «del», «deler», «fold», «foldig» is refused («toårig», «fireårig»).
+   - «trefjerdedeler» follows from the compound rule.
+   - 4.2's guard over nb.json stays exact.
+8. **R15, P1, P2:**
+   - **R15:** every document basis other than `read` and `not_in_dataset` gets the `mangler.dokument` slot, with a new nb.json text for its state and no number in it. The figure test is unchanged: the slot stays a word.
+   - **P1:** `explanation.rank.2` and `explanation.rank.3` become «det nest største kapitalgapet» and «det tredje største kapitalgapet».
+   - **P2:** the `antall` slot's text is new nb ids, `explanation.peerCount` «{n} sammenlignbare selskaper» and `explanation.peerCountOne` «1 sammenlignbart selskap». The page header keeps `analysis.peerCount`.
+9. **Sample runs**, each after `--plan` and Meinich's yes to its ceiling:
+   - **The same 20** (`sampleOrder`). It passes when at least 17 of 20 pass every check on the first attempt, at least 19 of 20 are stored after `MAX_ATTEMPTS`, and the BMAD session has read every stored text.
+   - **20 with capital gaps.** Drawn by a fixed rule: `sampleOrder` outside the labelled set, the first 20 whose payload has a capital gap. Each stored text holds the four rules: no recommendation; profit and capital gaps never added or ranked against each other; each rank word by its own gap; nothing about other years.
+   - **On a miss:** stop and report before anything changes.
+10. **Measured before the rules freeze:** the batch results of runs 181–199 were read again (no model call), kept in `.local/` only. Totals in Design Notes.
+
+## Boundaries & Constraints
+
+**Always:**
+- Matching without case, in NFC, on word boundaries (`(?<![\p{L}\p{N}])…(?![\p{L}\p{N}])`); a multi-word phrase matches across any whitespace. Only the model's words are read, never a slot's text.
+- `phraseTest(row, analysis)` takes no argument that changes which checks run, never throws, and returns pass or the first reason of `PHRASE_TEST_REASONS`, in this order:
+  1. `recommending_phrase`
+  2. `required_slot_missing` (R14: `driftsmargin.gap` when the payload has the profit gap; the first capital item's `.gap`; a slot of the first strength; `mangler.dokument` when the payload has the note)
+  3. `slot_used_twice`
+  4. `figure_without_name`
+  5. `wrong_figure_name`
+  6. `misspelled_figure_name`
+  7. `direction_word_before_slot`
+  8. `direction_phrase_outside_slot`
+  9. `placement_without_verb` (the clause before `{{x.plassering}}` holds none of «er», «gjør», «ligger», «var», «står», «presterer», «plasserer», «kommer», «befinner»)
+  10. `rank_word_outside_slot` («størst», «største», «minst», «minste», «viktigste»)
+  11. `absence_claim`
+  12. `causal_phrase`
+  13. `sum_phrase` («til sammen», «totalt», «i alt», «sammenlagt», «summen»)
+  14. `other_years` («i fjor», «fjorårets», «tidligere år», «neste år», «trend», «utvikling», «fremover», «framover», «varig», «vedvar…», «vil fortsette», «over tid»)
+  15. `note_paraphrase` («demoversjon», «dokumenttall», «regnskapstall», «datasettet», «ikke lastet», «uten tall»)
+  16. `meta_text` («rettere», «riktig tekst», «teksten», «beskrivelse», «vurdering», «slot», «json», «malen», «i stedet», «skal skrive», «skal ikke gjentas»)
+  17. `english_text` (the, is, are, let, me, of, and, this, that, with, must, should, since, writing, properly)
+  18. `literal_better` («høyere-er-bedre», «lavere-er-bedre»)
+- **A guard against false refusals** (as 4.2 decision 13). Every matcher runs over every string of `src/messages/nb.json` (placeholders removed) and `SLOT_FIELD_MEANINGS`; `phraseTest` runs over the figure test's known-good templates. The hits equal a hand-written list exactly. A common word refused there stops implementation and goes to Meinich.
+- `phrase-test.ts` holds no phrase: every string literal in it is an import path or holds no letter.
+- Generation: `parseTemplate` → `figureTest` → `phraseTest`. A phrase refusal is sent again like a figure refusal; after the last attempt it is failed with its reason in `run.step2`. Sample runs print each finally refused text with its reason, never an orgnr.
+- Loader: `phraseTest` after `figureTest`; a withheld row goes to stderr as orgnr and reason, never its text.
+- Every I/O row names the test that fails with its guard removed; the report shows each removal and its failing output; the report lists every change the spec did not ask for, with the output that showed it was needed.
+- Tests follow AGENTS.md "Testing"; full verification in its order, e2e in the foreground, chromium in three parts.
+
+**Never:**
+- a model call without Meinich's yes to its ceiling; the key printed, committed or logged;
+- a text of a labelled-set company (`analysis/labelled-set/document-run.json`) anywhere outside the database; totals only in the spec, PR and AI log;
+- a deleted dump;
+- an explanation row in the committed seed (`WHERE false` until 5.5);
+- weakening `figureTest` or `parseTemplate`;
+- a migration (R13 and P4 are 4.3b's).
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input | Expected | Guard test (fails if guard removed) |
+|---|---|---|---|
+| Recommending | «Selskapet bør», «BØR», «må redusere», «kan med fordel» | `recommending_phrase` | `test/explanation/phrase-test.test.ts` "recommending phrases: …" |
+| Word boundary | «børsen», «måned», «måte», «anbefalingsverdig» | pass | `phrase-test.test.ts` "a word containing a phrase passes: …" |
+| Imperative | «Reduser kostnadene», «Kutt kostnadene.»; «et kutt i kostnadene» | the first two refused; the third passes | `phrase-test.test.ts` "imperatives: …" |
+| Required slots (R14) | the profit gap, the largest capital gap, the first strength or the note left out | `required_slot_missing` | `phrase-test.test.ts` "a template that leaves out …" (four cases) |
+| Slot twice | `{{driftsmargin.egen}}` twice | `slot_used_twice` | `phrase-test.test.ts` "a slot used twice" |
+| No name | «{{driftsmargin.egen}} ligger {{driftsmargin.retning}}.» | `figure_without_name` | `phrase-test.test.ts` "a figure slot with no name" |
+| Wrong name | «Totalkapitalrentabiliteten er {{driftsmargin.egen}}» | `wrong_figure_name` | `phrase-test.test.ts` "another figure's name before a slot" |
+| Name after, pronoun | «{{driftsmargin.egen}} er driftsmarginen …»; «Driftsmarginen … Den ligger {{driftsmargin.retning}}» | pass | `phrase-test.test.ts` "a name after the slot in its sentence", "a pronoun after the name" |
+| Inflections | every listed form, «driftsmarginene» among them | pass | `phrase-test.test.ts` "every listed form passes" |
+| Labels | every `fig.*` in nb.json | matched by its own entry | `phrase-test.test.ts` "every figure label is its own name" |
+| Misspelling | «Driftsmargenen» (1), a 12+ letter name with 2 edits; a 7-letter word | the first two refused; the third passes | `phrase-test.test.ts` "misspelled names: …" |
+| Direction word | «ligger ikke {{x.retning}}», «høyere {{x.retning}}»; «bedre enn {{x.plassering}} og {{x.retning}}» | first two refused; third passes | `phrase-test.test.ts` "a direction word in the clause before …", "«og» starts a new clause" |
+| R16 | «over median», «under snittet», «høyere enn medianen», «gjennomsnittet» | `direction_phrase_outside_slot` | `phrase-test.test.ts` "direction phrases outside a slot: …" |
+| Verbless placement | «, og bedre enn {{x.plassering}}» | `placement_without_verb` | `phrase-test.test.ts` "a placement without a verb" |
+| Model rank word | «Det største engangsgapet …» | `rank_word_outside_slot` | `phrase-test.test.ts` "a rank word outside a slot" |
+| Absence | «ingen kapitalgap», «Ingen av nøkkeltallene …» | `absence_claim` | `phrase-test.test.ts` "absence claims: …" |
+| Causal | «, så selskapet er», «derfor»; «altså», «dermed» | first two refused; last two pass | `phrase-test.test.ts` "causal words: …" |
+| Sum, years, note, meta, English, literal | one case each | its reason | `phrase-test.test.ts` one test per reason |
+| Every reason | `PHRASE_TEST_REASONS` | each is the stated reason of a known-bad case | `test/explanation/phrase-known-bad.test.ts` "every reason has a known-bad case"; "rejects all N …"; "passes all M known-good …" |
+| False-refusal guard | nb.json, `SLOT_FIELD_MEANINGS`, figure-test known-good | hits equal the hand-written list | `phrase-test.test.ts` "the phrase lists refuse only the listed words of nb.json, the legend and the good texts" |
+| One file | `phrase-test.ts` | no string literal with a letter but imports | `test/explanation/phrase-file.test.ts` |
+| Number words | «toårig», «fireårig», «en tredel», «dobbel», «trefjerdedeler», «dusin», «kvart», «hundrevis» | `number_word` | `test/explanation/figure-test.test.ts` "number words of PR #93: …"; 4.2's nb.json guard unchanged |
+| R15 | each of `failed_reconciliation`, `not_reconciled`, `refused`, `document_missing`, `not_read_in_v1` | `mangler.dokument` with its state's text, no digit; `read` none | `test/explain/payload.test.ts` "every document state but read has its note" |
+| P1 | three capital gaps | «det største / det nest største / det tredje største kapitalgapet» | `payload.test.ts` "the rank words each begin with «det»" |
+| P2 | 1 and 1 036 peers | «1 sammenlignbart selskap», «1 036 sammenlignbare selskaper» | `payload.test.ts` "writes antall with its noun" (two cases) |
+| Legend | `SLOT_FIELD_MEANINGS` | no «må», no digit | `payload.test.ts` "the legend holds no recommending phrase" |
+| Generation | stored responses: phrase-refused, then good; refused ×3 | stored at attempt 2; failed after 3 with the phrase reason | `test/explain/run.test.ts` "a phrase refusal is sent again, …" |
+| Loader | demo A good; demo A with «bør» | the second withheld, orgnr and reason on stderr, no text | `test/db/seed-explanations.test.ts` "a row with a listed phrase is withheld" |
+| Capital sample | `--sample-capital 20` | the first 20 of `sampleOrder` outside the labelled set with a capital gap | `run.test.ts` "a capital sample draws only subjects with a capital gap, in sampleOrder" |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/explanation/figure-test.ts` -- unchanged but its call order; `templateParts` in `template.ts` cuts slots from text.
+- `src/explanation/number-words.ts` -- `NUMBER_WORDS`, `isNumberWord` (compound DP): add the words and the suffix rule.
+- `src/analysis/explanation-payload.ts` -- `SLOT_FIELD_MEANINGS` (beste: «må nå»; `mangler.dokument`: «ikke er i datasettet»), `RANK`, `countText` (line 305), `notes` (line 351, `not_in_dataset` only).
+- `src/analysis/absence-state.ts` -- the document states' page words, for the new note texts.
+- `src/messages/nb.json` -- `explanation.rank.*`, new `explanation.peerCount(One)`, new note texts.
+- `scripts/explain/request.ts` -- `SYSTEM_PROMPT`: absence, causal and rank words, naming each figure, each slot once, no self-comment.
+- `scripts/explain/run.ts` -- `collect` (line 339ff): `phraseTest` after `figureTest`; `select`/`Selection` for `--sample-capital`; `scripts/explain.ts` `parseArgs`.
+- `scripts/seed-load.ts` -- `loadExplanations`: `phraseTest` after `figureTest`.
+- `test/explanation/known-bad.test.ts` -- its slot-text table (`nb['explanation.rank.*']`) follows P1.
+- `test/fixtures/explain/responses.json` -- stored responses for the new run tests.
+- `.local/scratch-4.3/` -- the measurement scripts and texts (gitignored, never committed).
+
+## Tasks & Acceptance
+
+**Execution** (one commit each, in this order):
+- [ ] `src/explanation/number-words.ts`, `test/explanation/figure-test.test.ts` -- decision 7.
+- [ ] `src/explanation/phrases.ts`, `src/explanation/phrase-test.ts`, `test/explanation/phrase-test.test.ts`, `phrase-file.test.ts`, `test/fixtures/phrase-test/*.json`, `phrase-known-bad.test.ts` -- the phrase test, its guard and sets.
+- [ ] `src/messages/nb.json`, `src/analysis/explanation-payload.ts`, `test/explain/payload.test.ts`, `test/explanation/known-bad.test.ts` -- R15, P1, P2, the legend.
+- [ ] `scripts/explain/run.ts`, `scripts/explain.ts`, `scripts/explain/request.ts`, `test/explain/run.test.ts`, `test/fixtures/explain/responses.json` -- generation, the prompt, `--sample-capital`.
+- [ ] `scripts/seed-load.ts`, `test/db/seed-explanations.test.ts` -- the loader.
+- [ ] Sample runs (no commit unless a fix follows, each its own commit): `--plan`, Meinich's yes, the run, the report.
+- [ ] Review fixes (a separate commit).
+- [ ] Docs: AGENTS.md, `epics.md` (4.3a/4.3b), `sprint-status.yaml`, PRD and `.memlog.md` if FR-54 changes, `deferred-work.md` (resolved, or moved to 4.3b), `docs/ai-log.md`, session file.
+
+**Acceptance Criteria:**
+- Given the full verification in AGENTS.md "Testing", then every step passes and `git status seed/` shows nothing changed.
+- Given both sample runs, then decision 9's thresholds hold, or the run stops and reports.
+- Given the PR, then it states what could go wrong (phrases the list misses, false refusals) and `docs/ai-log.md` records it.
+
+## Design Notes
+
+**Measurement (decision 10).** The batch results of sample runs 181–199 were read again through the results endpoint: 100 results, 94 texts, 6 cut at `max_tokens`. Each was checked against today's payload of its company (the same 20, `sampleOrder`). Totals only:
+- **Texts with at least one hit:** 62 of 94. By run: 181 13/20, 185 11/20, 193 9/14, 195 13/20, 199 16/20.
+- **Hits per rule:**
+
+  | Rule | Hits |
+  |---|---|
+  | absence | 40 |
+  | note paraphrase | 15 |
+  | required slots | 12 |
+  | causal | 12 |
+  | slot twice | 9 |
+  | R16/direction | 9 (each one of 4.2's three phrases) |
+  | no name | 5 |
+  | meta | 5 |
+  | placement without verb | 4 (run 199 only, the one run with today's placement slot) |
+  | recommending | 3 (two «må», one «bør») |
+  | rank word | 2 |
+  | English | 2 |
+  | misspelling | 2 |
+  | wrong name | 1 |
+  | literal «høyere-er-bedre» | 1 |
+  | direction word before a slot | 0 |
+  | imperative | 0 |
+
+- **Judged by reading each hit:**
+  - every hit is a correct refusal, with two exceptions;
+  - the wrong-name hit («bedre enn {{driftsmargin.plassering}} henholdsvis {{…}}») is a false refusal, but the same text is refused for an absence claim too;
+  - a line-break rule (proposed at the checkpoint) had one sole hit, a valid text with a paragraph break before `{{mangler.dokument}}`. Self-corrections are caught by `slot_used_twice` and `meta_text`. It is not in the list (Open Question 1).
+- **Prompt:** with run 199's prompt, 16 of 20 texts would be refused, so decision 9's threshold needs the prompt changes.
+
+**Measured at checkpoint 1 over the 4 632 default groups:**
+- **Plan:** run.step2 id 231, `--plan --all`: one send's ceiling $3.0219; over 3 attempts $9.0656; central $0.8310.
+- **R15:** 10 groups are `failed_reconciliation`; 0 are any other non-read state.
+- **P1:** 172 groups (72 with a third).
+- **P2:** the text of all 4 632 changes; 6 groups have one peer.
+- **Stored rows:** `register.explanation` holds 0 rows locally, and the committed seed none, so no stored row is affected by the prompt hash or the digests.
+
+**Known false refusal.** «bedre enn {{driftsmargin.plassering}} henholdsvis {{totalkapitalrentabilitet.plassering}}» is refused as `wrong_figure_name`. It stays: it errs towards refusing, not letting through (Spec Change Log, point 2).
+
+## Spec Change Log
+
+- **2026-11-28, Meinich (approval of the spec):**
+  1. **The line-break rule is dropped.** It was the sole hit once in the 94 templates, and that hit was a false refusal. Self-corrections are caught by `slot_used_twice` and `meta_text`. The other wording rules in Boundaries stay: slot twice, rank word, meta, English, «høyere-er-bedre» and placement without a verb.
+  2. **The false `wrong_figure_name` refusal of «… henholdsvis …» stays**, recorded as known in Design Notes. The prompt says each key figure is named right before its own slot.
+  3. **At most two rounds of prompt changes per sample** (decision 9). If the thresholds still fail after that, stop and report before anything more changes. Each run stops at `--plan` until Meinich's yes to its ceiling.
+
+## Review Triage Log
+
+## Verification
+
+Full verification in the order of AGENTS.md "Testing".

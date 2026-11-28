@@ -10,7 +10,8 @@ Every covered (62.100) company gets a short written explanation of its largest k
 
 - Story 4.1: Explanations generated in batch
 - Story 4.2: The figure test (FR-53)
-- Story 4.3: The phrase test (FR-54)
+- Story 4.3a: The phrase test (FR-54)
+- Story 4.3b: The full explanation run
 - Story 4.4: The explanation card
 
 ## Requirements & Constraints
@@ -49,8 +50,8 @@ Every covered (62.100) company gets a short written explanation of its largest k
 
 ## Cross-Story Dependencies
 
-- Build order: 4.1 → 4.2 → 4.3 → 4.4, after Epic 3 and the demo seed (Story 5.4).
-- 4.1 produces the slot-based payload, rows and run records that 4.2 and 4.3 validate; 4.2 and 4.3 add their checks both to generation (regenerate/fail) and to the seed loader.
-- The full run over every covered company moved from 4.1 to 4.3, after both tests exist.
+- Build order: 4.1 → 4.2 → 4.3a → 4.3b → 4.4, after Epic 3 and the demo seed (Story 5.4).
+- 4.1 produces the slot-based payload, rows and run records that 4.2 and 4.3a validate; 4.2 and 4.3a add their checks both to generation (regenerate/fail) and to the seed loader.
+- The full run over every covered company moved from 4.1 to 4.3b, after both tests exist (Story 4.3 split at its checkpoint, Meinich 2026-11-28).
 - 4.4 depends on the stored rows, the digest check and the Epic 3 provenance drill-downs (figure links), and takes over the adjusted-group criterion from Story 2.8 (reset via the peer-change provider).
 - Story 5.5 (30-explanation review, adds missed phrases to the list) follows Epic 4 and is what brings stored explanations into the committed demo seed.

@@ -161,7 +161,7 @@ PRD ids are kept (FR numbers are stable; out-of-order ids are as in the PRD). St
 - AD-4: `register` not exposed via Supabase REST; Next.js reads server-side via SELECT-only `reader`; no open JSON endpoints except `/api/sok`; server-rendered pages embed only the figures of the shown analysis (incl. every peer value behind each figure) and the orgnr of each peer in the group, excluded included, which the exclude action writes into the URL (never a pool peer stage 4 or 5 removed; Story 2.8; in v1 stages 4 and 5 remove no one, so `group` = `pool`, Story 5.2); service role never used in a request.
 - AD-5: One module `src/url/analysis-state.ts` exports `parse`/`serialize`; all URL reading/building goes through it; canonical grammar (see UX-DR79; `/analyse/{orgnr}` is the result for an uncovered company and for one with no filing in the loaded data, and any `{fane}` redirects to it); invalid values fall back to defaults with a notice, nothing dropped silently.
 - AD-6: Server computes peer group, distributions, full-convergence amounts and exact s_med; exclude/restore/widen/reset are `router.push` soft navigations rendered on the server, previous figures dimmed while pending, last good state kept on failure; share and EV scaled in-browser by the same engine function and written via `window.history.replaceState` through one hook; `src/engine/wire.ts` codec with branded `WireDecimal` (decimal strings, never `number`); test asserts identical server/browser output in Node and a real browser engine.
-- AD-7: Model called only from batch step 2 with pinned model id; rows store model id + prompt hash; every `62.100` company has a stored default-group explanation (the run built in Story 4.1, the full run in Story 4.3, after FR-53 and FR-54 guard it); FR-53 at generation and seed load; FR-54 phrase list (e.g. `src/explanation/recommending-phrases.ts`) at generation (regenerate) and load (withhold+report); explanation shown only beside its default group with matching digest; test asserts no network request to register or model host during an analysis.
+- AD-7: Model called only from batch step 2 with pinned model id; rows store model id + prompt hash; every `62.100` company has a stored default-group explanation (the run built in Story 4.1, the full run in Story 4.3b, after FR-53 and FR-54 guard it); FR-53 at generation and seed load; FR-54 phrase list (`src/explanation/phrases.ts`, Story 4.3a) at generation (regenerate) and load (withhold+report); explanation shown only beside its default group with matching digest; test asserts no network request to register or model host during an analysis.
 - AD-8: Filed amounts `bigint` øre; derived values in decimal.js 10.6.0 pinned exactly via one configured `Decimal.clone` exported from `src/engine`; postgres.js `int8`/`numeric` strings parsed to `bigint`/`Decimal`, never `Number()`; rounding only in the one formatter, per key-figures.md incl. whole-percent percentile and largest-remainder waterfall.
 - AD-9: One dataset per database; `pnpm seed`/`seed:full` truncate and replace; document rows, fingerprints and explanations carry a provenance dataset tag; CI allow-list test reads every committed seed file regardless of tag against `seed/allow-list.json` (A, B, C + A's/B's peers at all band steps + the OCR reference filings), and the committed OCR reference set; peer-group-subset test; idempotence test; committing fingerprints outside the allow-list waits for the licence gate.
 - AD-10: In-memory per-IP counters on `globalThis` in one process; applied at the Next.js proxy for every AD-12 surface incl. RSC payloads and soft navigations; separate budgets for search and analysis in one config module; refusal renders the refusal state; no IP written anywhere; README runs `pnpm start`, not `next dev`.
@@ -2368,7 +2368,7 @@ So that the text can only talk about figures Peerless computed, and no model is 
 **When** it finishes
 **Then** each company it covers has a stored explanation for its default peer group, built against the dataset it ships in, a failure written to step 2's run record, or, for an empty peer group, a count under its `EmptyReason` in step 2's run record
 **And** for a company outside the demo set the payload holds only the API figures present there (test: a non-allow-listed company's payload contains no document figure)
-**And** in this story the run is built with test mode and `--plan`, and makes one approved sample of 20 companies drawn outside the labelled set, marked `sample` and never exported; the full run over every 62.100 company is Story 4.3's, after the figure and phrase tests (Meinich, 2026-11-27; spec Change Log)
+**And** in this story the run is built with test mode and `--plan`, and makes one approved sample of 20 companies drawn outside the labelled set, marked `sample` and never exported; the full run over every 62.100 company is Story 4.3b's, after the figure and phrase tests (Meinich, 2026-11-27; spec Change Log)
 
 **Given** the request path
 **When** any analysis is served
@@ -2392,7 +2392,7 @@ So that "the model never calculates" is enforced, not hoped for.
 **When** the figure test runs
 **Then** it rejects the text if it contains any figure absent from the engine's output, or a present figure in the wrong place: another company's, year's or dataset's, or not the value of the slot it stands in, so every number lies exactly on one slot (a sign, unit or digit beside a slot fails), a direction phrase outside its slot fails, and a number word fails
 **And** a text it cannot parse fails; nothing is skipped
-**And** whether the name before a slot is its own figure's, and a direction word before a direction slot, are wording and Story 4.3's (Meinich, 2026-11-27, Story 4.2 decision 2)
+**And** whether the name before a slot is its own figure's, and a direction word before a direction slot, are wording and Story 4.3a's (Meinich, 2026-11-27, Story 4.2 decision 2)
 
 **Given** the test's number parser
 **When** it reads text
@@ -2407,7 +2407,7 @@ So that "the model never calculates" is enforced, not hoped for.
 **Given** step 2 generating an explanation
 **When** the figure test rejects it
 **Then** the explanation is regenerated or, after the configured attempts, not stored and written to step 2's run record as failed
-**And** the attempts are `MAX_ATTEMPTS` (3) sends within one run, each refused company again in a new batch of only those companies, and the ceiling checked against `--max-usd` is `MAX_ATTEMPTS` times one send's (Story 4.2 decision 7); sending a failed row again in a later run is Story 4.3's
+**And** the attempts are `MAX_ATTEMPTS` (3) sends within one run, each refused company again in a new batch of only those companies, and the ceiling checked against `--max-usd` is `MAX_ATTEMPTS` times one send's (Story 4.2 decision 7); sending a failed row again in a later run is Story 4.3b's
 
 **Given** the loader
 **When** `pnpm seed` loads explanations
@@ -2422,24 +2422,24 @@ So that "the model never calculates" is enforced, not hoped for.
 **When** it is opened
 **Then** it states what could go wrong with this change — a figure the parser misses, and a check that could be weakened later (AGENTS.md Working style) — and the reasoning is recorded in `docs/ai-log.md`
 
-### Story 4.3: The phrase test (FR-54)
+### Story 4.3a: The phrase test (FR-54)
 
 As the owner of Peerless,
 I want explanations that explain and never recommend,
 So that Peerless never tells a company what it should do.
 
-**Implements:** FR-54 · **Invariants:** AD-7, AD-16 · **UX:** – · **Issue / branch / PR:** one issue, branch `story/4.3-phrase-test`, one PR (AGENTS.md Git workflow)
+**Implements:** FR-54 · **Invariants:** AD-7, AD-16 · **UX:** – · **Issue / branch / PR:** one issue (#94), branch `story/4.3a-phrase-test`, one PR (AGENTS.md Git workflow). Story 4.3 was split into 4.3a and 4.3b at its checkpoint (Meinich, 2026-11-28), as 3.1a and 3.1b were: 4.3a holds the phrase test, the wording fixes of the payload and prompt, and two approved sample runs that try them; 4.3b holds the run machinery and the full run.
 
 **Acceptance Criteria:**
 
 **Given** the recommending and imperative phrase list ("bør", "anbefaler", "må redusere", …)
 **When** the repository is read
-**Then** it lives in one reviewable file (e.g. `src/explanation/recommending-phrases.ts`), and no other file holds phrases
+**Then** it lives in one reviewable file (`src/explanation/phrases.ts`), and no other file holds phrases
 **And** the wording around a slot is checked here too: the name written before a figure's slot is that figure's own (the right number against the wrong key figure, «Driftsmargenen» among the cases), and «høyere», «lavere» or «ikke» before a direction slot does not contradict it (moved from Story 4.2's figure test, Meinich 2026-11-27, decision 2; tests)
 
 **Given** step 2 generating an explanation
 **When** the text contains a listed phrase
-**Then** it is regenerated, and after the configured attempts it is not stored and written to step 2's run record (the attempts within one run are Story 4.2's `MAX_ATTEMPTS`; sending a failed row again in a later run is this story's)
+**Then** it is regenerated, and after the configured attempts it is not stored and written to step 2's run record (the attempts within one run are Story 4.2's `MAX_ATTEMPTS`; sending a failed row again in a later run is Story 4.3b's)
 
 **Given** the loader
 **When** a stored explanation contains a listed phrase
@@ -2449,13 +2449,39 @@ So that Peerless never tells a company what it should do.
 **When** it matches
 **Then** it matches case-insensitively and on word boundaries, so "bør" matches "Selskapet bør" but not a word containing it (tests)
 
-**Given** the figure test (Story 4.2) and the phrase test in place
-**When** `pnpm explain` runs over every 62.100 company (moved here from Story 4.1, Meinich 2026-11-27)
-**Then** every 62.100 company has a stored explanation for its default peer group, a failure written to step 2's run record, or a count under its `EmptyReason` there
+**Given** the phrase test and the corrected prompt
+**When** two approved sample runs are made, the same 20 as Story 4.1 and 20 with capital gaps drawn outside the labelled set by a fixed rule
+**Then** at least 17 of the 20 pass every check on the first attempt and at least 19 are stored after `MAX_ATTEMPTS`, and each stored capital-gap text holds the four rules; otherwise the trial stops and reports, after at most two rounds of prompt changes per sample (Meinich, 2026-11-28)
 
 **Given** the PR
 **When** it is opened
 **Then** it states what could go wrong with this change — recommending phrasing the list misses, and false matches that withhold valid text (AGENTS.md Working style) — and the reasoning is recorded in `docs/ai-log.md`
+
+### Story 4.3b: The full explanation run
+
+As the owner of Peerless,
+I want every 62.100 company explained once both tests guard the text,
+So that the explanation card has a text for each company, or a recorded reason why not.
+
+**Implements:** FR-52, FR-54 · **Invariants:** AD-7, AD-13, AD-16 · **UX:** – · **Issue / branch / PR:** one issue (#95), branch `story/4.3b-full-explanation-run`, one PR (AGENTS.md Git workflow)
+
+**Acceptance Criteria:**
+
+**Given** `register.explanation`
+**When** a run writes a row
+**Then** a `failed` or `pending` row never overwrites an `explained` one, and a sample row never overwrites a full-run row (the key and write rule, R13), and each row keeps the batch it came from (P4) (tests)
+
+**Given** a failed row under the same digest, model and prompt
+**When** a later run plans its work
+**Then** it is not sent again unless asked (`decideWork` across runs), and an expired or unknown batch, or a failure while pending rows are written, neither aborts every later run nor loses a paid request (R16, R17) (tests)
+
+**Given** a full run
+**When** texts are refused at their last attempt
+**Then** they can be read without an orgnr, and no text of a labelled-set company is printed or committed (P3)
+
+**Given** the figure test (Story 4.2) and the phrase test (Story 4.3a) in place
+**When** `pnpm explain` runs over every 62.100 company (moved here from Story 4.1, Meinich 2026-11-27)
+**Then** every 62.100 company has a stored explanation for its default peer group, a failure written to step 2's run record, or a count under its `EmptyReason` there
 
 ### Story 4.4: The explanation card
 
@@ -2694,7 +2720,7 @@ So that recommending phrasing the list missed is caught and added.
 
 **Given** recommending phrasing the list missed
 **When** it is found
-**Then** it is added to the phrase list file, the explanations are regenerated or withheld under Story 4.3's rules, and the 30 texts pass the phrase test afterwards
+**Then** it is added to the phrase list file, the explanations are regenerated or withheld under Story 4.3a's rules, and the 30 texts pass the phrase test afterwards
 
 **Given** the finished review
 **When** `pnpm seed:export` runs

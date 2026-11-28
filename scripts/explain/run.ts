@@ -8,6 +8,10 @@
 //   own reads and `defaultAnalysis`); a subject with no filing has no peer
 //   group, and an empty group makes no call and is counted under its
 //   EmptyReason (decision "Empty peer group").
+// - A subject whose payload names no gap and no strength makes no call and
+//   gets no row either: it is counted as `nothing_to_explain` (Meinich,
+//   2026-11-28, rules before model). A sample still draws it, so the same
+//   draw stays the same companies.
 // - A sample is drawn outside the labelled set, by a digest, until it holds
 //   `size` subjects with a peer group; its rows are marked `sample`. A
 //   capital sample (`--sample-capital`, Story 4.3a decision 9) is drawn the
@@ -31,7 +35,7 @@
 //   missing result, a changed analysis or another failed response is
 //   failed at once. A resumed batch is attempt 1 (no attempt is stored). A
 //   billed response's tokens are counted either way.
-import type { ExplanationAnalysis, ExplanationPayload } from '../../src/analysis/explanation-payload.ts';
+import { namesSomething, type ExplanationAnalysis, type ExplanationPayload } from '../../src/analysis/explanation-payload.ts';
 import { Decimal } from '../../src/engine/decimal.ts';
 import type { EmptyReason } from '../../src/engine/peers.ts';
 import { type BatchRequest, type BatchResult, type ModelClient, toBatchResult } from '../classify/model-client.ts';
@@ -117,6 +121,8 @@ export type Counts = {
   with_peer_group: number;
   /** A capital sample's subjects with a peer group passed over for having no capital gap; 0 in any other run. */
   without_capital_gap: number;
+  /** Subjects with a peer group whose payload names no gap and no strength: no call, no row (rules before model). */
+  nothing_to_explain: number;
   /** Empty groups by EmptyReason (`no_reason` when no stage gave one): no call. */
   empty: Record<string, number>;
   /** Subjects with no SELSKAP filing: no peer group, no call. */
@@ -144,6 +150,7 @@ const emptyCounts = (plan: boolean): Counts => ({
   subjects: 0,
   with_peer_group: 0,
   without_capital_gap: 0,
+  nothing_to_explain: 0,
   empty: {},
   no_peer_group: 0,
   sent: 0,
@@ -168,8 +175,11 @@ async function select(store: Store, options: Options, counts: Counts): Promise<W
   const capitalOnly = selection.kind === 'sample_capital';
   const order = sample === null ? subjects : sampleOrder(subjects, options.labelled());
   const items: WorkItem[] = [];
+  // A sample draws `size` subjects with a peer group (a capital sample, with a capital gap); one with nothing to
+  // explain is drawn and counted, never sent, so the same draw stays the same companies.
+  let drawn = 0;
   for (const orgnr of order) {
-    if (sample !== null && items.length === sample) break;
+    if (sample !== null && drawn === sample) break;
     const computed = await store.analysis(orgnr);
     counts.subjects += 1;
     switch (computed.kind) {
@@ -185,6 +195,11 @@ async function select(store: Store, options: Options, counts: Counts): Promise<W
         counts.with_peer_group += 1;
         if (capitalOnly && computed.analysis.payload.capital_gaps_one_off.length === 0) {
           counts.without_capital_gap += 1;
+          break;
+        }
+        drawn += 1;
+        if (!namesSomething(computed.analysis.payload)) {
+          counts.nothing_to_explain += 1;
           break;
         }
         items.push({ orgnr, analysis: computed.analysis });
@@ -252,6 +267,7 @@ export async function planLines(store: Store, options: Options, now: () => Date 
       `explain plan (${name}), nothing sent, no explanation written. Model ${MODEL_ID}, Batch API, $${PRICE_PER_MTOK.input.toString()} in / $${PRICE_PER_MTOK.output.toString()} out per MTok (read ${PRICE_DATE}).`,
       `  subjects ${counts.subjects}: with a peer group ${counts.with_peer_group}; empty group, no call: ${tally(counts.empty)}; no filing, no peer group ${counts.no_peer_group}`,
       ...(selection.kind === 'sample_capital' ? [`  passed over, a peer group but no capital gap: ${counts.without_capital_gap}`] : []),
+      `  nothing to explain (no gap and no strength), no call: ${counts.nothing_to_explain}`,
       `  would send ${work.send.length}; unchanged ${work.unchanged}; pending ${work.pending}`,
       planLine('central', plan.central),
       planLine('high', plan.high),

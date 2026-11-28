@@ -754,3 +754,43 @@ describe('a retried sample company keeps its sample flag (review R3)', () => {
     expect(rows.get(RETRIED)).toMatchObject({ status: 'explained', sample: true });
   });
 });
+
+describe('nothing to explain (Meinich, 2026-11-28, rules before model)', () => {
+  // A payload with no profit gap, no capital gap and no strength: demo A's analysis with its items taken out.
+  const nothing: ExplanationAnalysis = {
+    ...demoA,
+    payload: { ...demoA.payload, profit_gaps_per_year: [], capital_gaps_one_off: [], strengths: [] },
+  };
+  const NOTHING = '100000020';
+
+  it('sends nothing for a payload with no gap and no strength, writes no row, and counts it', async () => {
+    expect(demoA.payload.profit_gaps_per_year).not.toHaveLength(0);
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining(), [NOTHING]: explaining(nothing) });
+    const model = storedResponses(RESPONSES);
+    await runExplain(deps(store, () => model), ALL, CAP);
+    expect(model.submitted.flat().map((request) => request.orgnr)).toEqual([GOOD]);
+    expect(rows.has(NOTHING)).toBe(false);
+    expect(runs[0]?.counts).toMatchObject({ with_peer_group: 2, nothing_to_explain: 1 });
+  });
+
+  it('a sample draws a company with nothing to explain and counts it, so the same draw stays the same companies', async () => {
+    const order = sampleOrder([GOOD, NOTHING, '100000021'], new Set());
+    expect(order).toHaveLength(3);
+    // The first of the order has nothing to explain: a draw of two takes it and the second, never the third.
+    const [empty = '', second = '', third = ''] = order;
+    const computed: Record<string, Computed> = { [empty]: explaining(nothing), [second]: explaining(), [third]: explaining() };
+    const { store, runs } = fakeStore(computed);
+    const model = storedResponses([]);
+    const sample: Options = { selection: { kind: 'sample', size: 2 }, labelled: () => new Set() };
+    await runExplain(deps(store, () => model), sample, CAP);
+    expect(model.submitted.flat().map((request) => request.orgnr)).toEqual([second]);
+    expect(runs[0]?.counts).toMatchObject({ with_peer_group: 2, nothing_to_explain: 1 });
+  });
+
+  it('--plan says how many have nothing to explain', async () => {
+    const { store } = fakeStore({ [GOOD]: explaining(), [NOTHING]: explaining(nothing) });
+    const lines = await planLines(store, ALL, () => AT);
+    expect(lines).toContain('  nothing to explain (no gap and no strength), no call: 1');
+    expect(lines).toContain('  would send 1; unchanged 0; pending 0');
+  });
+});

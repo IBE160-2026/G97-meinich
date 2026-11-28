@@ -297,6 +297,17 @@ export function strengthOrder(api: ApiBenchmark, document: DocumentBenchmark): F
   return ranked.sort((a, b) => b.rank.comparedTo(a.rank)).map((entry) => entry.key);
 }
 
+/**
+ * Whether a payload names anything to explain: a profit gap, a capital gap or
+ * a strength. Without one there is no text to write, so pnpm explain sends
+ * nothing and counts the company (`nothing_to_explain`; Meinich, 2026-11-28,
+ * rules before model, after sample run 234 stored a text that was only
+ * `{{mangler.dokument}}`).
+ */
+export function namesSomething(payload: ExplanationPayload): boolean {
+  return payload.profit_gaps_per_year.length > 0 || payload.capital_gaps_one_off.length > 0 || payload.strengths.length > 0;
+}
+
 /** The analysis behind one company's payload, as the digest reads it. */
 export type AnalysisWire = {
   readonly subject: string;

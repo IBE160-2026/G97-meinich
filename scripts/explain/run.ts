@@ -9,7 +9,12 @@
 //   group, and an empty group makes no call and is counted under its
 //   EmptyReason (decision "Empty peer group").
 // - A sample is drawn outside the labelled set, by a digest, until it holds
-//   `size` subjects with a peer group; its rows are marked `sample`.
+//   `size` subjects with a peer group; its rows are marked `sample`. A
+//   capital sample (`--sample-capital`, Story 4.3a decision 9) is drawn the
+//   same way, in the same order, but takes only a subject whose payload has
+//   at least one capital gap; a subject with a peer group and none is
+//   passed over and counted (`without_capital_gap`). Its rows are `sample`
+//   rows too.
 // - The ceiling over all attempts (MAX_ATTEMPTS times one send's: high
 //   input, MAX_TOKENS of output on every request) above --max-usd refuses
 //   with nothing sent, checked once before the first request (Story 4.2,
@@ -89,7 +94,14 @@ export interface Store {
   ): Promise<void>;
 }
 
-export type Selection = { readonly kind: 'sample'; readonly size: number } | { readonly kind: 'all' };
+export type Selection =
+  | { readonly kind: 'sample'; readonly size: number }
+  /** The first `size` of the sample order whose payload has at least one capital gap (decision 9). */
+  | { readonly kind: 'sample_capital'; readonly size: number }
+  | { readonly kind: 'all' };
+
+/** Whether a selection is a sample: drawn outside the labelled set, its rows marked `sample`. */
+const isSample = (selection: Selection): selection is Exclude<Selection, { readonly kind: 'all' }> => selection.kind !== 'all';
 
 export type Options = {
   readonly selection: Selection;
@@ -103,6 +115,8 @@ export type Counts = {
   /** Subjects whose analysis was computed. */
   subjects: number;
   with_peer_group: number;
+  /** A capital sample's subjects with a peer group passed over for having no capital gap; 0 in any other run. */
+  without_capital_gap: number;
   /** Empty groups by EmptyReason (`no_reason` when no stage gave one): no call. */
   empty: Record<string, number>;
   /** Subjects with no SELSKAP filing: no peer group, no call. */
@@ -129,6 +143,7 @@ const emptyCounts = (plan: boolean): Counts => ({
   plan,
   subjects: 0,
   with_peer_group: 0,
+  without_capital_gap: 0,
   empty: {},
   no_peer_group: 0,
   sent: 0,
@@ -145,10 +160,12 @@ const emptyCounts = (plan: boolean): Counts => ({
 
 const PROMPT = { modelId: MODEL_ID, promptHash: promptHash() };
 
-/** Computes the selected subjects' analyses and counts them; returns those with a peer group. */
+/** Computes the selected subjects' analyses and counts them; returns those with a peer group (and, in a capital sample, a capital gap). */
 async function select(store: Store, options: Options, counts: Counts): Promise<WorkItem[]> {
   const subjects = await store.subjects();
-  const sample = options.selection.kind === 'sample' ? options.selection.size : null;
+  const { selection } = options;
+  const sample = isSample(selection) ? selection.size : null;
+  const capitalOnly = selection.kind === 'sample_capital';
   const order = sample === null ? subjects : sampleOrder(subjects, options.labelled());
   const items: WorkItem[] = [];
   for (const orgnr of order) {
@@ -166,6 +183,10 @@ async function select(store: Store, options: Options, counts: Counts): Promise<W
       }
       case 'analysis':
         counts.with_peer_group += 1;
+        if (capitalOnly && computed.analysis.payload.capital_gaps_one_off.length === 0) {
+          counts.without_capital_gap += 1;
+          break;
+        }
         items.push({ orgnr, analysis: computed.analysis });
         break;
     }
@@ -175,7 +196,7 @@ async function select(store: Store, options: Options, counts: Counts): Promise<W
 
 async function workOf(store: Store, options: Options, counts: Counts) {
   const items = await select(store, options, counts);
-  const work = decideWork(items, await store.stored(), { ...PROMPT, sample: options.selection.kind === 'sample' });
+  const work = decideWork(items, await store.stored(), { ...PROMPT, sample: isSample(options.selection) });
   counts.unchanged = work.unchanged;
   counts.pending = work.pending;
   counts.wording = wordingCounts(work.send.map((item) => item.analysis));
@@ -220,10 +241,17 @@ export async function planLines(store: Store, options: Options, now: () => Date 
   const counts = emptyCounts(true);
   return recorded(store, now, counts, [], async () => {
     const { work, plan, oneSend, allAttempts } = await workOf(store, options, counts);
-    const name = options.selection.kind === 'sample' ? `sample of ${options.selection.size}, drawn outside the labelled set` : 'every AS in a covered industry';
+    const { selection } = options;
+    const name =
+      selection.kind === 'sample'
+        ? `sample of ${selection.size}, drawn outside the labelled set`
+        : selection.kind === 'sample_capital'
+          ? `capital sample of ${selection.size}, drawn outside the labelled set, each with a capital gap`
+          : 'every AS in a covered industry';
     return [
       `explain plan (${name}), nothing sent, no explanation written. Model ${MODEL_ID}, Batch API, $${PRICE_PER_MTOK.input.toString()} in / $${PRICE_PER_MTOK.output.toString()} out per MTok (read ${PRICE_DATE}).`,
       `  subjects ${counts.subjects}: with a peer group ${counts.with_peer_group}; empty group, no call: ${tally(counts.empty)}; no filing, no peer group ${counts.no_peer_group}`,
+      ...(selection.kind === 'sample_capital' ? [`  passed over, a peer group but no capital gap: ${counts.without_capital_gap}`] : []),
       `  would send ${work.send.length}; unchanged ${work.unchanged}; pending ${work.pending}`,
       planLine('central', plan.central),
       planLine('high', plan.high),
@@ -414,7 +442,7 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
     }
     const model = deps.model();
     const run = { counts, failures, examples, refused };
-    const sample = options.selection.kind === 'sample';
+    const sample = isSample(options.selection);
     // A batch an interrupted run left pending is attempt 1 of its companies: no attempt is stored.
     let next: Resend[] = [];
     // Attempt 1 counts the resumed companies too: their batch was their first send.

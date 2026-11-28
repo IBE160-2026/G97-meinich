@@ -29,7 +29,7 @@ import { digest } from '../../src/engine/digest.ts';
 import { figureTest } from '../../src/explanation/figure-test.ts';
 import { phraseTest } from '../../src/explanation/phrase-test.ts';
 import { narrow } from '../narrow.ts';
-import { costPlan } from '../../scripts/explain/plan.ts';
+import { costPlan, sampleOrder } from '../../scripts/explain/plan.ts';
 import { seedInput } from './seed-analysis.ts';
 
 const AT = new Date('2026-11-27T12:00:00Z');
@@ -426,6 +426,25 @@ describe('the key', () => {
     expect(parseArgs(['--plan', '--sample', '20'])).toMatchObject({ plan: true, selection: { kind: 'sample', size: 20 } });
     expect(() => parseArgs(['--plan'])).toThrow(/exactly one/);
   });
+
+  // Story 4.3a, decision 9: a third selection.
+  it('takes exactly one of --sample, --sample-capital and --all', () => {
+    expect(parseArgs(['--plan', '--sample-capital', '20'])).toEqual({ plan: true, selection: { kind: 'sample_capital', size: 20 }, maxUsd: null });
+    expect(parseArgs(['--sample-capital', '20', '--max-usd', '0.05'])).toMatchObject({ plan: false, selection: { kind: 'sample_capital', size: 20 } });
+    expect(parseArgs(['--plan', '--all'])).toMatchObject({ selection: { kind: 'all' } });
+    expect(() => parseArgs(['--sample-capital', '20'])).toThrow(/--max-usd/);
+    expect(() => parseArgs(['--plan', '--sample-capital', '0'])).toThrow(/--sample-capital needs a positive whole number/);
+    expect(() => parseArgs(['--plan', '--sample-capital'])).toThrow(/--sample-capital needs a positive whole number/);
+    for (const both of [
+      ['--sample', '20', '--sample-capital', '20'],
+      ['--sample-capital', '20', '--all'],
+      ['--sample', '20', '--all'],
+      ['--sample-capital', '20', '--sample-capital', '5'],
+      ['--all', '--all'],
+    ]) {
+      expect(() => parseArgs(['--plan', ...both])).toThrow(/exactly one of --sample <n>, --sample-capital <n> and --all/);
+    }
+  });
 });
 
 describe('the request and the template', () => {
@@ -651,6 +670,73 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     expect(oneSendLines[0]?.endsWith(dollars(oneSend))).toBe(true);
     expect(lines).toContain(`  ceiling over all 3 attempts, checked against --max-usd: ${dollars(oneSend.mul(MAX_ATTEMPTS))}`);
     expect(runs[0]?.counts).toMatchObject({ plan: true, sent: 0, attempts: [] });
+  });
+});
+
+describe('the capital sample (Story 4.3a, decision 9)', () => {
+  const withoutCapital: ExplanationAnalysis = { ...demoA, payload: { ...demoA.payload, capital_gaps_one_off: [] } };
+  // Twenty invented subjects: every third has no capital gap, two with one are labelled, one is an empty group.
+  const orgnrs = Array.from({ length: 20 }, (_, i) => `1000000${40 + i}`);
+  const capital = new Set(orgnrs.filter((_, i) => i % 3 !== 0 && i !== 19));
+  const labelled = new Set([...capital].slice(0, 2));
+  const computed: Record<string, Computed> = Object.fromEntries(
+    orgnrs.map((orgnr, i): [string, Computed] => [
+      orgnr,
+      i === 19 ? { kind: 'empty', reason: 'subject_no_revenue' } : explaining(capital.has(orgnr) ? demoA : withoutCapital),
+    ]),
+  );
+  const SIZE = 4;
+  const order = sampleOrder(orgnrs, labelled);
+  const expected = order.filter((orgnr) => capital.has(orgnr)).slice(0, SIZE);
+  const capitalSample: Options = { selection: { kind: 'sample_capital', size: SIZE }, labelled: () => labelled };
+
+  it('a capital sample draws only subjects with a capital gap, in sampleOrder', async () => {
+    expect(withoutCapital.payload.capital_gaps_one_off).toHaveLength(0);
+    expect(demoA.payload.capital_gaps_one_off).not.toHaveLength(0);
+    expect(expected).toHaveLength(SIZE);
+    // The rule matters here: a plain sample's first SIZE of the order would hold a subject with no capital gap.
+    const plainPrefix = order.filter((orgnr) => computed[orgnr]?.kind === 'analysis').slice(0, SIZE);
+    expect(plainPrefix.filter((orgnr) => !capital.has(orgnr))).not.toHaveLength(0);
+    // Up to the last one drawn, every subject of the order is computed; the passed-over ones are counted.
+    const drawnUpTo = order.slice(0, order.indexOf(expected[SIZE - 1] ?? '') + 1);
+    const passedOver = drawnUpTo.filter((orgnr) => computed[orgnr]?.kind === 'analysis' && !capital.has(orgnr));
+    expect(passedOver).not.toHaveLength(0);
+
+    const { store, rows, runs } = fakeStore(computed);
+    const model = storedResponses([]);
+    await runExplain(deps(store, () => model), capitalSample, CAP);
+    expect(model.submitted.flat().map((request) => request.orgnr)).toEqual(expected);
+    expect(expected.filter((orgnr) => labelled.has(orgnr))).toEqual([]);
+    expect([...rows.values()].map((row) => [row.orgnr, row.sample])).toEqual(expected.map((orgnr) => [orgnr, true]));
+    expect(runs[0]?.counts).toMatchObject({ subjects: drawnUpTo.length, without_capital_gap: passedOver.length });
+  });
+
+  it('--plan works with a capital sample and says how many it passed over', async () => {
+    const { store, rows, runs } = fakeStore(computed);
+    const lines = await planLines(store, capitalSample, () => AT);
+    expect(lines[0]).toMatch(/^explain plan \(capital sample of 4, drawn outside the labelled set, each with a capital gap\), nothing sent/);
+    expect(lines).toContain(`  would send ${SIZE}; unchanged 0; pending 0`);
+    const passed = runs[0]?.counts?.without_capital_gap ?? 0;
+    expect(passed).toBeGreaterThan(0);
+    expect(lines).toContain(`  passed over, a peer group but no capital gap: ${passed}`);
+    expect(rows.size).toBe(0);
+  });
+
+  it("a capital sample leaves a sample's explained row under the same digest, model and prompt unchanged", async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
+    rows.set(GOOD, storedRow(GOOD, 'explained', { sample: true }));
+    const options: Options = { selection: { kind: 'sample_capital', size: 1 }, labelled: () => new Set() };
+    expect(await runExplain(deps(store, noModel), options, CAP)).toBe(0);
+    expect(runs[0]?.counts).toMatchObject({ sent: 0, unchanged: 1 });
+  });
+
+  it('a capital sample prints its finally refused texts, as a sample does', async () => {
+    const { store } = fakeStore({ [DIGIT]: explaining() });
+    const lines: string[] = [];
+    const options: Options = { selection: { kind: 'sample_capital', size: 1 }, labelled: () => new Set() };
+    expect(await runExplain(deps(store, () => storedResponses(RESPONSES), (line) => lines.push(line)), options, CAP)).toBe(1);
+    expect(lines.filter((line) => line.startsWith('explain: refused (digit_outside_slot): '))).toHaveLength(1);
+    expect(lines.filter((line) => line.includes(DIGIT))).toEqual([]);
   });
 });
 

@@ -18,8 +18,8 @@ Routine work that went as expected is not logged.
 |---|---|
 | auth | 43 |
 | money | 37 |
-| parsing | 20 |
-| llm-boundary | 10 |
+| parsing | 21 |
+| llm-boundary | 11 |
 | scope | 18 |
 | docs | 36 |
 
@@ -1247,3 +1247,18 @@ What could still go wrong:
 - Review pass 1 (Blind Hunter, Edge Case Hunter, Verification Gap), spec Review Triage Log R1–R25.
 
 **Outcome:** Commits on `story/4.2-figure-test` from `5341057`; the review fixes are `c57f28a`, `3771faf`, `394d666` and `e99780c`.
+
+### 2026-11-28 — Story 4.2: compound number words, and a guard worded too broadly
+**Tags:** llm-boundary, parsing
+**Tool:** Claude Code (Opus 5.5): the implementation subagent, dispatched by the BMAD session
+**Asked:** Close R14 from the previous entry, compound and inflected number words, which passed the figure test. Refuse a word made wholly of listed number words, «doblet», «dobbelte», «halvert», «tredjedel» and «fjerdedel», with «beste fjerdedel» passing only as the exact phrase. A guard should show that the rule refuses no word of `nb.json` or of the known-good texts.
+**Got:** `isNumberWord` and `numberWordsIn` in `src/explanation/number-words.ts`, used by `figureTest` (`f5865b0`).
+**Problem:** The guard as worded, «every word of nb.json must pass», could not hold. The page itself writes «Tre nøkkeltall fra regnskapet», «Kontroll av de tre andelene» and «fire poster», and decision 4 refuses those words. The new rule caused none of the hits. The subagent stopped before committing, as instructed. Meinich made the guard exact: the hits must equal a hand-written list of nb.json key and word, so a new hit and a vanished hit both fail (spec Change Log, 2026-11-28). The first wording was the review session's. What could still go wrong: a number word outside the list and its compounds, such as «dusin» or «kvart», still passes; such words are left to Story 4.3.
+**Caught by:** The guard test itself, on its first run, before any commit.
+**Outcome:** `test/explanation/figure-test.test.ts`:
+- "compound and inflected number words: …" (eight cases);
+- "«beste fjerdedel» passes, «en fjerdedel av selskapene» is refused";
+- "decision 4 is unchanged: a model text with «tre nøkkeltall» is refused";
+- "no word of nb.json or the known-good texts is refused".
+
+Each fails with its rule removed (session file, "R14").

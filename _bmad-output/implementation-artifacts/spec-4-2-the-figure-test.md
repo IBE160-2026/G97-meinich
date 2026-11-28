@@ -67,6 +67,12 @@ context:
    It also names Story 5.7 (fresh clone).
 10. **Known-bad set:** hand-made values only: no real figure from a sample company, and no orgnr.
 11. **No analysis** (Meinich, before approval): a row whose company is not in the dataset, has no filing, or has an empty group has no `ExplanationAnalysis`. It fails as `no_analysis`, second in the order, right after `not_explained`. The figure test compares a row with an analysis, so a missing analysis is checked before any comparison. Nothing is skipped.
+13. **Compound and inflected number words** (R14, Meinich, 2026-11-28):
+    - A word made wholly of words from `NUMBER_WORDS` is refused («tjuetre», «tohundre», «trettifem»).
+    - So are the inflections «doblet», «dobbelte» and «halvert», and the fractions «tredjedel» and «fjerdedel».
+    - «beste fjerdedel» passes only as that exact phrase; «en fjerdedel av selskapene» is refused.
+    - A test runs every word of `src/messages/nb.json` and of the known-good texts through the rule, and all must pass; «totalkapitalrentabilitet» is a case of its own.
+    - If that test finds a common word refused, implementation stops and shows the word to Meinich before the list changes.
 12. **Slot precision** (Meinich, before approval): `slot_value_mismatch` compares against a hand-written table per field and unit, rounded half away from zero. The precision is never read from the text and never computed with `format.ts`:
     - a percent figure's own value, median and best quartile: one decimal of percent;
     - days: whole days;
@@ -141,6 +147,7 @@ context:
 | Dataset | `dataset` ≠ the loaded tag | `dataset_mismatch` | `figure-test.test.ts` "another dataset" |
 | Unreadable (decision 5) | the six cases | each with its own reason | `figure-test.test.ts` one test per reason |
 | Number words (decision 4) | «tre», «to», «fire» as words; «beste fjerdedel», «totalkapitalrentabilitet», «tredje største kapitalgapet», «i prosent» | refused `number_word`; the others pass | `figure-test.test.ts` "number words: …" |
+| Compound and inflected number words (R14, Meinich 2026-11-28) | «tjuetre», «tohundre», «trettifem»; «doblet», «dobbelte», «halvert»; «tredjedel», «fjerdedel»; «en fjerdedel av selskapene»; «beste fjerdedel»; «totalkapitalrentabilitet»; every word of `src/messages/nb.json` and of the known-good texts | the first eight refused `number_word`; «beste fjerdedel» passes only as that exact phrase; the others pass | `figure-test.test.ts` "compound and inflected number words: …"; "«beste fjerdedel» passes, «en fjerdedel av selskapene» is refused"; "no word of nb.json or the known-good texts is refused" |
 | Direction (decision 3) | «under medianen» outside a slot | `direction_outside_slot` | `figure-test.test.ts` "a direction phrase outside its slot" |
 | Known-bad set | `test/fixtures/figure-test/known-bad.json` | each fails with its stated reason; the count is in the title and equals the file's length | `test/explanation/known-bad.test.ts` "rejects all N known-bad texts, each for its own reason" |
 | Known-good set | `test/fixtures/figure-test/known-good.json` | each passes | `known-bad.test.ts` "passes all M known-good texts" |
@@ -214,9 +221,11 @@ context:
 - One implementation subagent, one task at a time, each reviewed by the BMAD session before the next. Commits from `1eb2f15` to `3eebae0`, then the review fixes `c57f28a`, `3771faf`, `394d666` and `e99780c`.
 - Task 4 first added a hook (`options.parseTemplate`) to reach `number_outside_slot`. It was rejected; see the Spec Change Log.
 - Changes the spec did not ask for, each with the test that fails without it, are listed in the session file `docs/ai-sessions/2026-11-27-story-4-2-figure-test.md`. The main ones are the resumable pending companies inside the ceiling, and the refused load when rows exist with no check.
-- R14 (compound and inflected number words) is open for Meinich.
+- R14 (compound and inflected number words) was taken into 4.2 as decision 13 (Meinich, 2026-11-28).
 
 ## Spec Change Log
+
+- **2026-11-28, Meinich:** R14 is taken into 4.2 as decision 13: compound number words, the inflections «doblet», «dobbelte» and «halvert», the fractions «tredjedel» and «fjerdedel», and «beste fjerdedel» only as the exact phrase. A guard against false refusals runs every word of `nb.json` and of the known-good texts through the rule.
 
 - **2026-11-27, Meinich:** `template_refused` moved last in the order. Before the move, `parseTemplate`'s digit check made `number_outside_slot` and `unreadable_number` for `\p{Nd}` unreachable with the real code. Found by the implementation subagent. The hook `options.parseTemplate` is rejected as a weakening and removed in its own commit. A test shows that `figureTest` gives a reason, and never throws, for each of these malformed templates: «{{», «}}», «{{a», «{{}}», «{{{a}}}», «{{a.gap}}}» and an empty string. Each expected reason is in a hand-written table.
 
@@ -241,7 +250,7 @@ Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG)
 | R11 | EC, BH | `counts.attempts[0]` leaves out the resumed companies | low | patch: they count at attempt 1 |
 | R12 | BH | formatting slips: `const name =options…` (`run.ts`), `export type LoadResult ={` (`seed-load.ts`) | low | patch |
 | R13 | BH | the known-good set holds six texts; templates `parseTemplate` accepted in 4.1 are not replayed | medium | patch: the stored templates in the 4.1 session file, as templates, with hand-made values |
-| R14 | BH, EC | compound and inflected number words pass: «tjuetre», «tohundre», «trettifem», «dobbelte», «doblet», «halvert», «tredjedel», «dusin» | medium | intent gap: decision 4's list is Meinich's; put to him (a word that decomposes wholly into listed words, plus the inflections) |
+| R14 | BH, EC | compound and inflected number words pass: «tjuetre», «tohundre», «trettifem», «dobbelte», «doblet», «halvert», «tredjedel», «dusin» | medium | intent gap, put to Meinich: taken into 4.2 as decision 13 (2026-11-28) |
 | R15 | BH | after a withheld row, `pnpm seed:export` cannot write `explanation.csv` back unchanged, and `parseCsv` maps `""` to NULL as COPY would not | medium | defer: Story 5.5 lifts `WHERE false` and owns the export's rule and round trip |
 | R16 | BH | `DIRECTION_PHRASE` matches only the three phrases («over median», «under snittet» pass) | low | defer: decision 3 sends the rest to 4.3's phrase test; the 4.3 entry gets these |
 | R17 | BH | an unknown `status` is withheld as `not_explained`; `dataset` is cast | low | reject: each is withheld and reported with its orgnr, not silent; a value that is neither tag fails `dataset_mismatch` |

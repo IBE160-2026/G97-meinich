@@ -382,3 +382,13 @@
     - the loader reads `explanation.csv` with `parseCsv` and maps every empty field to NULL, where COPY keeps a quoted `""` as an empty string, so a row with an empty text column would load differently from a COPY.
     5.5 decides the export rule for a withheld row, and adds a load-then-export round-trip test with explanation rows, one of them withheld.
   evidence: `loadExplanations` in `scripts/seed-load.ts` (empty field → NULL, `json_populate_record`); `exportSeed` in `scripts/seed-export.ts` writes `register.explanation` with `WHERE false` until 5.5, so neither case is reached by the committed seed.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-2-the-figure-test.md`
+  owner: Story 4.3, with the number words left to its phrase test (review of PR #93, Review Triage Log P1; Meinich merged with no change, 2026-11-28).
+  summary: Number words that `numberWordsIn` (`src/explanation/number-words.ts`) lets through, found by the review session on the branch: «toårig» and «fireårig» (a number word joined to a word that is not one), «en tredel» (a variant of «tredjedel»), «dobbel» and «trefjerdedeler». «tjuetre», «sekstiåtte», «tredobbelt» and «tre ganger» are refused. Either the phrase test takes them, or the figure test refuses a number word as the first part of a compound, under the same guard against false refusals (the exact list of the page's own number words in `nb.json`).
+  evidence: `numberWordsIn` run with `node --experimental-strip-types` on `860d36f`, 2026-11-28; PR #93 review, https://github.com/IBE160-2026/G97-meinich/pull/93#pullrequestreview-6099566316.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-2-the-figure-test.md`
+  owner: Story 5.5, which lifts `WHERE false` (review of PR #93, Review Triage Log P2).
+  summary: `loadExplanations` in `scripts/seed-load.ts` does not read the `sample` column. A `sample = true` row in `explanation.csv` that passes the figure test would be inserted, although Story 4.1 decided that sample rows never reach the seed and Story 4.4's card reads only `not sample`. No risk while `pnpm seed:export` writes `WHERE false`. When 5.5 lifts it, the loader, the last guard (AD-16), withholds a sample row with its own reason on stderr or refuses the load, with a test that builds the row in memory as `test/db/seed-explanations.test.ts` does.
+  evidence: `scripts/seed-load.ts` on `860d36f` (the insert at line 213 reads the record as written); PR #93 review, https://github.com/IBE160-2026/G97-meinich/pull/93#pullrequestreview-6099566316.

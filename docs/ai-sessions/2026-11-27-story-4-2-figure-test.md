@@ -156,6 +156,13 @@ The subagent removed each guard, ran the named test, saw it fail, and restored t
   - triaged the review.
 - **The review layers:** R1–R25, each credited by layer in the Triage Log.
 
+## Merge
+
+- **CI:** green on `860d36f`. The run on `d1788ed` was cancelled when the next push started a new one.
+- **Review:** the review session posted it on `860d36f`, with five line comments: https://github.com/IBE160-2026/G97-meinich/pull/93#pullrequestreview-6099566316. Two are findings (P1: number words that pass, such as «toårig» and «dobbel»; P2: the loader does not read `sample`), probed on the branch, and three acknowledge `figureTest`'s fixed signature, `SLOT_PRECISION` and the ceiling's safe overcount. Meinich merged with no change; P1 goes to Story 4.3 and P2 to Story 5.5, in the spec's Review Triage Log and `deferred-work.md`, added by the review session after the merge.
+- **Checked by the review session before merge:** the order of `FIGURE_TEST_REASONS`, that `figureTest` takes no switch, the parser's fail-closed reading («18 -49 dager», «1/4», «12:30», «1e3», «−0,0 %»), the attempts and the ceiling in `scripts/explain/run.ts`, that the loader checks before it inserts and deletes nothing, that the fixtures hold no orgnr, and the "Planning documents:" line.
+- **Merged:** PR #93 by Meinich, 2026-11-28 18:32 UTC, as `c3aaf56`. Issue #92 is closed. The spec is `done`, and Story 4.2 is `done` in `sprint-status.yaml`.
+
 ## Links
 
 - Spec: `_bmad-output/implementation-artifacts/spec-4-2-the-figure-test.md`

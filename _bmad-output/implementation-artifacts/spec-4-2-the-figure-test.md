@@ -2,7 +2,7 @@
 title: 'Story 4.2: The figure test (FR-53)'
 type: 'feature'
 created: '2026-11-27'
-status: 'in-review'
+status: 'done'
 baseline_commit: '5341057807cd476ae7d44ee1aaa355ec7ae06649'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -268,6 +268,16 @@ Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG)
 | R23 | BH | `request-path-client.test.ts` misses renamed imports, spread arguments, `src/proxy.ts` and other `src/server` modules | low | reject: no such call exists, and the test covers the decision's scope (`src/app`, `src/components`) |
 | R24 | BH | «every count through `formatCount`» is not enforced by lint; `String(MIN_PEERS)` remains | low | reject: `MIN_PEERS` is a fixed 10, not a counted value |
 | R25 | BH, VG | no session file or `docs/ai-log.md` entry on the branch | false | reject: the Docs task writes both after this review, before the PR |
+
+
+### Review of PR #93 (review session, 2026-11-28)
+
+Posted on `860d36f` by Meinich: https://github.com/IBE160-2026/G97-meinich/pull/93#pullrequestreview-6099566316. Each finding is the review session's, probed on the branch with `node --experimental-strip-types`. Meinich merged with no change, so both go to `deferred-work.md`; three further comments acknowledged `figureTest`'s fixed signature, `SLOT_PRECISION` and the ceiling's safe overcount of resumed companies.
+
+| # | Finding | Route |
+|---|---|---|
+| P1 | number words that pass `numberWordsIn`: «toårig» and «fireårig» (a number word joined to another word), «en tredel», «dobbel», «trefjerdedeler» | Story 4.3, beside «dusin», «kvart» and «hundrevis» (deferred-work.md) |
+| P2 | the loader does not read `sample`: a `sample = true` row in `explanation.csv` that passes the figure test would be loaded; no risk while the export writes `WHERE false` | Story 5.5, which lifts `WHERE false` (deferred-work.md) |
 
 ## Design Notes
 

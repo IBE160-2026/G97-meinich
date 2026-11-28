@@ -166,14 +166,14 @@ context:
 ## Tasks & Acceptance
 
 **Execution** (one commit each, in this order):
-- [ ] `src/explanation/number-words.ts`, `test/explanation/figure-test.test.ts` -- decision 7.
-- [ ] `src/explanation/phrases.ts`, `src/explanation/phrase-test.ts`, `test/explanation/phrase-test.test.ts`, `phrase-file.test.ts`, `test/fixtures/phrase-test/*.json`, `phrase-known-bad.test.ts` -- the phrase test, its guard and sets.
-- [ ] `src/messages/nb.json`, `src/analysis/explanation-payload.ts`, `test/explain/payload.test.ts`, `test/explanation/known-bad.test.ts` -- R15, P1, P2, the legend.
-- [ ] `scripts/explain/run.ts`, `scripts/explain.ts`, `scripts/explain/request.ts`, `test/explain/run.test.ts`, `test/fixtures/explain/responses.json` -- generation, the prompt, `--sample-capital`.
-- [ ] `scripts/seed-load.ts`, `test/db/seed-explanations.test.ts` -- the loader.
-- [ ] Sample runs (no commit unless a fix follows, each its own commit): `--plan`, Meinich's yes, the run, the report.
+- [x] `src/explanation/number-words.ts`, `test/explanation/figure-test.test.ts` -- decision 7.
+- [x] `src/explanation/phrases.ts`, `src/explanation/phrase-test.ts`, `test/explanation/phrase-test.test.ts`, `phrase-file.test.ts`, `test/fixtures/phrase-test/*.json`, `phrase-known-bad.test.ts` -- the phrase test, its guard and sets.
+- [x] `src/messages/nb.json`, `src/analysis/explanation-payload.ts`, `test/explain/payload.test.ts`, `test/explanation/known-bad.test.ts` -- R15, P1, P2, the legend.
+- [x] `scripts/explain/run.ts`, `scripts/explain.ts`, `scripts/explain/request.ts`, `test/explain/run.test.ts`, `test/fixtures/explain/responses.json` -- generation, the prompt, `--sample-capital`.
+- [x] `scripts/seed-load.ts`, `test/db/seed-explanations.test.ts` -- the loader.
+- [x] Sample runs (no commit unless a fix follows, each its own commit): `--plan`, Meinich's yes, the run, the report.
 - [ ] Review fixes (a separate commit).
-- [ ] Docs: AGENTS.md, `epics.md` (4.3a/4.3b), `sprint-status.yaml`, PRD and `.memlog.md` if FR-54 changes, `deferred-work.md` (resolved, or moved to 4.3b), `docs/ai-log.md`, session file.
+- [x] Docs: AGENTS.md, `epics.md` (4.3a/4.3b), `sprint-status.yaml`, PRD and `.memlog.md` if FR-54 changes, `deferred-work.md` (resolved, or moved to 4.3b), `docs/ai-log.md`, session file.
 
 **Acceptance Criteria:**
 - Given the full verification in AGENTS.md "Testing", then every step passes and `git status seed/` shows nothing changed.

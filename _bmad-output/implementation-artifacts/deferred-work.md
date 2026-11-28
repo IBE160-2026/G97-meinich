@@ -294,6 +294,7 @@
   owner: Story 4.3 (the phrase test), before the full run (Meinich, 2026-11-27).
   summary: The capital-gap wording is tried on one stored text only. Story 4.1's sample of 20 holds one company with capital gaps (two, so the rank words «det største» and «nest største kapitalgapet» were sent once each). In run 181 its answer was refused (`digit_outside_slot`: the year and the count as digits). In run 185, after the wording fix, it is stored and holds the four rules: no recommendation; the profit gap per year and the capital gaps one-off, never added or ranked against each other; each rank word by its own capital gap; nothing about other years or trends. One text is not a measurement. Before the full run, a sample that holds several companies with capital gaps (the working-capital total and its parts included) must show the same, with the phrase test checking each rule.
   evidence: `pnpm explain --sample 20 --max-usd 0.05`, run.step2 ids 181 (13 explained, 7 refused) and 185 (20 explained, 0 refused), local database, 2026-11-27. In run 185 one stored template has `.rang` slots, `oml.rang` and `lgd.rang`, each beside its own `.gap` (`register.explanation`, `sample`; the text is in the session file `docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md`). Totals only.
+  resolved: Story 4.3a (spec-4-3a-the-phrase-test.md). The capital-gap wording was tried on the capital sample, 20 subjects drawn outside the labelled set with a capital gap (runs 247, 250 and 252): every stored text holds the four rules, each rank right after its own gap in its sentence and in order. The phrase test checks them: `recommending_phrase`, `sum_phrase`, `rank_word_outside_slot`, `other_years`, `rank_not_after_its_gap`, `rank_among_companies` (test/explanation/phrase-test.test.ts; test/explanation/phrase-known-bad.test.ts).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
   owner: Story 4.2 (the figure test), proposed by the BMAD session, 2026-11-27 (Meinich asked for 4.4 or a story with a better reason). Why 4.2 rather than 4.4: 4.2's parser must read "every string `src/engine/format.ts` writes" and compare each number with what the page displays (its third AC, Epic 3 retro action 11). A count written outside `format.ts` is a number format the parser would otherwise have to accept as an exception. 4.4 renders the card but writes no number of its own.
@@ -311,6 +312,7 @@
     - the `mangler.dokument` sentence paraphrased in the model's own words before the slot itself is used, so the reader gets it twice.
     Each needs a phrase test that fails on the case, and a decision whether it refuses the template or flags it.
   evidence: Sample run 185 (run.step2 id 185, local database, 2026-11-27): the misspelling in one stored text, the verbless clause in one, the paraphrase in one (`register.explanation`, `sample`). The texts are in the session file `docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md`. Totals only.
+  resolved: Story 4.3a (spec-4-3a-the-phrase-test.md): the misspelled name (`misspelled_figure_name`), the wrong or missing name before a slot (`wrong_figure_name`, `figure_without_name`), «høyere», «lavere» or «ikke» before a direction slot (`direction_word_before_slot`), direction phrases outside a slot (`direction_phrase_outside_slot`, R16), more number words (decision 7, the figure test's list), the verbless clause (`placement_without_verb`) and the paraphrased note (`note_paraphrase`), each refused and in the known-bad set (test/explanation/phrase-test.test.ts; phrase-known-bad.test.ts).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
   owner: Story 4.3 (the phrase test) (Meinich, 2026-11-27; spec Review Triage Log rows 10–13).
@@ -321,6 +323,7 @@
     - the model's own comment in English inside a text («Let me correct: the text must not repeat slot text beside it. Writing properly: …»). In run 193 that text was refused, but for its repeated words, not for the comment.
     Each needs a phrase test that fails on the case.
   evidence: Sample run 193 (run.step2 id 193, local database, 2026-11-27): one text each; the first three among the 9 stored, the comment in a refused text the run printed. The texts are in the session file. Totals only.
+  resolved: Story 4.3a (spec-4-3a-the-phrase-test.md): the placement following from the gap (`causal_phrase`), the claim beyond the payload (`absence_claim`), the note read as no figures (`note_paraphrase`, «uten tall») and the model's own comment in English (`english_text`, `meta_text`), each refused (test/explanation/phrase-test.test.ts; phrase-known-bad.test.ts).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
   owner: Story 4.4 (the explanation card) (Meinich, 2026-11-27; spec Review Triage Log row 14).
@@ -328,7 +331,7 @@
   evidence: Sample runs 185 and 193 (local database, 2026-11-27): in run 193, three of the 9 stored texts begin with a slot, one of them in lower case. Totals only.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
-  owner: Story 4.3 (the phrase test), before the full run (Meinich, 2026-11-27; spec Review Triage Log rows 15–18).
+  owner: the phrase faults, Story 4.3a (resolved below); the refused rows across runs, Story 4.3b (issue #95), with R13 and P3 (Meinich, 2026-11-28, Story 4.3 split at its checkpoint).
   summary: What Story 4.1's last sample run left, for 4.3:
     - **Refused rows in the full run.** Run 199 refused 3 of 20 (15 %), all `placement_without_bedre_enn`. Within one run, Story 4.2 sends a refused template (`parseTemplate` or the figure test) or a text cut at `max_tokens` again, up to `MAX_ATTEMPTS` (3) sends, and checks the ceiling over all attempts against `--max-usd` (decision 7; `test/explain/run.test.ts` "a refused company is sent again, up to MAX_ATTEMPTS"). Across runs, `decideWork` (`scripts/explain/plan.ts`) still counts only an `explained` row under the same digest, model and prompt as unchanged, so every later run sends a failed row again, with no bound on how often. 4.3 decides that across-run resend, with R13's write rule (below) and P3 (how a full run's refused texts can be read).
     - **Phrase faults** for the phrase tests:
@@ -338,18 +341,20 @@
       - a self-correction left in a text («Rettere: …», run 199, refused for its placement);
       - the own value written twice in one sentence (run 199, stored).
   evidence: Sample runs 195 (run.step2 id 195) and 199 (id 199), local database, 2026-11-27. The texts are in the session file `docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md`. Totals only.
+  resolved: the phrase faults, Story 4.3a (spec-4-3a-the-phrase-test.md): «høyere-er-bedre» (`literal_better`), the meta sentence (`meta_text`, «bør» as `recommending_phrase`), the self-correction (`meta_text`, `slot_used_twice`) and the own value twice (`slot_used_twice`); `{{retning}}` with no figure stays `unknown_slot` in parseTemplate. The refused rows across runs (`decideWork`) are Story 4.3b's.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
-  owner: Story 4.3, before the full run (review of Story 4.1, Review Triage Log R14, R16, R17).
+  owner: R14, Story 4.3a (resolved below); R16 and R17, Story 4.3b (issue #95) (Meinich, 2026-11-28).
   summary: Three gaps in `pnpm explain` that matter only for the full run:
     - **R14:** a template that leaves out what it must name (the profit gap, the largest capital gap, the first strength, the `mangler.dokument` note) is stored. Nothing checks `slotIds` against the payload.
     - **R16:** a pending row whose batch's results have expired, or whose batch id is unknown, makes `model.results` throw, and every later run aborts before it sends.
     - **R17:** pending rows are written in chunks of 1 000 outside a transaction. A failure after the first chunk leaves paid requests with no pending row, so their results are never collected.
     Each needs a test that fails with its guard removed.
   evidence: Review of Story 4.1's diff (Blind Hunter R14; Edge Case Hunter R16, R17), checked against `scripts/explain/run.ts`, `scripts/explain.ts` and `scripts/explain/request.ts` on 2026-11-27. Sample runs of 20 make one chunk and no stale batch, so none of the three has occurred.
+  resolved: R14, Story 4.3a (spec-4-3a-the-phrase-test.md): `required_slot_missing` requires the profit gap, every capital gap with its gap and rank slot, a slot of the first strength and the note (test/explanation/phrase-test.test.ts, "required slots (R14)"). R16 and R17 are Story 4.3b's.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
-  owner: Story 4.3, before the full run (Meinich, 2026-11-27; Review Triage Log R13).
+  owner: Story 4.3b (issue #95), before the full run (Meinich, 2026-11-28, Story 4.3 split at its checkpoint; Review Triage Log R13).
   summary: `register.explanation` is keyed on `orgnr` alone, and `pnpm explain` upserts on it. A sample run overwrites a full-run row and its `sample` flag. A pending write replaces a good row before its batch returns. A failed rerun replaces a stored text with none. Before the full run, 4.3 decides the table's key and the write rule, so that:
     - a `failed` or `pending` row never overwrites an `explained` one;
     - a sample row never overwrites a row from a full run.
@@ -360,15 +365,17 @@
   owner: Story 4.3, before the full run (Meinich, 2026-11-27; Review Triage Log R15).
   summary: Only `not_in_dataset` gives the payload a note (`mangler.dokument`). A subject whose document basis is `document_missing`, `refused`, `failed_reconciliation` or `not_reconciled` has no document slot and no note, so the model sees no capital gap and no reason. Each of the four states gets a note in the page's own words, the words the key-figure rows show for that basis. A text must never say «ingen kapitalgap» (or the like) when the capital figures are missing. That needs a phrase test that fails on such a text for each of the four states.
   evidence: Review of Story 4.1's diff (Blind Hunter): the `notes` line in `explanationAnalysis`, `src/analysis/explanation-payload.ts`, checks `basis === 'not_in_dataset'` only.
+  resolved: Story 4.3a (spec-4-3a-the-phrase-test.md): every document basis but `read` gets the `mangler.dokument` note in its own nb.json words, with no number (test/explain/payload.test.ts "every document state but read has its note"), and an absence claim is always refused (`absence_claim`, test/explanation/phrase-test.test.ts). Over the 4 632 default groups, 10 are `failed_reconciliation` and 0 are any other non-read state (checkpoint 1).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
-  owner: Story 4.3, before the full run (review of PR #91, Review Triage Log P1–P4; Meinich merged with no change, 2026-11-27).
+  owner: P1 and P2, Story 4.3a (resolved below); P3 and P4, Story 4.3b (issue #95) (Meinich, 2026-11-28).
   summary: Four points from the review session's review of PR #91:
     - **P1, rank words:** `explanation.rank.1` in `src/messages/nb.json` is «det største kapitalgapet», while `rank.2` and `rank.3` have no «det», so one sentence cannot hold all three. Proposed: «det nest største kapitalgapet», «det tredje største kapitalgapet». It changes the digest of every analysis with a capital gap.
     - **P2, the count's noun:** `analysis.peerCount` is «{n} sammenlignbare» and `analysis.peerCountOne` «1 sammenlignbart», so the noun after `{{antall}}` is the model's and can disagree («blant 1 sammenlignbart selskaper»). Either a slot text with the noun (a new message id) or a phrase check.
     - **P3, refused texts in the full run:** `runExplain` in `scripts/explain/run.ts` prints refused texts only for a sample. At run 199's rate (3 of 20) a full run refuses over a thousand, seen as counts only. Decide how they can be read without an orgnr (a gitignored local file, or a printed draw).
     - **P4, batch provenance:** the CHECK `(status = 'pending') = (batch_id IS NOT NULL)` in `supabase/migrations/20261126120000_explanation.sql` drops the batch id from a finished row, and `run.step2` has no batch id, so reading a batch again needs the log. Take it with R13's key and write rule.
   evidence: PR #91 review, https://github.com/IBE160-2026/G97-meinich/pull/91#pullrequestreview-6092786567, on `e589766`; run 199's capital-gap text in `docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md`; `run.step2` columns read in the local database on 2026-11-27.
+  resolved: P1 and P2, Story 4.3a (spec-4-3a-the-phrase-test.md): the rank words «det største / det nest største / det tredje største kapitalgapet» (test/explain/payload.test.ts "the rank words each begin with «det»"), and the count's noun in its own nb ids `explanation.peerCount` / `explanation.peerCountOne` (payload.test.ts "writes antall with its noun"). P3 and P4 are Story 4.3b's.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-2-the-figure-test.md`
   owner: Story 5.5, which writes the stored explanations into the committed demo seed; with Story 5.7 (Runs from a fresh clone), which times the README (Meinich, 2026-11-27, Story 4.2 decision 9).
@@ -387,6 +394,7 @@
   owner: Story 4.3, with the number words left to its phrase test (review of PR #93, Review Triage Log P1; Meinich merged with no change, 2026-11-28).
   summary: Number words that `numberWordsIn` (`src/explanation/number-words.ts`) lets through, found by the review session on the branch: «toårig» and «fireårig» (a number word joined to a word that is not one), «en tredel» (a variant of «tredjedel»), «dobbel» and «trefjerdedeler». «tjuetre», «sekstiåtte», «tredobbelt» and «tre ganger» are refused. Either the phrase test takes them, or the figure test refuses a number word as the first part of a compound, under the same guard against false refusals (the exact list of the page's own number words in `nb.json`).
   evidence: `numberWordsIn` run with `node --experimental-strip-types` on `860d36f`, 2026-11-28; PR #93 review, https://github.com/IBE160-2026/G97-meinich/pull/93#pullrequestreview-6099566316.
+  resolved: Story 4.3a (spec-4-3a-the-phrase-test.md), decision 7: the figure test's list gains «dobbel», «tredel», «tredeler», «tredjedeler», «fjerdedeler», «dusin», «kvart», «hundrevis», «tusenvis», and a number word followed by «årig», «årige», «dobbel», «dobbelt», «del», «deler», «fold» or «foldig» is refused; 4.2's guard over nb.json is unchanged (test/explanation/figure-test.test.ts "number words of PR #93: …").
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-2-the-figure-test.md`
   owner: Story 5.5, which lifts `WHERE false` (review of PR #93, Review Triage Log P2).

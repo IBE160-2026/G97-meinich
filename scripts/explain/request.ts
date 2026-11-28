@@ -44,6 +44,7 @@ Rules:
 - Always use the "gap" slot of the first item in "profit_gaps_per_year", the "gap" slot of the first item in "capital_gaps_one_off", at least one slot of the first item in "strengths", and the slot in "notes", whenever the JSON has them.
 - Name each key figure by its own name, the item's "name" in a Norwegian form such as «driftsmarginen» or «varekostnadsandelen», right before its own slots, and name it again before the slots of the next key figure. Never set one key figure's slot after another key figure's name, and never name two key figures first and their slots after, as with «henholdsvis». Spell each name exactly.
 - "beste" is the boundary of beste fjerdedel, not a company: never call it the best company or the best value in the group.
+- Never compare the company's own value with the boundary in your own words: never write that it lies over or under the boundary, or over or under beste fjerdedel. The slots say where it lies.
 - Every "gap" is measured to the boundary of beste fjerdedel, never to the median: never say it is a gap to the median.
 - Never repeat a slot's own words beside it: a "retning" slot's text already ends in «medianen», so never write «medianen» right after it.
 - A "retning" slot says the direction by itself: never write a word of direction, comparison or negation (such as «ikke», «høyere» or «under») in the words leading up to it. Never write the direction or the comparison with the median or an average in your own words; never write «snitt» or «gjennomsnitt».

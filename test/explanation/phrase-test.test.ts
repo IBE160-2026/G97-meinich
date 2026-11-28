@@ -238,6 +238,22 @@ describe('direction (decision 5)', () => {
     expect(check('Driftsmarginen ligger {{driftsmargin.retning}}.')).toEqual(PASS);
   });
 
+  it.each([
+    ['the sentence of run 234', 'Driftsmarginen er {{driftsmargin.egen}}. Grensen for beste fjerdedel er {{driftsmargin.beste}}, og selskapets egen verdi ligger over den.'],
+    ['lower is better: a cost share «under grensen»', 'Varekostnadsandelen er {{vare.egen}} og ligger under grensen for beste fjerdedel.'],
+    ['a `beste` slot in the sentence, no boundary word', 'Varekostnadsandelen er {{vare.egen}}, under {{vare.beste}}.'],
+  ])('the own value compared with the boundary: %s is refused', (_label, template) => {
+    expect(check(template)).toEqual(fails('compares_with_boundary'));
+  });
+
+  it.each([
+    ['the boundary named, no comparison', 'Driftsmarginen er {{driftsmargin.egen}}. Grensen for beste fjerdedel er {{driftsmargin.beste}}.'],
+    ['«over» in another sentence', 'Driftsmarginen er {{driftsmargin.egen}}. Grensen for beste fjerdedel er {{driftsmargin.beste}}.'],
+    ['the direction slot’s own «over medianen» beside the boundary', 'Driftsmarginen ligger {{driftsmargin.retning}}, og grensen for beste fjerdedel er {{driftsmargin.beste}}.'],
+  ])('the own value compared with the boundary: %s passes', (_label, template) => {
+    expect(check(template)).toEqual(PASS);
+  });
+
   it('a placement without a verb', () => {
     expect(check('Driftsmarginen er {{driftsmargin.egen}}, og bedre enn {{driftsmargin.plassering}}.')).toEqual(fails('placement_without_verb'));
     expect(check('Driftsmarginen er {{driftsmargin.egen}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}}.')).toEqual(PASS);
@@ -324,6 +340,7 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['peers.basis.description_only', 'meta_text', 'beskrivelse'],
     ['peers.reason.intangibles.yes', 'rank_word_outside_slot', 'minst'],
     ['peers.funnel.notApplied', 'causal_phrase', ', så'],
+    ['keyFigures.targetNotPositive', 'compares_with_boundary', 'over'],
     ['keyFigures.notInDataset.state', 'note_paraphrase', 'regnskapstallene'],
     ['keyFigures.notInDataset.state', 'note_paraphrase', 'ikke lastet'],
     ['keyFigures.notInDataset.state', 'note_paraphrase', 'demoversjonen'],
@@ -338,15 +355,21 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['hero.ctx.median.above', 'direction_phrase_outside_slot', 'over medianen'],
     ['hero.ctx.median.below', 'direction_phrase_outside_slot', 'under medianen'],
     ['hero.ctx.median.at', 'direction_phrase_outside_slot', 'lik medianen'],
+    ['hero.ctx.best.above', 'compares_with_boundary', 'over'],
+    ['hero.ctx.best.below', 'compares_with_boundary', 'under'],
+    ['hero.noGap', 'compares_with_boundary', 'over'],
     ['oversikt.capital.kicker', 'rank_word_outside_slot', 'største'],
+    ['oversikt.capital.none', 'compares_with_boundary', 'under'],
     ['oversikt.capital.none', 'absence_claim', 'ingen kapitalgap'],
     ['oversikt.capital.noGap', 'absence_claim', 'ingen kapitalgap'],
     ['oversikt.strength.kicker', 'rank_word_outside_slot', 'største'],
+    ['oversikt.strength.none', 'compares_with_boundary', 'over'],
     ['oversikt.strength.none', 'absence_claim', 'ingen nøkkeltall'],
     ['about.sources.documents', 'causal_phrase', 'derfor'],
     ['about.sources.documents', 'note_paraphrase', 'demoversjonen'],
     ['verdi.median.above', 'direction_phrase_outside_slot', 'over medianen'],
     ['verdi.median.isBest', 'causal_phrase', ', så'],
+    ['verdi.profit.strength', 'compares_with_boundary', 'over'],
     ['verdi.profit.strength', 'causal_phrase', ', så'],
     ['provenance.largestOf', 'rank_word_outside_slot', 'største'],
     ['explanation.direction.above', 'direction_phrase_outside_slot', 'over medianen'],
@@ -386,7 +409,7 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ].map(([key, text]) => [key, withoutPlaceholders(text).normalize().toLowerCase()] as const);
     expect(texts.length).toBeGreaterThan(300);
     const reasons = Object.keys(TEXT_MATCHERS) as TextReason[];
-    expect(reasons).toHaveLength(12);
+    expect(reasons).toHaveLength(13);
     const hits = texts.flatMap(([key, text]) => reasons.flatMap((reason) => TEXT_MATCHERS[reason](text).map((match) => [key, reason, match] as const)));
     expect(hits).toEqual(EXPECTED_TEXT_HITS);
 

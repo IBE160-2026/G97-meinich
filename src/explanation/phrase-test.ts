@@ -26,6 +26,9 @@ import {
   ABSENCE_WORDS,
   AVERAGE_ALONE,
   AVERAGE_WORDS,
+  BEST_FIELD,
+  BOUNDARY_COMPARISONS,
+  BOUNDARY_WORDS,
   CAUSAL_PHRASES,
   CLAUSE_WORDS,
   DIRECTION_BEFORE_AVERAGE,
@@ -118,6 +121,16 @@ const DIRECTION_PHRASE_PATTERN = wholeWords(
   DIRECTION_BEFORE_AVERAGE.flatMap((direction) => AVERAGE_WORDS.map((average) => direction + ' ' + average)),
 );
 const AVERAGE_ALONE_PATTERN = wholeWords(AVERAGE_ALONE);
+const BOUNDARY_COMPARISON_PATTERN = wholeWords(BOUNDARY_COMPARISONS);
+const BOUNDARY_WORD_PATTERN = wholeWords(BOUNDARY_WORDS);
+
+/** The comparison words of every sentence of `text` that names the boundary (compares_with_boundary). */
+function boundaryComparisons(text: string): string[] {
+  return text
+    .split(SENTENCE_END)
+    .filter((sentence) => matchesOf(BOUNDARY_WORD_PATTERN, sentence).length > 0)
+    .flatMap((sentence) => matchesOf(BOUNDARY_COMPARISON_PATTERN, sentence));
+}
 const RANK_PATTERN = wholeWords(RANK_WORDS);
 // An absence word, then within the window and the same clause a word an absence object begins.
 const ABSENCE_PATTERN = new RegExp(
@@ -188,6 +201,7 @@ export const TEXT_MATCHERS = {
   recommending_phrase: (text: string) => [...matchesOf(RECOMMENDING_PATTERN, text), ...matchesOf(SENTENCE_START_PATTERN, text)],
   misspelled_figure_name: misspelledNames,
   direction_phrase_outside_slot: (text: string) => [...matchesOf(DIRECTION_PHRASE_PATTERN, text), ...matchesOf(AVERAGE_ALONE_PATTERN, text)],
+  compares_with_boundary: boundaryComparisons,
   rank_word_outside_slot: (text: string) => matchesOf(RANK_PATTERN, text),
   absence_claim: (text: string) => matchesOf(ABSENCE_PATTERN, text),
   causal_phrase: (text: string) => matchesOf(CAUSAL_PATTERN, text),
@@ -292,10 +306,37 @@ export function phraseTest(row: StoredTemplate, analysis: ExplanationAnalysis): 
     );
   if (clauseHas(DIRECTION_FIELD, DIRECTION_WORD_PATTERN).some(Boolean)) return fail(REASON.direction_word_before_slot);
   if (hits(REASON.direction_phrase_outside_slot)) return fail(REASON.direction_phrase_outside_slot);
+  if (hits(REASON.compares_with_boundary) || bestSentenceComparisons(parts).length > 0) return fail(REASON.compares_with_boundary);
   if (clauseHas(PLACEMENT_FIELD, PLACEMENT_VERB_PATTERN).some((has) => !has)) return fail(REASON.placement_without_verb);
 
   for (const reason of LATER_TEXT_REASONS) if (hits(reason)) return fail(reason);
   return PHRASE_PASS;
+}
+
+/** The comparison words of every sentence that holds a `beste` slot: the model's words only, each slot a mark. */
+function bestSentenceComparisons(parts: readonly TemplatePart[]): string[] {
+  const found: string[] = [];
+  let sentence = EMPTY;
+  let hasBest = false;
+  const end = () => {
+    if (hasBest) found.push(...matchesOf(BOUNDARY_COMPARISON_PATTERN, sentence));
+    sentence = EMPTY;
+    hasBest = false;
+  };
+  for (const part of parts) {
+    if (part.kind === KIND.slot) {
+      sentence += SLOT_MARK;
+      hasBest ||= fieldOfSlot(part.id) === BEST_FIELD;
+      continue;
+    }
+    const pieces = part.text.normalize().toLowerCase().split(SENTENCE_END);
+    pieces.forEach((piece, at) => {
+      sentence += piece;
+      if (at < pieces.length - 1) end();
+    });
+  }
+  end();
+  return found;
 }
 
 /** The first name after a slot in its own sentence: the model's words up to the first sentence end. */

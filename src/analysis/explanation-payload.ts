@@ -105,7 +105,7 @@ export const SLOT_FIELD_MEANINGS: readonly SlotFieldMeaning[] = [
   {
     field: 'beste',
     meaning:
-      'Grensen for beste fjerdedel blant de sammenlignbare selskapene: verdien som skiller den beste fjerdedelen fra resten. Det er en grense, aldri ett selskap og aldri den beste verdien i gruppen. Skriv «beste fjerdedel», aldri «kvartil». Der «better» er «lower», som for en kostnadsandel, er lavere bedre, og grensen kan ligge under selskapets egen verdi. Der «better» er «higher», kan den ligge over.',
+      'Grensen for beste fjerdedel blant de sammenlignbare selskapene: verdien som skiller den beste fjerdedelen fra resten. Det er en grense, aldri ett selskap og aldri den beste verdien i gruppen. Skriv «beste fjerdedel», aldri «kvartil». Der «better» er «lower», som for en kostnadsandel, er lavere bedre. Sammenlign aldri selskapets egen verdi med grensen i egne ord.',
   },
   {
     field: 'plassering',

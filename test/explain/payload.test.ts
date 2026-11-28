@@ -242,7 +242,7 @@ describe('the meaning of the slot fields', () => {
     const meaning = (field: string) => payload.slot_fields.find((entry) => entry.field === field)?.meaning;
     expect(meaning('beste')).toMatch(/Grensen for beste fjerdedel/);
     expect(meaning('beste')).toMatch(/aldri ett selskap/);
-    expect(meaning('beste')).toMatch(/kostnadsandel, er lavere bedre, og grensen kan ligge under selskapets egen verdi/);
+    expect(meaning('beste')).toMatch(/kostnadsandel, er lavere bedre\. Sammenlign aldri selskapets egen verdi med grensen i egne ord\./);
     expect(meaning('gap')).toMatch(/aldri mot medianen/);
     expect(meaning('retning')).toMatch(/skriv aldri «medianen» rett etter sloten/);
     expect(meaning('plassering')).toMatch(/Skriv alltid «bedre enn» rett foran sloten, i samme setning/);

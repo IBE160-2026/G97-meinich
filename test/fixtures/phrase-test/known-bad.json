@@ -82,6 +82,16 @@
       "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}, høyere enn medianen. {{mangler.dokument}}"
     },
     {
+      "name": "run 234: the own value «over» the boundary",
+      "reason": "compares_with_boundary",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Grensen for beste fjerdedel er {{driftsmargin.beste}}, og selskapets egen verdi ligger over den. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«under grensen for beste fjerdedel»",
+      "reason": "compares_with_boundary",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Leverandørgjeldsdagene er {{lgd.egen}} og ligger under grensen for beste fjerdedel. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
       "name": "a placement without a verb",
       "reason": "placement_without_verb",
       "template": "Driftsmarginen er {{driftsmargin.egen}}, og bedre enn {{driftsmargin.plassering}} av gruppen; gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
@@ -94,7 +104,9 @@
     {
       "name": "«ingen av nøkkeltallene», an absence claim",
       "reason": "absence_claim",
-      "without": ["strength"],
+      "without": [
+        "strength"
+      ],
       "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Ingen av nøkkeltallene er en styrke. {{mangler.dokument}}"
     },
     {

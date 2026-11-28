@@ -32,6 +32,7 @@ export const PHRASE_TEST_REASONS = [
   'misspelled_figure_name',
   'direction_word_before_slot',
   'direction_phrase_outside_slot',
+  'compares_with_boundary',
   'placement_without_verb',
   'rank_word_outside_slot',
   'absence_claim',
@@ -61,6 +62,7 @@ export const PHRASE_PASS: PhraseTestResult = { kind: KIND.pass };
 export const DIRECTION_FIELD: SlotField = 'retning';
 export const PLACEMENT_FIELD: SlotField = 'plassering';
 export const GAP_FIELD: SlotField = 'gap';
+export const BEST_FIELD: SlotField = 'beste';
 
 // ---------------------------------------------------------------------------
 // recommending_phrase (decision 3): the text explains, it never advises.
@@ -227,6 +229,18 @@ export const AVERAGE_WORDS: readonly string[] = ['median', 'medianen', 'snittet'
 
 /** R16: these refuse alone, anywhere outside a slot. */
 export const AVERAGE_ALONE: readonly string[] = ['snitt', 'snittet', 'gjennomsnitt', 'gjennomsnittet', 'gjennomsnittlig'];
+
+/**
+ * The own value compared with the boundary in the model's words (Meinich, 2026-11-28, after sample run
+ * 234: «grensen for beste fjerdedel er {{x.beste}}, og selskapets egen verdi ligger over den»): one of
+ * these, outside a slot, in a sentence that holds a `beste` slot or one of `BOUNDARY_WORDS`, refuses
+ * (compares_with_boundary). Where lower is better the boundary can lie below the own value, so the model
+ * never states the side; the engine's slots do.
+ */
+export const BOUNDARY_COMPARISONS: readonly string[] = ['over', 'under'];
+
+/** Words that name the boundary of beste fjerdedel (compares_with_boundary). */
+export const BOUNDARY_WORDS: readonly string[] = ['grensen', 'beste fjerdedel'];
 
 /** A placement slot's clause must hold one of these verbs (placement_without_verb). */
 export const PLACEMENT_VERBS: readonly string[] = [

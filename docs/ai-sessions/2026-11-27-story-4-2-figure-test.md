@@ -3,7 +3,7 @@
 **Date:** 2026-11-27
 **Tool:** Claude Code (Opus 5.5): the BMAD session (`bmad-build`), with one implementation subagent driven one task at a time, and three review subagents (Blind Hunter, Edge Case Hunter, Verification Gap)
 **Story / issue:** Story 4.2, issue #92
-**Result:** commits on `story/4.2-figure-test` from `5341057` (spec) to the session-file commit; not pushed. The PR link is added when it exists.
+**Result:** PR #93, https://github.com/IBE160-2026/G97-meinich/pull/93 (commits on `story/4.2-figure-test` from `5341057`)
 
 ## Goal
 
@@ -166,3 +166,4 @@ The subagent removed each guard, ran the named test, saw it fail, and restored t
   - `deferred-work.md`: the count entry resolved, the 4.3 entries, the 5.5 seed-time entry, R15 and R16;
   - the Epic 3 retro, action 11 done.
 - Issue #92
+- PR #93: https://github.com/IBE160-2026/G97-meinich/pull/93

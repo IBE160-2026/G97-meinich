@@ -163,8 +163,9 @@ const FIGURE_OF_FORM: ReadonlyMap<string, NamedFigure> = new Map(FORMS.map(([fig
 const NAME_PATTERN = wholeWords(FORMS.map(([, form]) => form));
 const ONE_WORD_FORMS: readonly string[] = [...new Set(FORMS.map(([, form]) => form).filter((form) => !form.includes(SPACE)))];
 
-// An aside right after a name: no letter or digit, a comma, no clause mark, a closing comma.
-const ASIDE = /^[^\p{L}\p{N},]*,[^,.;:!?()]*,/u;
+// An aside right after a name: no letter or digit, then a comma, no clause mark and a closing comma, or a
+// parenthesis (Meinich, 2026-11-29, after sample run 252: «Arbeidskapitalen (kundefordringsdager og …)»).
+const ASIDE = /^[^\p{L}\p{N},(]*(?:,[^,.;:!?()]*,|\([^()]*\))/u;
 
 /**
  * The governing name of a slot of `figure` from the model's words before it:

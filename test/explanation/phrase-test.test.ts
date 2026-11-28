@@ -150,12 +150,15 @@ describe('required slots (R14)', () => {
 describe('slots used twice, and names (decision 4)', () => {
   it.each([
     ['«målt i kundefordrings- og leverandørgjeldsdager»', 'Arbeidskapitalen, målt i kundefordrings- og leverandørgjeldsdager, gir et engangsgap på {{arbeidskapital.gap}}.'],
+    ['the label in the definite form (sample run 252)', 'Arbeidskapitalen (kundefordringsdager og leverandørgjeldsdager) ville frigjøre {{arbeidskapital.gap}} én gang, {{arbeidskapital.rang}} blant engangsgapene i kapital.'],
+    ['a part in parentheses right after the total', 'Arbeidskapitalen (målt i kundefordringsdager) gir {{arbeidskapital.gap}} én gang, {{arbeidskapital.rang}}.'],
     ['«målt som kundefordringsdager og leverandørgjeldsdager»', 'Arbeidskapitalen, målt som kundefordringsdager og leverandørgjeldsdager, gir et kapitalgap på {{arbeidskapital.gap}}, {{arbeidskapital.rang}}.'],
   ])('a part of the working capital in an aside right after its name governs as the total (sample run 247): %s passes', (_label, template) => {
     expect(check(template)).toEqual(PASS);
   });
 
   it.each([
+    ['a part in parentheses after another key figure', 'Driftsmarginen (kundefordringsdager) gir {{arbeidskapital.gap}} én gang.'],
     ['a part outside an aside', 'Arbeidskapitalen er høy, men leverandørgjeldsdagene gir et gap på {{arbeidskapital.gap}}.'],
     ['an aside not right after the total', 'Arbeidskapitalen gir, målt i leverandørgjeldsdager, et gap på {{arbeidskapital.gap}}.'],
     ['a part before the other part’s slot', 'Kundefordringsdagene gir et gap på {{lgd.gap}}.'],

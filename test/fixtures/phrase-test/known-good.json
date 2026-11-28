@@ -20,6 +20,14 @@
     {
       "name": "«et kutt» mid-sentence, and «bedre enn {{x.plassering}} og {{x.retning}}»",
       "template": "Et kutt i kostnadene er ikke regnet inn; driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir et kapitalgap på {{oml.gap}}, {{oml.rang}}. Leverandørgjeldsdagene gir et kapitalgap på {{lgd.gap}}, {{lgd.rang}}. Totalkapitalrentabiliteten er bedre enn {{totalkapitalrentabilitet.plassering}} og {{totalkapitalrentabilitet.retning}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "run 252: the working-capital label in the definite form, before its slots",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Arbeidskapitalen (kundefordringsdager og leverandørgjeldsdager) ville frigjøre {{arbeidskapital.gap}} én gang, {{arbeidskapital.rang}} blant engangsgapene i kapital. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "run 252: the label in the definite form, a second wording",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Arbeidskapitalen (kundefordringsdager og leverandørgjeldsdager) kan frigjøre {{arbeidskapital.gap}} i kapital én gang, {{arbeidskapital.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
     }
   ]
 }

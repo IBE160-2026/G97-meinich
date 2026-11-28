@@ -198,6 +198,8 @@ export const FIGURE_NAMES: Readonly<Record<NamedFigure, readonly string[]>> = {
   vekst: ['omsetningsvekst', 'omsetningsveksten', 'omsetningsvekstens', 'veksten i omsetningen'],
   arbeidskapital: [
     'arbeidskapital (kundefordringsdager og leverandørgjeldsdager)',
+    // The label in the definite form, as sample run 252 wrote it (Meinich, 2026-11-29).
+    'arbeidskapitalen (kundefordringsdager og leverandørgjeldsdager)',
     'arbeidskapital',
     'arbeidskapitalen',
     'arbeidskapitalens',

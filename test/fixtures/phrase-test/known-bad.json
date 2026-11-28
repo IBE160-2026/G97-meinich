@@ -1,0 +1,136 @@
+{
+  "comment": "Texts the phrase test must always refuse (Story 4.3a, FR-54), each with the reason it must give, against the figure test's analysis.json with the full payload of test/explanation/phrase-fixture.ts, less the items in «without». Every text passes the figure test, so each is a text the phrase test alone stops. Hand-made: no orgnr, no figure from a sample company.",
+  "cases": [
+    {
+      "name": "«bør»",
+      "reason": "recommending_phrase",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og selskapet bør løfte den; gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«må redusere»",
+      "reason": "recommending_phrase",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og selskapet må redusere kostnadene for å hente {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«Reduser», an imperative anywhere",
+      "reason": "recommending_phrase",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}: reduser kostnadene, og gapet på {{driftsmargin.gap}} per år lukkes. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«Kutt» at a sentence start",
+      "reason": "recommending_phrase",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Kutt kostnadene. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "the profit gap left out",
+      "reason": "required_slot_missing",
+      "template": "Driftsmarginen er {{driftsmargin.egen}} og ligger {{driftsmargin.retning}}. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "the largest capital gap left out, the second named",
+      "reason": "required_slot_missing",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Leverandørgjeldsdagene gir {{lgd.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "the first strength left out",
+      "reason": "required_slot_missing",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. {{mangler.dokument}}"
+    },
+    {
+      "name": "the note left out",
+      "reason": "required_slot_missing",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}."
+    },
+    {
+      "name": "a self-correction: a slot used twice",
+      "reason": "slot_used_twice",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år; driftsmarginen, {{driftsmargin.egen}}, ligger {{driftsmargin.retning}}. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "a figure slot with no name",
+      "reason": "figure_without_name",
+      "template": "{{driftsmargin.egen}} ligger {{driftsmargin.retning}}. Driftsmarginen gir et gap på {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "another figure's name before a slot",
+      "reason": "wrong_figure_name",
+      "template": "Totalkapitalrentabiliteten er {{driftsmargin.egen}}, og driftsmarginen gir et gap på {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«totalkapitalens omløpshastighet» before oml",
+      "reason": "wrong_figure_name",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Totalkapitalens omløpshastighet gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«driftsmargenen», a misspelled name",
+      "reason": "misspelled_figure_name",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og driftsmargenen gir et gap på {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«ikke» before a direction slot",
+      "reason": "direction_word_before_slot",
+      "template": "Driftsmarginen er {{driftsmargin.egen}} og ligger ikke {{driftsmargin.retning}}; gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«under snittet» outside a slot",
+      "reason": "direction_phrase_outside_slot",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, under snittet, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«høyere enn medianen» outside a slot",
+      "reason": "direction_phrase_outside_slot",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}, høyere enn medianen. {{mangler.dokument}}"
+    },
+    {
+      "name": "a placement without a verb",
+      "reason": "placement_without_verb",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og bedre enn {{driftsmargin.plassering}} av gruppen; gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "the model's own rank word",
+      "reason": "rank_word_outside_slot",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir det største engangsgapet, {{oml.gap}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«ingen av nøkkeltallene», an absence claim",
+      "reason": "absence_claim",
+      "without": ["strength"],
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Ingen av nøkkeltallene er en styrke. {{mangler.dokument}}"
+    },
+    {
+      "name": "«, så», a causal phrase",
+      "reason": "causal_phrase",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, så gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«til sammen», gaps added",
+      "reason": "sum_phrase",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, og gapene er til sammen store. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«i fjor», another year",
+      "reason": "other_years",
+      "template": "Driftsmarginen er {{driftsmargin.egen}} som i fjor, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«uten tall», the note paraphrased",
+      "reason": "note_paraphrase",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. Dokumentene er uten tall her. {{mangler.dokument}}"
+    },
+    {
+      "name": "«teksten», a comment on the text",
+      "reason": "meta_text",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}} Teksten er kort."
+    },
+    {
+      "name": "English words",
+      "reason": "english_text",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, and gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
+      "name": "«høyere-er-bedre» written out",
+      "reason": "literal_better",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, et høyere-er-bedre-tall, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    }
+  ]
+}

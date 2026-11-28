@@ -304,6 +304,7 @@ describe('other wording (decision 6)', () => {
     ['«derfor» is refused', 'Driftsmarginen er derfor {{driftsmargin.egen}}.', fails('causal_phrase')],
     ['«altså» passes', 'Driftsmarginen er altså {{driftsmargin.egen}}.', PASS],
     ['«dermed» passes', 'Driftsmarginen er dermed {{driftsmargin.egen}}.', PASS],
+    ['«slik at» is refused (sample run 247)', 'Grensen er {{driftsmargin.beste}} for driftsmarginen, slik at driftsresultatet ville øke med {{driftsmargin.gap}}.', fails('causal_phrase')],
     ['«så» without a comma passes', 'Driftsmarginen er ikke så høy, den er {{driftsmargin.egen}}.', PASS],
   ])('causal words: %s', (_label, template, expected) => {
     expect(check(template)).toEqual(expected);
@@ -363,7 +364,9 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['waterfall.notLoaded', 'note_paraphrase', 'regnskapstallene'],
     ['waterfall.prov.pooled', 'sum_phrase', 'summen'],
     ['waterfall.prov.pooled', 'sum_phrase', 'summen'],
+    ['waterfall.prov.rounded', 'causal_phrase', 'slik at'],
     ['waterfall.prov.rounded', 'sum_phrase', 'til sammen'],
+    ['waterfall.prov.startShown', 'causal_phrase', 'slik at'],
     ['waterfall.prov.startShown', 'sum_phrase', 'til sammen'],
     ['waterfall.prov.sumNotGap', 'causal_phrase', 'derfor'],
     ['waterfall.prov.sumNotGap', 'sum_phrase', 'summen'],

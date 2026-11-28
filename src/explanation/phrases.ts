@@ -286,7 +286,7 @@ export const ABSENCE_OBJECTS: readonly string[] = ['gap…', 'kapitalgap…', 'e
 export const ABSENCE_WINDOW = 60;
 
 /** causal_phrase. «altså» and «dermed» are not causal. */
-export const CAUSAL_PHRASES: readonly string[] = ['derfor', 'fordi', 'hvilket betyr', 'som betyr', 'som følge', ', så'];
+export const CAUSAL_PHRASES: readonly string[] = ['derfor', 'fordi', 'hvilket betyr', 'som betyr', 'som følge', ', så', 'slik at'];
 
 /** sum_phrase: profit and capital gaps are never added. */
 export const SUM_PHRASES: readonly string[] = ['til sammen', 'totalt', 'i alt', 'sammenlagt', 'summen'];

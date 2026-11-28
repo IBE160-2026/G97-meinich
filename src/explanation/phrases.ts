@@ -247,8 +247,18 @@ export const PLACEMENT_VERBS: readonly string[] = [
 /** rank_word_outside_slot: rank words are the engine's, in its `rang` slots. */
 export const RANK_WORDS: readonly string[] = ['størst', 'største', 'minst', 'minste', 'viktigste'];
 
-/** absence_claim: the text never names what is missing. */
-export const ABSENCE_CLAIMS: readonly string[] = ['ingen gap', 'ingen kapitalgap', 'ingen styrker', 'ingen av nøkkeltallene'];
+/**
+ * absence_claim: the text never names what is missing. A word of
+ * `ABSENCE_WORDS`, then, in the same clause (no «.», «,», «;», «:», «!» or
+ * «?» between) and within `ABSENCE_WINDOW` characters, a word beginning with
+ * one of `ABSENCE_OBJECTS`: «ingen gap», «ingen kapitalgap», «ingen
+ * styrker», «ingen av nøkkeltallene …», «ingen engangsgap», «heller ingen
+ * kapitalforskjeller» (the rule the measurement of Design Notes used,
+ * .local/scratch-4.3/rules2.mjs).
+ */
+export const ABSENCE_WORDS: readonly string[] = ['ingen', 'ikke noen', 'heller ingen', 'ingenting'];
+export const ABSENCE_OBJECTS: readonly string[] = ['gap…', 'kapitalgap…', 'engangs…', 'styrke…', 'nøkkeltall…', 'forskjell…', 'kapitalforskjell…'];
+export const ABSENCE_WINDOW = 60;
 
 /** causal_phrase. «altså» and «dermed» are not causal. */
 export const CAUSAL_PHRASES: readonly string[] = ['derfor', 'fordi', 'hvilket betyr', 'som betyr', 'som følge', ', så'];
@@ -263,7 +273,9 @@ export const OTHER_YEARS: readonly string[] = [
   'tidligere år',
   'neste år',
   'trend',
+  'trenden',
   'utvikling',
+  'utviklingen',
   'fremover',
   'framover',
   'varig',
@@ -273,7 +285,17 @@ export const OTHER_YEARS: readonly string[] = [
 ];
 
 /** note_paraphrase: the missing-document note is its slot, never the model's words. */
-export const NOTE_PARAPHRASES: readonly string[] = ['demoversjon', 'dokumenttall', 'regnskapstall', 'datasettet', 'ikke lastet', 'uten tall'];
+export const NOTE_PARAPHRASES: readonly string[] = [
+  'demoversjon',
+  'demoversjonen',
+  'dokumenttall',
+  'dokumenttallene',
+  'regnskapstall',
+  'regnskapstallene',
+  'datasettet',
+  'ikke lastet',
+  'uten tall',
+];
 
 /** meta_text: words about the text itself, a self-correction or the template. */
 export const META_TEXT: readonly string[] = [
@@ -281,8 +303,13 @@ export const META_TEXT: readonly string[] = [
   'riktig tekst',
   'teksten',
   'beskrivelse',
+  'beskrivelsen',
   'vurdering',
+  'vurderingen',
   'slot',
+  'sloten',
+  'slots',
+  'slotene',
   'json',
   'malen',
   'i stedet',

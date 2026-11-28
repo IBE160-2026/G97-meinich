@@ -254,8 +254,17 @@ describe('other wording (decision 6)', () => {
     ['«Ingen av nøkkeltallene …»', 'Ingen av nøkkeltallene er sterke; driftsmarginen er {{driftsmargin.egen}}.'],
     ['«ingen gap»', 'Driftsmarginen er {{driftsmargin.egen}}, og det er ingen gap.'],
     ['«ingen styrker»', 'Driftsmarginen er {{driftsmargin.egen}}, og det er ingen styrker.'],
+    ['«ingen engangsgap»', 'Driftsmarginen er {{driftsmargin.egen}}, og det er ingen engangsgap i kapital.'],
+    ['«ingen kapitalforskjeller»', 'Driftsmarginen er {{driftsmargin.egen}}, og det er ingen store kapitalforskjeller.'],
+    ['«heller ingen» before «styrker»', 'Driftsmarginen er {{driftsmargin.egen}}, og selskapet har heller ingen tydelige styrker.'],
   ])('absence claims: %s is refused', (_label, template) => {
     expect(check(template)).toEqual(fails('absence_claim'));
+  });
+
+  it('absence claims: the window ends at a clause mark and after sixty characters', () => {
+    expect(check('Driftsmarginen er {{driftsmargin.egen}}, ingen tvil, og gapet er {{driftsmargin.gap}}.')).toEqual(PASS);
+    expect(check(`Driftsmarginen er {{driftsmargin.egen}} og ingen ${'ord '.repeat(16)}gap.`)).toEqual(PASS);
+    expect(check(`Driftsmarginen er {{driftsmargin.egen}} og ingen ${'ord '.repeat(14)}gap.`)).toEqual(fails('absence_claim'));
   });
 
   it.each([
@@ -273,6 +282,10 @@ describe('other wording (decision 6)', () => {
     ['other_years', 'Driftsmarginen er {{driftsmargin.egen}} som i fjor.'],
     ['other_years', 'Driftsmarginen er {{driftsmargin.egen}}, en vedvarende svakhet.'],
     ['note_paraphrase', 'Driftsmarginen er {{driftsmargin.egen}}; dokumentene er uten tall.'],
+    ['note_paraphrase', 'Driftsmarginen er {{driftsmargin.egen}} i demoversjonen.'],
+    ['note_paraphrase', 'Driftsmarginen er {{driftsmargin.egen}}, og regnskapstallene mangler.'],
+    ['other_years', 'Driftsmarginen er {{driftsmargin.egen}}, og trenden er svak.'],
+    ['meta_text', 'Driftsmarginen er {{driftsmargin.egen}}, som sloten viser.'],
     ['meta_text', 'Driftsmarginen er {{driftsmargin.egen}}. Teksten er kort.'],
     ['english_text', 'Driftsmarginen er {{driftsmargin.egen}}, and that is low.'],
     ['literal_better', 'Driftsmarginen er {{driftsmargin.egen}}, et høyere-er-bedre-tall.'],
@@ -311,7 +324,10 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['peers.basis.description_only', 'meta_text', 'beskrivelse'],
     ['peers.reason.intangibles.yes', 'rank_word_outside_slot', 'minst'],
     ['peers.funnel.notApplied', 'causal_phrase', ', så'],
+    ['keyFigures.notInDataset.state', 'note_paraphrase', 'regnskapstallene'],
     ['keyFigures.notInDataset.state', 'note_paraphrase', 'ikke lastet'],
+    ['keyFigures.notInDataset.state', 'note_paraphrase', 'demoversjonen'],
+    ['waterfall.notLoaded', 'note_paraphrase', 'regnskapstallene'],
     ['waterfall.prov.pooled', 'sum_phrase', 'summen'],
     ['waterfall.prov.pooled', 'sum_phrase', 'summen'],
     ['waterfall.prov.rounded', 'sum_phrase', 'til sammen'],
@@ -326,7 +342,9 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['oversikt.capital.none', 'absence_claim', 'ingen kapitalgap'],
     ['oversikt.capital.noGap', 'absence_claim', 'ingen kapitalgap'],
     ['oversikt.strength.kicker', 'rank_word_outside_slot', 'største'],
+    ['oversikt.strength.none', 'absence_claim', 'ingen nøkkeltall'],
     ['about.sources.documents', 'causal_phrase', 'derfor'],
+    ['about.sources.documents', 'note_paraphrase', 'demoversjonen'],
     ['verdi.median.above', 'direction_phrase_outside_slot', 'over medianen'],
     ['verdi.median.isBest', 'causal_phrase', ', så'],
     ['verdi.profit.strength', 'causal_phrase', ', så'],
@@ -339,9 +357,13 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['explanation.rank.3', 'rank_word_outside_slot', 'største'],
     // The legend: «må» in beste's meaning is rewritten in this story's payload task (decision 3).
     ['legend: beste', 'recommending_phrase', 'må'],
+    ['legend: plassering', 'meta_text', 'sloten'],
     ['legend: retning', 'direction_phrase_outside_slot', 'lik medianen'],
     ['legend: retning', 'meta_text', 'teksten'],
+    ['legend: retning', 'meta_text', 'sloten'],
+    ['legend: aar', 'meta_text', 'sloten'],
     ['legend: aar', 'meta_text', 'teksten'],
+    ['legend: antall', 'meta_text', 'sloten'],
     ['legend: antall', 'meta_text', 'teksten'],
     ['legend: mangler.dokument', 'note_paraphrase', 'dokumenttall'],
     ['legend: mangler.dokument', 'note_paraphrase', 'datasettet'],

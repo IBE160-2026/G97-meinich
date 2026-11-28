@@ -21,7 +21,9 @@
 import type { ExplanationAnalysis, PayloadItem } from '../analysis/explanation-payload.ts';
 import type { StoredTemplate } from './figure-test.ts';
 import {
-  ABSENCE_CLAIMS,
+  ABSENCE_OBJECTS,
+  ABSENCE_WINDOW,
+  ABSENCE_WORDS,
   AVERAGE_ALONE,
   AVERAGE_WORDS,
   CAUSAL_PHRASES,
@@ -117,7 +119,11 @@ const DIRECTION_PHRASE_PATTERN = wholeWords(
 );
 const AVERAGE_ALONE_PATTERN = wholeWords(AVERAGE_ALONE);
 const RANK_PATTERN = wholeWords(RANK_WORDS);
-const ABSENCE_PATTERN = wholeWords(ABSENCE_CLAIMS);
+// An absence word, then within the window and the same clause a word an absence object begins.
+const ABSENCE_PATTERN = new RegExp(
+  '(?:' + alternatives(ABSENCE_WORDS) + ')' + /[^.,;:!?]/u.source + '{0,' + String(ABSENCE_WINDOW) + '}?' + '(?:' + alternatives(ABSENCE_OBJECTS) + ')',
+  FLAGS,
+);
 const CAUSAL_PATTERN = wholeWords(CAUSAL_PHRASES);
 const SUM_PATTERN = wholeWords(SUM_PHRASES);
 const OTHER_YEARS_PATTERN = wholeWords(OTHER_YEARS);

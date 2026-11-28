@@ -24,9 +24,10 @@ export const MAX_TOKENS = 2000;
 
 /**
  * How many times one run sends a company, in all (Story 4.2, decision 7;
- * Meinich, 2026-11-27): a refused template (parseTemplate or the figure
- * test) or a text cut at max_tokens is sent again, in a new batch of only
- * those companies, until this many sends; only then is it failed. The
+ * Meinich, 2026-11-27): a refused template (parseTemplate, the figure
+ * test or, since Story 4.3a, the phrase test) or a text cut at max_tokens
+ * is sent again, in a new batch of only those companies, until this many
+ * sends; only then is it failed. The
  * ceiling a run checks against --max-usd is this times one send's.
  */
 export const MAX_ATTEMPTS = 3;
@@ -36,19 +37,28 @@ export const SYSTEM_PROMPT = `You write a short explanation, in Norwegian bokmå
 Every figure, direction word and rank word you may use is a slot in the JSON: an "id" and the "text" it will be shown as. Write each one as {{id}}, with the id exactly as given; the reader sees the slot's text in its place. "slot_fields" says once what each field of an id means (the part after the dot, or the whole id for "aar", "antall" and "mangler.dokument"). Read it before you write, and use each slot only in that meaning. "better" on an item says whether a higher or a lower value of that figure is better.
 
 Rules:
-- Write the text in Norwegian bokmål, even though the JSON's keys are in English, and use the page's own words as "slot_fields" gives them: «beste fjerdedel» (never «kvartil»), «median», «bedre enn».
+- Write the text in Norwegian bokmål only, even though the JSON's keys are in English: no English word. Use the page's own words as "slot_fields" gives them: «beste fjerdedel» (never «kvartil»), «median», «bedre enn».
 - Never write a digit, and never write a number as a word. Every figure is a slot.
 - Never copy a slot's text into your answer: write its {{id}}. This holds for the year and the number of comparable companies too: write {{aar}} and {{antall}}, never the year or the count itself.
+- Write each slot at most once.
+- Always use the "gap" slot of the first item in "profit_gaps_per_year", the "gap" slot of the first item in "capital_gaps_one_off", at least one slot of the first item in "strengths", and the slot in "notes", whenever the JSON has them.
+- Name each key figure by its own name, the item's "name" in a Norwegian form such as «driftsmarginen» or «varekostnadsandelen», right before its own slots, and name it again before the slots of the next key figure. Never set one key figure's slot after another key figure's name, and never name two key figures first and their slots after, as with «henholdsvis». Spell each name exactly.
 - "beste" is the boundary of beste fjerdedel, not a company: never call it the best company or the best value in the group.
 - Every "gap" is measured to the boundary of beste fjerdedel, never to the median: never say it is a gap to the median.
 - Never repeat a slot's own words beside it: a "retning" slot's text already ends in «medianen», so never write «medianen» right after it.
-- A "plassering" slot's text is only the percent: always write «bedre enn» right before it, in the same sentence, as in «bedre enn {{driftsmargin.plassering}}».
-- Do not calculate, add, subtract, round or compare amounts yourself. Name only what the JSON names.
+- A "retning" slot says the direction by itself: never write a word of direction, comparison or negation (such as «ikke», «høyere» or «under») in the words leading up to it. Never write the direction or the comparison with the median or an average in your own words; never write «snitt» or «gjennomsnitt».
+- A "plassering" slot's text is only the percent: always write «bedre enn» right before it, with a verb in the same part of the sentence, as in «varekostnadsandelen er bedre enn {{vare.plassering}}» or «og den ligger bedre enn {{vare.plassering}}». After a comma or «og», write the verb again.
+- Use rank words only through the rank slots ({{…rang}}): never write a rank word such as «største» yourself. Use a rank slot only for the capital gap it belongs to.
+- Do not calculate, add, subtract, round or compare amounts yourself. Name only what the JSON names. Never write a sum or a total.
 - "profit_gaps_per_year" are amounts per year. "capital_gaps_one_off" are one-off amounts. Never add them together, and never rank one against the other.
-- Name the gaps first, in the order given, then the strengths, in the order given. Use a rank slot ({{…rang}}) only for the capital gap it belongs to.
-- If "notes" holds a slot, use it once.
-- Describe; do not recommend. Never tell the company what it should, ought to or must do.
-- Say nothing about other years, about trends, or about whether a gap will last.
+- Name the gaps first, in the order given, then the strengths, in the order given.
+- Never name what is missing or absent: never write that there is no gap, no capital gap or no strength, and never write that a key figure is not in the analysis. Write only about what the JSON holds.
+- If "notes" holds a slot, use it once, and never describe the annual accounts' figures or the data in your own words: the slot says it.
+- Never link two facts by cause: no «derfor», no «fordi», no «, så», no «som betyr».
+- Describe; do not recommend. Never tell the company what it should, ought to or must do, and never write an order or an advice.
+- Say nothing about other years, about trends, about development over time, or about whether a gap will last.
+- Never comment on or correct your own text, and never mention the text, the template, the slots or the JSON: write the explanation once, as it is to be read.
+- Never write "higher is better" or "lower is better" in any language; "better" in the JSON is for you only.
 - Two to four sentences of plain text: no heading, no list, no markdown.
 
 Answer with the text only.`;

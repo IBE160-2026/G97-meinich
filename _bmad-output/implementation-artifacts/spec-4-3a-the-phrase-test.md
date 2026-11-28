@@ -2,7 +2,7 @@
 title: 'Story 4.3a: The phrase test (FR-54)'
 type: 'feature'
 created: '2026-11-28'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: 'ad804bdca913df7cb5b68bb7b23a62f99d24e14a'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -77,6 +77,7 @@ context:
   6. `misspelled_figure_name`
   7. `direction_word_before_slot`
   8. `direction_phrase_outside_slot`
+  8a. `compares_with_boundary` («over» or «under» outside a slot in a sentence that holds a `beste` slot, «grensen» or «beste fjerdedel»; Spec Change Log 2026-11-28, second entry)
   9. `placement_without_verb` (the clause before `{{x.plassering}}` holds none of «er», «gjør», «ligger», «var», «står», «presterer», «plasserer», «kommer», «befinner»)
   10. `rank_word_outside_slot` («størst», «største», «minst», «minste», «viktigste»)
   11. `absence_claim`
@@ -134,6 +135,8 @@ context:
 | Legend | `SLOT_FIELD_MEANINGS` | no «må», no digit | `payload.test.ts` "the legend holds no recommending phrase" |
 | Generation | stored responses: phrase-refused, then good; refused ×3 | stored at attempt 2; failed after 3 with the phrase reason | `test/explain/run.test.ts` "a phrase refusal is sent again, …" |
 | Loader | demo A good; demo A with «bør» | the second withheld, orgnr and reason on stderr, no text | `test/db/seed-explanations.test.ts` "a row with a listed phrase is withheld" |
+| Nothing to explain | a payload with no profit gap, no capital gap and no strength | no call, no row, counted as `nothing_to_explain` in `run.step2.counts` and printed by `--plan`; a sample still draws it | `test/explain/run.test.ts` "sends nothing for a payload with no gap and no strength, writes no row, and counts it"; "a sample draws a company with nothing to explain and counts it, …"; "--plan says how many have nothing to explain" |
+| Boundary comparison | run 234's «… egen verdi ligger over den»; a cost share «under grensen» (lower is better); «under {{x.beste}}»; the boundary named without a comparison | the first three `compares_with_boundary`; the last passes | `test/explanation/phrase-test.test.ts` "the own value compared with the boundary: …" (six cases); `phrase-known-bad.test.ts` (two cases) |
 | Capital sample | `--sample-capital 20` | the first 20 of `sampleOrder` outside the labelled set with a capital gap | `run.test.ts` "a capital sample draws only subjects with a capital gap, in sampleOrder" |
 
 </frozen-after-approval>
@@ -210,12 +213,21 @@ context:
 
 **Known false refusal.** «bedre enn {{driftsmargin.plassering}} henholdsvis {{totalkapitalrentabilitet.plassering}}» is refused as `wrong_figure_name`. It stays: it errs towards refusing, not letting through (Spec Change Log, point 2).
 
+**Known, not refused** (Meinich, 2026-11-28, after sample run 234):
+- «Driftsmarginen ville øke driftsresultatet med {{driftsmargin.gap}}»: a margin does not raise a result; the reading of 30 texts in Story 5.5 looks for it (`deferred-work.md`).
+- «Leverandørgjeldsdagene er … og ligger …, bedre enn {{lgd.plassering}}» is refused as `placement_without_verb`, although it reads well: a false refusal that errs towards refusing.
+
 ## Spec Change Log
 
 - **2026-11-28, Meinich (approval of the spec):**
   1. **The line-break rule is dropped.** It was the sole hit once in the 94 templates, and that hit was a false refusal. Self-corrections are caught by `slot_used_twice` and `meta_text`. The other wording rules in Boundaries stay: slot twice, rank word, meta, English, «høyere-er-bedre» and placement without a verb.
   2. **The false `wrong_figure_name` refusal of «… henholdsvis …» stays**, recorded as known in Design Notes. The prompt says each key figure is named right before its own slot.
   3. **At most two rounds of prompt changes per sample** (decision 9). If the thresholds still fail after that, stop and report before anything more changes. Each run stops at `--plan` until Meinich's yes to its ceiling.
+- **2026-11-28, Meinich (after sample run 234, run.step2 id 234: 15 of 20 on the first attempt, 19 stored):**
+  1. **Rules before model:** a payload with no profit gap, no capital gap and no strength is sent nothing, gets no row and is counted as `nothing_to_explain` (run 234 stored a text that was only `{{mangler.dokument}}`). A sample still draws it, so the same 20 stay the same companies (the BMAD session's choice). What the card shows for such a company is Story 4.4's (epics.md, Story 4.4).
+  2. **The model never compares the own value with the boundary:** `compares_with_boundary`, a new phrase reason after `direction_phrase_outside_slot`. Measured before use: 11 of the 94 templates of 4.1 hit, each a comparison with the boundary (or a median phrase beside it), all already refused; 1 of the 19 stored of run 234, that sentence; no good text. The legend's `beste` meaning drops «grensen kan ligge under selskapets egen verdi … kan den ligge over» (Story 4.1's wording, which invited the comparison) for «Sammenlign aldri selskapets egen verdi med grensen i egne ord»; the prompt says the same.
+  3. **Known, not refused:** the two cases in Design Notes.
+  4. **Rounds:** these code changes and the prompt change in `d02bcd8` together are round 1 for the same 20; one round is left.
 
 ## Review Triage Log
 

@@ -392,3 +392,8 @@
   owner: Story 5.5, which lifts `WHERE false` (review of PR #93, Review Triage Log P2).
   summary: `loadExplanations` in `scripts/seed-load.ts` does not read the `sample` column. A `sample = true` row in `explanation.csv` that passes the figure test would be inserted, although Story 4.1 decided that sample rows never reach the seed and Story 4.4's card reads only `not sample`. No risk while `pnpm seed:export` writes `WHERE false`. When 5.5 lifts it, the loader, the last guard (AD-16), withholds a sample row with its own reason on stderr or refuses the load, with a test that builds the row in memory as `test/db/seed-explanations.test.ts` does.
   evidence: `scripts/seed-load.ts` on `860d36f` (the insert at line 213 reads the record as written); PR #93 review, https://github.com/IBE160-2026/G97-meinich/pull/93#pullrequestreview-6099566316.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
+  owner: Story 5.5, in its reading of 30 stored explanations (Meinich, 2026-11-28, after sample run 234).
+  summary: A wording the phrase test does not refuse: «Driftsmarginen ville øke driftsresultatet med {{driftsmargin.gap}}» (a margin does not raise a result; the gap is what the result would gain if the margin reached the boundary). 5.5's reading looks for it, and for the like, and decides whether a phrase is added to `src/explanation/phrases.ts`, under the guard against false refusals.
+  evidence: Sample run 234 (run.step2 id 234, local database, 2026-11-28): one stored template of 19. The templates are in `.local/` only. Totals only.

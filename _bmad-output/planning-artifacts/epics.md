@@ -2481,7 +2481,7 @@ So that the explanation card has a text for each company, or a recorded reason w
 
 **Given** the figure test (Story 4.2) and the phrase test (Story 4.3a) in place
 **When** `pnpm explain` runs over every 62.100 company (moved here from Story 4.1, Meinich 2026-11-27)
-**Then** every 62.100 company has a stored explanation for its default peer group, a failure written to step 2's run record, or a count under its `EmptyReason` there
+**Then** every 62.100 company has a stored explanation for its default peer group, a failure written to step 2's run record, a count under its `EmptyReason` there, or a count under `nothing_to_explain` when its default analysis names no gap and no strength (Story 4.3a, Meinich 2026-11-28)
 
 ### Story 4.4: The explanation card
 
@@ -2502,6 +2502,7 @@ So that I understand what the numbers mean without reading every row.
 **Given** a stored explanation whose digest does not match, or no stored explanation
 **When** Oversikt renders
 **Then** the card reads "Det finnes ingen lagret forklaring for dette selskapet." and nothing is generated
+**And** a company whose default analysis names no gap and no strength has no stored explanation by rule (Story 4.3a, `nothing_to_explain`; Meinich, 2026-11-28): the card shows this same state unless Story 4.4 decides a wording of its own for it
 
 **Given** an adjusted peer group (any exclusion or a widened band)
 **When** Oversikt renders

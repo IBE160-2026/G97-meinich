@@ -811,6 +811,7 @@ The product presents written explanation of the computed analysis.
 - Every figure in the text links back to its calculation.
 - **Stage split:** v1 shows stored text — generated in the batch job, or in test mode read from the stored output for the seed companies' default peer groups (FR-73). Regeneration for an adjusted group needs a live model call and an account, so it is stage 2.
 - Text is generated and cached for the **default** peer group only, so an ordinary visit never triggers a model call.
+- A company whose default analysis names no gap and no strength gets no text and no model call; a stored text of a company that no longer gets one is set to failed, so it is never shown. What the explanation card shows for such a company is decided with the card.
 - **In v1 an adjusted peer group hides the explanation** and shows *"Forklaringen gjelder standard peer-gruppe. Tilbakestill for å se den."* with an action that restores the default group, rather than showing text written for a group that is not on screen. The explanation is therefore only ever shown beside the figures it describes, which keeps "every figure in the text links back to its calculation" true. In v1 that is the only behaviour for an adjusted group.
 - From stage 2, a signed-in user can regenerate the explanation for an adjusted group through a rate-limited action. This is the second of exactly two model calls a user request may trigger (FR-20).
 - An anonymous session never triggers generation of explanatory text by any route, adjusted group or not.
@@ -836,7 +837,8 @@ Generated text describes what the figures show and does not prescribe action.
 
 **Consequences (testable):**
 - A list of recommending and imperative phrases (for example "bør", "anbefaler", "må redusere") lives in one reviewable file in the repository.
-- The text names the right thing: the name written before a figure's slot is that figure's own, so the right number is never set against the wrong key figure, and a word before a direction slot («høyere», «lavere», «ikke») does not contradict it.
+- The text names the right thing: the governing name of a figure's slot — the last name before it, or the first after it in its sentence — is that figure's own, so the right number is never set against the wrong key figure; a part of the working capital (kundefordringsdager, leverandørgjeldsdager) is read as the total only in an aside, set off by commas or a parenthesis, right after the total's name; and a word before a direction slot («høyere», «lavere», «ikke») does not contradict it.
+- The same check also requires every capital gap with its rank, the rank right after its own gap and never among the companies, no comparison of the own value with the boundary of beste fjerdedel in words, and no «med engang» for a one-off amount.
 - It is checked at generation: a hit means the explanation is regenerated.
 - It is checked again at seed load: a hit means the explanation is withheld and reported, never shown.
 - Before the demo seed is published, 30 random stored explanations are read by a person and the result is recorded in `docs/ai-sessions/`; any recommending phrasing the list missed is added to it.

@@ -2,6 +2,8 @@
 // reads against the local Postgres (Story 4.1). Every write rolls back,
 // with invented companies; the reads are the loaded demo seed's, as
 // `reader`, through the request path's own functions.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
 import { postgresStore } from '../../scripts/explain.ts';
@@ -14,7 +16,7 @@ import { t } from '../../src/messages/index.ts';
 import { apiOnlySubject, seedInput } from '../explain/seed-analysis.ts';
 import { defaultAnalysis } from '../../src/analysis/explanation-payload.ts';
 import { narrow } from '../narrow.ts';
-import { setting, supabaseDbUrl } from './db-env.ts';
+import { root, setting, supabaseDbUrl } from './db-env.ts';
 
 const readerUrl = setting('READER_DATABASE_URL');
 if (readerUrl === undefined) throw new Error('READER_DATABASE_URL is not set; run `pnpm db:roles`');
@@ -61,10 +63,23 @@ function row(status: 'explained' | 'failed' | 'pending', overrides: Record<strin
     model_id: 'claude-haiku-5-5',
     dataset: 'demo',
     sample: false,
-    batch_id: status === 'pending' ? 'b' : null,
-    generated_at: new Date('2026-11-27T12:00:00Z'),
+    batch_id: status === 'failed' ? null : 'b',
+    generated_at: new Date('2026-11-29T12:00:00Z'),
     ...overrides,
   };
+}
+
+// Story 4.3b: the migration's guard, read from the file between its fixed markers.
+const WRITE_RULE_MIGRATION = path.join(root, 'supabase', 'migrations', '20261129120000_explanation_write_rule.sql');
+const GUARD_START = '-- guard: no pending row';
+const GUARD_END = '-- end guard';
+
+function migrationGuard(): string {
+  const text = readFileSync(WRITE_RULE_MIGRATION, 'utf8');
+  const start = text.indexOf(GUARD_START);
+  const end = text.indexOf(GUARD_END);
+  if (start < 0 || end < start) throw new Error(`${WRITE_RULE_MIGRATION}: the markers «${GUARD_START}» … «${GUARD_END}» are missing`);
+  return text.slice(start + GUARD_START.length, end);
 }
 
 describe('the table', () => {
@@ -81,13 +96,48 @@ describe('the table', () => {
   it.each([
     ['an explained row without a text', row('explained', { template: null, slot_ids: null })],
     ['a failed row with a text', row('failed', { template: 'Tekst.', slot_ids: [] })],
-    ['a pending row without its batch', row('pending', { batch_id: null })],
+    // Story 4.3b: no pending status, and an explained row keeps its batch.
+    ['a pending row', row('pending')],
+    ['an explained row without its batch', row('explained', { batch_id: null })],
     ['a dataset that is not one', row('failed', { dataset: 'test' })],
     ['a digest that is not one', row('failed', { analysis_digest: 'x' })],
   ])('refuses %s', async (_label, values) => {
     await rolledBack(async (tx) => {
       await company(tx, AS);
       await expect(tx.savepoint((sp) => sp`insert into register.explanation ${sp(values)}`)).rejects.toThrow(/check/);
+    });
+  });
+});
+
+describe('the key and the migration (Story 4.3b)', () => {
+  it('a sample row and a full-run row of the same company stand side by side; a second of either is refused', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      await tx`insert into register.explanation ${tx(row('explained'))}`;
+      await tx`insert into register.explanation ${tx(row('failed', { sample: true }))}`;
+      expect(await tx`select sample from register.explanation where orgnr = ${AS} order by sample`).toEqual([{ sample: false }, { sample: true }]);
+      await expect(tx.savepoint((sp) => sp`insert into register.explanation ${sp(row('failed'))}`)).rejects.toThrow(/explanation_pkey/);
+    });
+  });
+
+  it('an explained row written before 2026-11-29 may lack its batch (the 39 sample rows of runs 234-252)', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      await tx`insert into register.explanation ${tx(row('explained', { sample: true, batch_id: null, generated_at: new Date('2026-11-28T21:01:53Z') }))}`;
+      expect(await tx`select 1 from register.explanation where orgnr = ${AS}`).toHaveLength(1);
+    });
+  });
+
+  it('the migration refuses while a pending row exists', async () => {
+    const guard = migrationGuard();
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      // With no pending row the guard passes: it refuses only the state it names.
+      await tx.savepoint((sp) => sp.unsafe(guard));
+      // The table as it was before the migration allowed it: a pending row, with its batch.
+      await tx`alter table register.explanation drop constraint explanation_status_check`;
+      await tx`insert into register.explanation ${tx(row('pending'))}`;
+      await expect(tx.savepoint((sp) => sp.unsafe(guard))).rejects.toThrow(/holds a pending row/);
     });
   });
 });

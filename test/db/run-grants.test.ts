@@ -20,7 +20,7 @@ const WRITES = ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'] as const;
 const ALL_TABLE_PRIVILEGES = ['SELECT', ...WRITES, 'REFERENCES', 'TRIGGER'] as const;
 const API_ROLES = ['anon', 'authenticated', 'service_role'] as const;
 /** Each table's one writer; the other batch role holds nothing on it. */
-const WRITER: Record<string, 'ingest' | 'derive'> = { 'run.step1': 'ingest', 'run.step2': 'derive' };
+const WRITER: Record<string, 'ingest' | 'derive'> = { 'run.step1': 'ingest', 'run.step2': 'derive', 'run.explain_batch': 'derive' };
 const writerOf = (name: string): 'ingest' | 'derive' => {
   const writer = WRITER[name];
   if (writer === undefined) throw new Error(`no writer declared for ${name}`);

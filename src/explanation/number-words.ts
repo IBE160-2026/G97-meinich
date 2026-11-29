@@ -80,6 +80,13 @@ export const NUMBER_WORDS: readonly string[] = [
   'kvart',
   'hundrevis',
   'tusenvis',
+  // Review R18 (Story 4.3a): inflections that passed. The genitives «tredjedels» and «fjerdedels» («en
+  // fjerdedels margin»), «halvdelen» (half of), «trippel» (three times) and the definite «dusinet».
+  'tredjedels',
+  'fjerdedels',
+  'halvdelen',
+  'trippel',
+  'dusinet',
 ];
 
 /**

@@ -295,6 +295,17 @@ describe('compound and inflected number words (decision 13)', () => {
     expect(check(template)).toEqual(fails('number_word'));
   });
 
+  // Review R18: inflections that passed before they were listed.
+  it.each([
+    ['«tredjedels»', 'En tredjedels andel av gruppen ligger over {{driftsmargin.median}}.'],
+    ['«fjerdedels»', 'Selskapet har en fjerdedels margin av {{driftsmargin.beste}}.'],
+    ['«halvdelen»', 'Halvdelen av gruppen ligger over {{driftsmargin.median}}.'],
+    ['«trippel»', 'Gapet er en trippel av {{lgd.gap}}.'],
+    ['«dusinet»', 'Dusinet av selskaper ligger over {{driftsmargin.median}}.'],
+  ])('number words of review R18: %s is refused', (_label, template) => {
+    expect(check(template)).toEqual(fails('number_word'));
+  });
+
   // «tredel» and «tredeler» are also refused through the suffix rule (tre + del, tre + deler), so their cases above
   // pass without the entries; the decision lists them as words, and this holds them in the list.
   it('number words of PR #93: the nine new words are listed', () => {

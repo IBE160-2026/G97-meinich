@@ -9,6 +9,7 @@
 //   pnpm explain --plan --all
 //   pnpm explain --plan --sample-capital 20       the first 20 of the sample order with a capital gap (Story 4.3a)
 //   pnpm explain --sample 20 --max-usd 0.05       a real run; needs the key and Meinich's yes to the ceiling
+//   pnpm explain --all --retry-failed --max-usd 20 also sends the rows that failed under the same digest, model and prompt
 //
 // A real run refuses when its ceiling over all MAX_ATTEMPTS attempts
 // (scripts/explain/request.ts) is above --max-usd; --plan prints that
@@ -41,18 +42,22 @@ import { setting } from './run-ingest.ts';
 
 const WRITE_CHUNK = 1000;
 
-export type Args = { readonly plan: boolean; readonly selection: Selection; readonly maxUsd: Decimal | null };
+export type Args = { readonly plan: boolean; readonly selection: Selection; readonly maxUsd: Decimal | null; readonly retryFailed: boolean };
 
 /** The arguments, or a Refusal naming what is wrong. */
 export function parseArgs(argv: readonly string[]): Args {
   let plan = false;
+  let retryFailed = false;
   let sample: Selection | null = null;
   let given = 0;
   let maxUsd: Decimal | null = null;
   for (let at = 0; at < argv.length; at += 1) {
     const arg = argv[at];
     if (arg === '--plan') plan = true;
-    else if (arg === '--all') {
+    else if (arg === '--retry-failed') {
+      if (retryFailed) throw new Refusal('--retry-failed is given twice');
+      retryFailed = true;
+    } else if (arg === '--all') {
       given += 1;
     } else if (arg === '--sample' || arg === '--sample-capital') {
       at += 1;
@@ -68,7 +73,7 @@ export function parseArgs(argv: readonly string[]): Args {
   if (given !== 1) throw new Refusal('give exactly one of --sample <n>, --sample-capital <n> and --all');
   if (!plan && maxUsd === null) throw new Refusal('a real run needs --max-usd; see the cost with --plan');
   // Exactly one was given: a sample's or capital sample's selection, or else --all.
-  return { plan, selection: sample ?? { kind: 'all' }, maxUsd };
+  return { plan, selection: sample ?? { kind: 'all' }, maxUsd, retryFailed };
 }
 
 type Compute = typeof import('./explain-compute.ts');
@@ -187,7 +192,7 @@ export async function main(root: string, argv: readonly string[]): Promise<numbe
     const args = parseArgs(argv);
     compute = await loadCompute(root);
     const store = postgresStore(sql, compute);
-    const options: Options = { selection: args.selection, labelled: () => readLabelled(root) };
+    const options: Options = { selection: args.selection, retryFailed: args.retryFailed, labelled: () => readLabelled(root) };
     if (args.plan) {
       process.stdout.write(`${(await planLines(store, options)).join('\n')}\n`);
       return 0;

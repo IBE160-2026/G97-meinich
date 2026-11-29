@@ -366,6 +366,62 @@ describe('a run', () => {
     expect(rows.get(GOOD)?.template).toBe('Driftsmarginen er {{driftsmargin.egen}}.');
   });
 
+  it.each([
+    ['not sent, counted and printed by --plan', false],
+    ['sent with --retry-failed', true],
+  ] as const)('a failed row is not sent again unless asked: %s', async (_label, retryFailed) => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
+    rows.set(GOOD, storedRow(GOOD, 'failed'));
+    const options: Options = { ...ALL, retryFailed };
+    const lines = await planLines(store, options, () => AT);
+    expect(lines).toContain(`  would send ${retryFailed ? 1 : 0}; unchanged 0; pending 0`);
+    expect(lines).toContain(
+      `  failed under the same digest, model and prompt, not sent again${retryFailed ? '' : ' (--retry-failed sends them)'}: ${retryFailed ? 0 : 1}`,
+    );
+    const model = storedResponses(RESPONSES);
+    await runExplain(deps(store, () => model), options, CAP);
+    expect(model.submitted.flat().map((request) => request.orgnr)).toEqual(retryFailed ? [GOOD] : []);
+    expect(runs[1]?.counts).toMatchObject({ failed_unchanged: retryFailed ? 0 : 1, sent: retryFailed ? 1 : 0 });
+    expect(rows.get(GOOD)?.status).toBe(retryFailed ? 'explained' : 'failed');
+  });
+
+  it('a failed row under another digest, model or prompt is sent again without being asked', async () => {
+    const { store, rows } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining(), [UNKNOWN]: explaining() });
+    rows.set(GOOD, storedRow(GOOD, 'failed', { analysis_digest: '0'.repeat(64) }));
+    rows.set(DIGIT, storedRow(DIGIT, 'failed', { model_id: 'claude-other' }));
+    rows.set(UNKNOWN, storedRow(UNKNOWN, 'failed', { prompt_hash: '0'.repeat(64) }));
+    const model = storedResponses(RESPONSES);
+    await runExplain(deps(store, () => model), ALL, CAP);
+    expect(model.submitted[0]?.map((request) => request.orgnr)).toEqual([GOOD, DIGIT, UNKNOWN]);
+  });
+
+  it('every subject is in exactly one count, and the counts sum to subjects', async () => {
+    const nothing: ExplanationAnalysis = { ...demoA, payload: { ...demoA.payload, profit_gaps_per_year: [], capital_gaps_one_off: [], strengths: [] } };
+    const [UNCHANGED, FAILED_UNCHANGED, NOTHING, EMPTY, NONE] = ['100000030', '100000031', '100000032', '100000033', '100000034'];
+    const { store, rows, runs } = fakeStore({
+      [GOOD]: explaining(),
+      [DIGIT]: explaining(),
+      [UNCHANGED]: explaining(),
+      [FAILED_UNCHANGED]: explaining(),
+      [NOTHING]: explaining(nothing),
+      [EMPTY]: { kind: 'empty', reason: 'subject_no_revenue' },
+      [NONE]: { kind: 'no_peer_group' },
+    });
+    rows.set(UNCHANGED, storedRow(UNCHANGED, 'explained'));
+    rows.set(FAILED_UNCHANGED, storedRow(FAILED_UNCHANGED, 'failed'));
+    await runExplain(deps(store, () => storedResponses(RESPONSES)), ALL, CAP);
+    const counts = runs[0]?.counts;
+    if (counts === undefined) throw new Error('the run wrote no counts');
+    expect(counts).toMatchObject({ subjects: 7, explained: 1, failed: 1, unchanged: 1, failed_unchanged: 1, nothing_to_explain: 1, no_peer_group: 1 });
+    expect(counts.empty).toEqual({ subject_no_revenue: 1 });
+    const failedOrgnrs = new Set((runs[0]?.failures ?? []).map((failure) => failure.orgnr));
+    expect(failedOrgnrs).toEqual(new Set([DIGIT]));
+    const empty = Object.values(counts.empty).reduce((sum, n) => sum + n, 0);
+    expect(
+      counts.explained + failedOrgnrs.size + counts.unchanged + counts.failed_unchanged + empty + counts.nothing_to_explain + counts.no_peer_group + counts.without_capital_gap,
+    ).toBe(counts.subjects);
+  });
+
   it("a sample's explained row is sent again by a full run, and stays beside the full run's", async () => {
     const { store, rows, sampleRows, runs } = fakeStore({ [GOOD]: explaining() });
     const sampled = storedRow(GOOD, 'explained', { sample: true });
@@ -517,6 +573,14 @@ describe('the key', () => {
     expect(written).not.toContain('sk-ant');
   });
 
+  it('--retry-failed is a flag beside the selection, given at most once', () => {
+    expect(parseArgs(['--plan', '--all'])).toMatchObject({ retryFailed: false });
+    expect(parseArgs(['--plan', '--all', '--retry-failed'])).toMatchObject({ plan: true, selection: { kind: 'all' }, retryFailed: true });
+    expect(parseArgs(['--retry-failed', '--sample', '20', '--max-usd', '0.05'])).toMatchObject({ selection: { kind: 'sample', size: 20 }, retryFailed: true });
+    expect(() => parseArgs(['--plan', '--all', '--retry-failed', '--retry-failed'])).toThrow(/--retry-failed is given twice/);
+    expect(() => parseArgs(['--plan', '--retry-failed'])).toThrow(/exactly one/);
+  });
+
   it('a real run needs --max-usd; --plan does not', () => {
     expect(() => parseArgs(['--sample', '20'])).toThrow(/--max-usd/);
     expect(parseArgs(['--plan', '--sample', '20'])).toMatchObject({ plan: true, selection: { kind: 'sample', size: 20 } });
@@ -525,7 +589,7 @@ describe('the key', () => {
 
   // Story 4.3a, decision 9: a third selection.
   it('takes exactly one of --sample, --sample-capital and --all', () => {
-    expect(parseArgs(['--plan', '--sample-capital', '20'])).toEqual({ plan: true, selection: { kind: 'sample_capital', size: 20 }, maxUsd: null });
+    expect(parseArgs(['--plan', '--sample-capital', '20'])).toEqual({ plan: true, selection: { kind: 'sample_capital', size: 20 }, maxUsd: null, retryFailed: false });
     expect(parseArgs(['--sample-capital', '20', '--max-usd', '0.05'])).toMatchObject({ plan: false, selection: { kind: 'sample_capital', size: 20 } });
     expect(parseArgs(['--plan', '--all'])).toMatchObject({ selection: { kind: 'all' } });
     expect(() => parseArgs(['--sample-capital', '20'])).toThrow(/--max-usd/);
@@ -764,8 +828,27 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     const oneSendLines = lines.filter((line) => line.startsWith('  ceiling of one send (max_tokens on every request):'));
     expect(oneSendLines).toHaveLength(1);
     expect(oneSendLines[0]?.endsWith(dollars(oneSend))).toBe(true);
-    expect(lines).toContain(`  ceiling over all 3 attempts, checked against --max-usd: ${dollars(oneSend.mul(MAX_ATTEMPTS))}`);
+    expect(lines).toContain(
+      `  ceiling over all 3 attempts, checked against --max-usd: ${dollars(oneSend.mul(MAX_ATTEMPTS))}; measured central of one send beside it: ${dollars(costPlan([demoA]).central.usd)}`,
+    );
     expect(runs[0]?.counts).toMatchObject({ plan: true, sent: 0, attempts: [] });
+  });
+
+  it('--plan prints the measured central estimate beside the ceiling', async () => {
+    // Demo A names capital gaps; the payload without them is the other kind.
+    const plain: ExplanationAnalysis = { ...demoA, payload: { ...demoA.payload, capital_gaps_one_off: [] } };
+    expect(demoA.payload.capital_gaps_one_off).not.toHaveLength(0);
+    const { store } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining(plain), [UNKNOWN]: explaining(plain) });
+    const lines = await planLines(store, ALL, () => AT);
+    // Measured per answer at checkpoint 1: 3 634 in and 1 244 out with a capital gap, 2 930 and 582 without.
+    const inTokens = 3634 + 2 * 2930;
+    const outTokens = 1244 + 2 * 582;
+    const usd = new Decimal(inTokens).mul('0.05').add(new Decimal(outTokens).mul('0.25')).div(1_000_000);
+    expect(lines).toContain(
+      `  central, measured per answer by payload kind (1 with a capital gap, 2 without): ${new Decimal(inTokens).div(1_000_000).toFixed(4)} M in, ${new Decimal(outTokens).div(1_000_000).toFixed(4)} M out, ${dollars(usd)}`,
+    );
+    const ceiling = costPlan([demoA, plain, plain]).ceiling.usd.mul(MAX_ATTEMPTS);
+    expect(lines).toContain(`  ceiling over all 3 attempts, checked against --max-usd: ${dollars(ceiling)}; measured central of one send beside it: ${dollars(usd)}`);
   });
 });
 
@@ -1092,7 +1175,7 @@ describe('batch recovery (Story 4.3b: R16, R17, decision 5)', () => {
     const lost = fakeStore({ [GOOD]: explaining() });
     leftBatch(lost.batches, [request(GOOD)]);
     const plan = await planLines(lost.store, ALL, () => AT);
-    expect(plan).toContain(`  ceiling over all 3 attempts, checked against --max-usd: $${oneSend.mul(MAX_ATTEMPTS).toFixed(4)}`);
+    expect(plan.filter((line) => line.startsWith(`  ceiling over all 3 attempts, checked against --max-usd: $${oneSend.mul(MAX_ATTEMPTS).toFixed(4)};`))).toHaveLength(1);
     expect(plan).toContain('  would send 0; unchanged 0; pending 1');
     const lostModel = storedResponses(RESPONSES, { 'left-batch': { reason: 'not_found', at: 'ended' } });
     expect(await runExplain(deps(lost.store, () => lostModel), ALL, oneSend.mul(MAX_ATTEMPTS))).toBe(0);

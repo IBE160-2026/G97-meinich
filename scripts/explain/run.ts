@@ -153,6 +153,8 @@ const isSample = (selection: Selection): selection is Exclude<Selection, { reado
 
 export type Options = {
   readonly selection: Selection;
+  /** Send again the companies whose row failed under the same digest, model and prompt (Story 4.3b, `--retry-failed`). */
+  readonly retryFailed?: boolean;
   /** The labelled set's orgnrs; read only for a sample, which must not draw blind. */
   readonly labelled: () => ReadonlySet<string>;
 };
@@ -182,6 +184,8 @@ export type Counts = {
   /** Failed rows by reason: a refused template's or the response's. */
   failure_reasons: Record<string, number>;
   unchanged: number;
+  /** Failed under the same digest, model and prompt, not sent again (`--retry-failed` sends them). */
+  failed_unchanged: number;
   /** Companies in an uncollected batch of this run's own `sample` value: resumed, never also sent new (decision 5). */
   pending: number;
   /** Batches the API no longer knows or holds the results of, recorded lost in run.explain_batch (R16); their companies are sent again. */
@@ -209,6 +213,7 @@ const emptyCounts = (plan: boolean): Counts => ({
   failed: 0,
   failure_reasons: {},
   unchanged: 0,
+  failed_unchanged: 0,
   pending: 0,
   lost_batches: 0,
   input_tokens: 0,
@@ -299,8 +304,9 @@ async function workOf(store: Store, options: Options, counts: Counts) {
   const resumedOrgnrs = new Set(
     [...pending.values()].flatMap((batch) => [...batch.items].filter(([, item]) => item.sample === sample).map(([orgnr]) => orgnr)),
   );
-  const work = decideWork(items, own, resumedOrgnrs, { ...PROMPT });
+  const work = decideWork(items, own, resumedOrgnrs, { ...PROMPT, retryFailed: options.retryFailed === true });
   counts.unchanged = work.unchanged;
+  counts.failed_unchanged = work.failedUnchanged;
   counts.pending = work.pending;
   counts.wording = wordingCounts(work.send.map((item) => item.analysis));
   // A resumed company may be sent again in this run: after a refusal, an expired request or a lost batch.
@@ -321,7 +327,7 @@ async function workOf(store: Store, options: Options, counts: Counts) {
 
 const millions = (n: number) => new Decimal(n).div(1_000_000).toFixed(4);
 const dollars = (amount: Decimal) => `$${amount.toFixed(4)}`;
-const planLine = (name: string, estimate: CostPlan['central']) =>
+const planLine = (name: string, estimate: CostPlan['high']) =>
   `  ${name}: ${millions(estimate.inputTokens)} M in, ${millions(estimate.outputTokens)} M out, ${dollars(estimate.usd)}`;
 const tally = (counts: Record<string, number>) =>
   Object.keys(counts).length === 0 ? 'none' : Object.entries(counts).map(([key, n]) => `${key} ${n}`).join(', ');
@@ -359,10 +365,14 @@ export async function planLines(store: Store, options: Options, now: () => Date 
       `  nothing to explain (no gap and no strength), no call: ${counts.nothing_to_explain}`,
       `  stale rows a run would set to failed: ${tally(counts.stale_failed)}`,
       `  would send ${work.send.length}; unchanged ${work.unchanged}; pending ${work.pending}`,
-      planLine('central', plan.central),
+      `  failed under the same digest, model and prompt, not sent again${options.retryFailed === true ? '' : ' (--retry-failed sends them)'}: ${work.failedUnchanged}`,
+      planLine(
+        `central, measured per answer by payload kind (${plan.central.capital} with a capital gap, ${work.send.length - plan.central.capital} without)`,
+        plan.central,
+      ),
       planLine('high', plan.high),
       planLine('ceiling of one send (max_tokens on every request)', oneSend),
-      `  ceiling over all ${MAX_ATTEMPTS} attempts, checked against --max-usd: ${dollars(allAttempts)}`,
+      `  ceiling over all ${MAX_ATTEMPTS} attempts, checked against --max-usd: ${dollars(allAttempts)}; measured central of one send beside it: ${dollars(plan.central.usd)}`,
       `  direction words: ${words(counts.wording.direction)}`,
       `  rank words: ${words(counts.wording.rank)}`,
     ];
@@ -670,7 +680,7 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
       next = [];
     }
     log(
-      `explain: sent ${counts.sent} (per attempt ${counts.attempts.join(', ')}); explained ${counts.explained}; failed ${counts.failed} (${tally(counts.failure_reasons)}); unchanged ${counts.unchanged}`,
+      `explain: sent ${counts.sent} (per attempt ${counts.attempts.join(', ')}); explained ${counts.explained}; failed ${counts.failed} (${tally(counts.failure_reasons)}); unchanged ${counts.unchanged}; failed, not sent again ${counts.failed_unchanged}`,
     );
     log(`explain: ${counts.input_tokens} tokens in, ${counts.output_tokens} tokens out, thinking included`);
     // A sample's report shows a few texts as a reader would see them; never its orgnrs.

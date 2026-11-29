@@ -179,7 +179,7 @@ export const FIGURE_NAMES: Readonly<Record<NamedFigure, readonly string[]>> = {
     'omløpshastigheten',
     'omløpshastighetens',
     'omløpshastighet',
-    // Story 4.3b, P3: the plural, which the model wrote before an oml slot.
+    // Story 4.3b, P3 of PR #96: a correct form that misspelled_figure_name refused as a misspelling.
     'omløpshastigheter',
     'omløpshastigheten på driftseiendelene',
     'omløpshastigheten på driftseiendeler',
@@ -195,7 +195,7 @@ export const FIGURE_NAMES: Readonly<Record<NamedFigure, readonly string[]>> = {
     'totalkapitalrentabilitetens',
     'rentabiliteten på totalkapitalen',
   ],
-  // Story 4.3b, P3: «egenkapitalandelene» and «kontantandelene», the definite plurals.
+  // Story 4.3b, P3 of PR #96: «egenkapitalandelene» and «kontantandelene», correct forms refused as misspellings.
   egenkapitalandel: ['egenkapitalandel', 'egenkapitalandelen', 'egenkapitalandelens', 'egenkapitalandeler', 'egenkapitalandelene'],
   kontant: ['kontantandel', 'kontantandelen', 'kontantandelens', 'kontantandeler', 'kontantandelene'],
   vekst: ['omsetningsvekst', 'omsetningsveksten', 'omsetningsvekstens', 'veksten i omsetningen'],

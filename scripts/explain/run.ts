@@ -12,12 +12,17 @@
 //   gets no row either: it is counted as `nothing_to_explain` (Meinich,
 //   2026-11-28, rules before model). A sample still draws it, so the same
 //   draw stays the same companies.
-// - A stored explained or pending row of a company that now gets no text
-//   (nothing to explain, an empty group, no peer group; in an --all run, a
-//   company no longer a covered AS, `not_covered`) is set to failed with
-//   that reason, before anything is sent and with no model call, and counted
+// - Rows are keyed (orgnr, sample), and a run reads, fails and counts only
+//   rows of its own `sample` value (Story 4.3b, R12): a sample run never
+//   touches a full run's row. A failed row never replaces an explained one
+//   (the store's write rule, R13).
+// - A stored explained row of a company that now gets no text (nothing to
+//   explain, an empty group, no peer group; in an --all run, a company no
+//   longer a covered AS, `not_covered`) is set to failed with that reason,
+//   before anything is sent and with no model call, and counted
 //   (`stale_failed`); --plan counts it and writes nothing (Meinich,
-//   2026-11-28, after sample run 237).
+//   2026-11-28, after sample run 237). It is the one exception to the write
+//   rule.
 // - A sample is drawn outside the labelled set, by a digest, until it holds
 //   `size` subjects with a peer group; its rows are marked `sample`. A
 //   capital sample (`--sample-capital`, Story 4.3a decision 9) is drawn the
@@ -29,18 +34,34 @@
 //   input, MAX_TOKENS of output on every request) above --max-usd refuses
 //   with nothing sent, checked once before the first request (Story 4.2,
 //   decision 7). One send covers every company the run may send: the new
-//   work and the companies of a batch an interrupted run left pending. The
-//   model is reached only after that check, through the injected factory,
-//   which throws without a key.
+//   work and the companies of a batch an interrupted run left uncollected,
+//   each once (decision 5). The model is reached only after that check,
+//   through the injected factory, which throws without a key.
+// - Each batch is recorded in run.explain_batch right after its submit,
+//   before the wait (R17); no row is written while it runs. Its rows keep its
+//   id and are written in one transaction with its `collected_at` (P4). A
+//   batch left uncollected by an interrupted run, of this run's own `sample`
+//   value, is collected first, as attempt 1; its companies are never also
+//   sent new (decision 5). A batch the API no longer knows or holds the
+//   results of is recorded lost with its reason and its companies are sent
+//   again in this run (R16).
+// - A failed row under the same digest, model and prompt is not sent again,
+//   only counted (`failed_unchanged`), unless `--retry-failed` (P3).
 // - A response is stored only as a template that `parseTemplate` accepts
 //   and the figure test (src/explanation/figure-test.ts) and then the phrase
 //   test (src/explanation/phrase-test.ts, Story 4.3a) pass. A refused
 //   template (any of the three) or a text cut at max_tokens is sent again, in a new batch of
 //   only those companies, up to MAX_ATTEMPTS sends in all; only after its
-//   last attempt is it a failed row, with its reason in the run record. A
-//   missing result, a changed analysis or another failed response is
-//   failed at once. A resumed batch is attempt 1 (no attempt is stored). A
-//   billed response's tokens are counted either way.
+//   last attempt is it a failed row, with its reason in the run record. An
+//   expired request, which was not billed, is sent again the same way and
+//   never makes a failed row; at its last attempt it is only recorded
+//   (decision 5). A missing result, a changed analysis or another failed
+//   response is failed at once. A billed response's tokens are counted
+//   either way.
+// - Every text refused at its last attempt is written, without orgnr, to the
+//   run's refused file, `.local/explain-refused/run-<id>.jsonl`, also when the
+//   run ends in an error; a labelled-set company's is counted only (P3). Only
+//   a sample run prints texts.
 import { namesSomething, type ExplanationAnalysis, type ExplanationPayload } from '../../src/analysis/explanation-payload.ts';
 import { Decimal } from '../../src/engine/decimal.ts';
 import type { EmptyReason } from '../../src/engine/peers.ts';
@@ -153,9 +174,9 @@ const isSample = (selection: Selection): selection is Exclude<Selection, { reado
 
 export type Options = {
   readonly selection: Selection;
-  /** The labelled set's orgnrs: a sample is drawn outside it, and no text of a company in it is written to the refused file (P3). */
   /** Send again the companies whose row failed under the same digest, model and prompt (Story 4.3b, `--retry-failed`). */
   readonly retryFailed?: boolean;
+  /** The labelled set's orgnrs: a sample is drawn outside it, and no text of a company in it is written to the refused file (P3). */
   readonly labelled: () => ReadonlySet<string>;
 };
 
@@ -169,7 +190,7 @@ export type Counts = {
   without_capital_gap: number;
   /** Subjects with a peer group whose payload names no gap and no strength: no call, no row (rules before model). */
   nothing_to_explain: number;
-  /** Stored explained or pending rows of companies that now get no text, set to failed, by reason (`NoText`); --plan counts what it would set. */
+  /** Stored explained rows, of the run's own `sample` value, of companies that now get no text, set to failed, by reason (`NoText`); --plan counts what it would set. */
   stale_failed: Record<string, number>;
   /** Empty groups by EmptyReason (`no_reason` when no stage gave one): no call. */
   empty: Record<string, number>;
@@ -230,8 +251,8 @@ const emptyCounts = (plan: boolean): Counts => ({
 const PROMPT = { modelId: MODEL_ID, promptHash: promptHash() };
 
 /**
- * Why a drawn company gets no text, and so no row: its stored explained or
- * pending row, if any, is stale and is set to failed with this reason
+ * Why a drawn company gets no text, and so no row: its stored explained
+ * row of the run's `sample` value, if any, is stale and is set to failed with this reason
  * (Meinich, 2026-11-28, after sample run 237: run 234's row for a company
  * with nothing to explain stood, «{{mangler.dokument}}» alone). In an
  * `--all` run, a stored row of a company that is no longer a covered AS (not
@@ -608,9 +629,10 @@ async function lost(
 }
 
 /**
- * The batches an interrupted run left uncollected (run.explain_batch), each
- * request checked against the analysis as it is now. A request `skip` names
- * (its company now gets no text) is kept apart: its result is skipped.
+ * The batches an interrupted run left uncollected (run.explain_batch) whose
+ * requests are of this run's `sample` value, each request checked against
+ * the analysis as it is now. A request `skip` names (its company now gets no
+ * text, or is no longer a subject) is kept apart: its result is skipped.
  */
 async function pendingBatches(
   store: Store,

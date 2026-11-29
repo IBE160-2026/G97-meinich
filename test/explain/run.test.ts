@@ -887,6 +887,39 @@ describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, a
     });
   });
 
+  // A company with stored rows that is no longer a covered AS: not among the store's subjects (review R7).
+  const GONE = '100000024';
+
+  it.each(['explained', 'pending'] as const)('an --all run sets the %s row of a company no longer covered to failed, as not_covered (review R7)', async (status) => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
+    rows.set(GOOD, storedRow(GOOD, 'explained'));
+    rows.set(GONE, storedRow(GONE, status));
+    expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
+    expect(rows.get(GONE)).toMatchObject({ status: 'failed', template: null, batch_id: null });
+    expect(rows.get(GOOD)?.status).toBe('explained');
+    expect(runs[0]?.failures).toEqual([{ orgnr: GONE, reason: 'not_covered' }]);
+    expect(runs[0]?.counts?.stale_failed).toEqual({ not_covered: 1 });
+  });
+
+  it('a sample run leaves the row of a company no longer covered (review R7)', async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
+    const row = storedRow(GONE, 'explained', { sample: true });
+    rows.set(GONE, row);
+    const model = storedResponses(RESPONSES);
+    await runExplain(deps(store, () => model), { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() }, CAP);
+    expect(rows.get(GONE)).toEqual(row);
+    expect(runs[0]?.counts?.stale_failed).toEqual({});
+  });
+
+  it('--plan counts the row of a company no longer covered and writes nothing (review R7)', async () => {
+    const { store, rows } = fakeStore({ [GOOD]: explaining() });
+    const row = storedRow(GONE, 'explained');
+    rows.set(GONE, row);
+    const lines = await planLines(store, ALL, () => AT);
+    expect(lines).toContain('  stale rows a run would set to failed: not_covered 1');
+    expect(rows.get(GONE)).toEqual(row);
+  });
+
   it('a run refused for its ceiling still sets a stale row to failed and records it (review R1)', async () => {
     const { store, rows, runs } = fakeStore({ [GOOD]: explaining(), [NOTHING]: explaining(nothing) });
     rows.set(NOTHING, storedRow(NOTHING, 'explained'));

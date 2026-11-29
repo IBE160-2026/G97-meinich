@@ -13,7 +13,8 @@
 //   2026-11-28, rules before model). A sample still draws it, so the same
 //   draw stays the same companies.
 // - A stored explained or pending row of a company that now gets no text
-//   (nothing to explain, an empty group, no peer group) is set to failed with
+//   (nothing to explain, an empty group, no peer group; in an --all run, a
+//   company no longer a covered AS, `not_covered`) is set to failed with
 //   that reason, before anything is sent and with no model call, and counted
 //   (`stale_failed`); --plan counts it and writes nothing (Meinich,
 //   2026-11-28, after sample run 237).
@@ -181,12 +182,15 @@ const PROMPT = { modelId: MODEL_ID, promptHash: promptHash() };
  * Why a drawn company gets no text, and so no row: its stored explained or
  * pending row, if any, is stale and is set to failed with this reason
  * (Meinich, 2026-11-28, after sample run 237: run 234's row for a company
- * with nothing to explain stood, «{{mangler.dokument}}» alone).
+ * with nothing to explain stood, «{{mangler.dokument}}» alone). In an
+ * `--all` run, a stored row of a company that is no longer a covered AS (not
+ * among `subjects()`) is stale too, as `not_covered` (review R7); a sample
+ * run, which draws only some subjects, leaves it.
  */
-export type NoText = { readonly orgnr: string; readonly reason: 'nothing_to_explain' | 'empty_group' | 'no_peer_group' };
+export type NoText = { readonly orgnr: string; readonly reason: 'nothing_to_explain' | 'empty_group' | 'no_peer_group' | 'not_covered' };
 
 /** Computes the selected subjects' analyses and counts them; returns those to explain (with a peer group, something to explain and, in a capital sample, a capital gap), and those that get no text. */
-async function select(store: Store, options: Options, counts: Counts): Promise<{ items: WorkItem[]; noText: NoText[] }> {
+async function select(store: Store, options: Options, counts: Counts): Promise<{ items: WorkItem[]; noText: NoText[]; subjects: readonly string[] }> {
   const subjects = await store.subjects();
   const { selection } = options;
   const sample = isSample(selection) ? selection.size : null;
@@ -228,14 +232,20 @@ async function select(store: Store, options: Options, counts: Counts): Promise<{
         break;
     }
   }
-  return { items, noText };
+  return { items, noText, subjects };
 }
 
 async function workOf(store: Store, options: Options, counts: Counts) {
-  const { items, noText } = await select(store, options, counts);
+  const { items, noText, subjects } = await select(store, options, counts);
   const stored = await store.stored();
-  const live = new Set(stored.filter((row) => row.status === 'explained' || row.status === 'pending').map((row) => row.orgnr));
-  const stale = noText.filter((entry) => live.has(entry.orgnr));
+  const liveRows = stored.filter((row) => row.status === 'explained' || row.status === 'pending');
+  const live = new Set(liveRows.map((row) => row.orgnr));
+  const covered = new Set(subjects);
+  // Only a full run reads every subject, so only it may call a company outside them stale (review R7).
+  const uncovered: NoText[] = isSample(options.selection)
+    ? []
+    : liveRows.filter((row) => !covered.has(row.orgnr)).map((row) => ({ orgnr: row.orgnr, reason: 'not_covered' }));
+  const stale = [...noText.filter((entry) => live.has(entry.orgnr)), ...uncovered];
   for (const entry of stale) counts.stale_failed[entry.reason] = (counts.stale_failed[entry.reason] ?? 0) + 1;
   const work = decideWork(items, stored, { ...PROMPT, sample: isSample(options.selection) });
   counts.unchanged = work.unchanged;

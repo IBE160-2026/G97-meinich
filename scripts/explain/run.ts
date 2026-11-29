@@ -595,13 +595,15 @@ async function lost(
   await deps.store.markLost(batchId, reason);
   run.counts.lost_batches += 1;
   run.failures.push({ orgnr: null, reason: `batch_lost_${reason}` });
-  deps.log(`explain: batch ${batchId} lost (${reason}); its ${batch.items.size} companies are sent again`);
   const resend: Resend[] = [];
   for (const [orgnr, item] of batch.items) {
     if (item.current === null) recordFailure(run, orgnr, 'batch_lost_no_analysis');
     else if (attempt >= MAX_ATTEMPTS) recordFailure(run, orgnr, `batch_lost_${reason}`);
     else resend.push({ orgnr, analysis: item.current, sample: item.sample });
   }
+  deps.log(
+    `explain: batch ${batchId} lost (${reason}): ${resend.length} of its ${batch.items.size} companies sent again, ${batch.items.size - resend.length} failed (their last attempt, or no analysis to send)`,
+  );
   return resend;
 }
 
@@ -728,7 +730,8 @@ async function writeRefused(deps: Deps, runId: string, refused: readonly Refused
   counts.refused_labelled = refused.length - lines.length;
   counts.refused_written = lines.length;
   if (lines.length > 0) await deps.writeRefused(runId, lines);
-  deps.log(`explain: texts refused at the last attempt: ${lines.length} written to .local/explain-refused/run-${runId}.jsonl, ${counts.refused_labelled} of the labelled set counted only`);
+  const written = lines.length > 0 ? `${lines.length} written to .local/explain-refused/run-${runId}.jsonl` : 'none written, no file';
+  deps.log(`explain: texts refused at the last attempt: ${written}; ${counts.refused_labelled} of the labelled set counted only`);
 }
 
 /** One attempt: a batch of `companies`, recorded in run.explain_batch before the wait, then collected. Returns those to send again. */

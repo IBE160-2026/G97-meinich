@@ -320,7 +320,7 @@ describe('a run', () => {
     for (const text of [digitText, unknownText, goodText]) expect(printed).not.toContain(text.slice(0, 40));
     expect(lines.filter((line) => line.startsWith('explain: example') || line.startsWith('explain: refused ('))).toEqual([]);
     for (const orgnr of [GOOD, DIGIT, UNKNOWN]) expect(printed).not.toContain(orgnr);
-    expect(lines).toContain('explain: texts refused at the last attempt: 1 written to .local/explain-refused/run-1.jsonl, 1 of the labelled set counted only');
+    expect(lines).toContain('explain: texts refused at the last attempt: 1 written to .local/explain-refused/run-1.jsonl; 1 of the labelled set counted only');
   });
 
   it('the refused file lies under .local/explain-refused/, which git ignores', () => {
@@ -329,6 +329,16 @@ describe('a run', () => {
     expect(file.split(path.sep)).toEqual(['.local', 'explain-refused', 'run-17.jsonl']);
     // --no-index: whether a file at this path would be ignored, whether or not it exists.
     expect(spawnSync('git', ['check-ignore', '-q', '--no-index', file.split(path.sep).join('/')], { cwd: root }).status).toBe(0);
+  });
+
+  it("a run whose only refused text is a labelled company's writes no file and says so (review fix R9)", async () => {
+    const { store } = fakeStore({ [DIGIT]: explaining() });
+    const files: RefusedFiles = new Map();
+    const lines: string[] = [];
+    const options: Options = { selection: { kind: 'all' }, labelled: () => new Set([DIGIT]) };
+    expect(await runExplain(deps(store, () => storedResponses(RESPONSES), (line) => lines.push(line), files), options, CAP)).toBe(1);
+    expect(files.size).toBe(0);
+    expect(lines).toContain('explain: texts refused at the last attempt: none written, no file; 1 of the labelled set counted only');
   });
 
   it('a run with no refused text writes no refused file', async () => {
@@ -1279,7 +1289,7 @@ describe('batch recovery (Story 4.3b: R16, R17, decision 5)', () => {
     expect(runs[0]?.error).toBeNull();
     expect(runs[0]?.failures).toEqual([{ orgnr: null, reason: `batch_lost_${unavailable.reason}` }]);
     expect(runs[0]?.counts).toMatchObject({ lost_batches: 1, explained: 1, failed: 0, attempts: [1, 1] });
-    expect(lines).toContain(`explain: batch left-batch lost (${unavailable.reason}); its 1 companies are sent again`);
+    expect(lines).toContain(`explain: batch left-batch lost (${unavailable.reason}): 1 of its 1 companies sent again, 0 failed (their last attempt, or no analysis to send)`);
     // A later run does not read it again.
     expect(await store.uncollectedBatches()).toEqual([]);
   });
@@ -1371,10 +1381,12 @@ describe('batch recovery (Story 4.3b: R16, R17, decision 5)', () => {
     const { store, rows, batches, runs } = fakeStore({ [DIGIT]: explaining() });
     // DIGIT is refused at attempts 1 and 2; attempt 3's batch is then lost.
     const model = storedResponses(RESPONSES, { 'stored-batch-3': { reason: 'not_found', at: 'ended' } });
-    expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(1);
+    const lines: string[] = [];
+    expect(await runExplain(deps(store, () => model, (line) => lines.push(line)), ALL, CAP)).toBe(1);
     expect(model.submitted).toHaveLength(MAX_ATTEMPTS);
     expect(rows.has(DIGIT)).toBe(false);
     expect(batches.get('stored-batch-3')?.lostReason).toBe('not_found');
+    expect(lines).toContain('explain: batch stored-batch-3 lost (not_found): 0 of its 1 companies sent again, 1 failed (their last attempt, or no analysis to send)');
     expect(runs[0]?.failures).toEqual([
       { orgnr: null, reason: 'batch_lost_not_found' },
       { orgnr: DIGIT, reason: 'batch_lost_not_found' },

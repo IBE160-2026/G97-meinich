@@ -16,10 +16,10 @@ Routine work that went as expected is not logged.
 
 | Tag | Entries |
 |---|---|
-| auth | 43 |
-| money | 38 |
+| auth | 44 |
+| money | 39 |
 | parsing | 22 |
-| llm-boundary | 12 |
+| llm-boundary | 13 |
 | scope | 18 |
 | docs | 36 |
 
@@ -1287,3 +1287,18 @@ Each fails with its rule removed (session file, "R14").
 - the review session's reading of the stored rows and run records (the boundary comparison, the stale row, the rank among companies, «med engang», the estimate);
 - each guard removed once with its test failing (session file).
 **Outcome:** commits `96dc14e` to `d819bca` on `story/4.3a-phrase-test`. The text's length, `{{antall}}`/`{{aar}}` written twice and the thresholds are Story 4.3b's (#95).
+
+### 2026-11-29 — Story 4.3b: the full explanation run, its write rule, and what it costs when it goes wrong
+**Tags:** llm-boundary, auth, money
+**Tool:** Claude Code (Opus 5.5): the BMAD session with `bmad-build`, an implementation subagent and three review subagents
+**Asked:** A write rule for `register.explanation` that a sample run, a failed rerun or an interrupted run cannot break; recovery of lost and expired batches; no resend of a failed row without `--retry-failed`; a full run's refused texts readable without an orgnr; then two confirmation samples and the full run over every 62.100 AS, each after Meinich's yes to its ceiling (issue #95).
+**Got:** the key `(orgnr, sample)` with no pending row, `run.explain_batch`, `--retry-failed`, the refused-text file, a measured central estimate; runs 460 and 462 (both thresholds met) and the full run 464: 4 257 explained and 316 failed of 4 573 sent, $1.6383 against a ceiling of $17.2029.
+**Problem:** what could go wrong, and what did:
+1. **The write rule when a run is interrupted.** A run stopped after it sent a batch has paid for answers it has not read. Each batch is recorded with its requests in one statement before the wait (test/explain/run.test.ts "records a sent batch before it waits for it, and writes no row until it is read (R17)"), and the next run collects it first, as attempt 1 ("resumes an uncollected batch"). Rows are written in the transaction that marks their batch collected, so a crash between the two cannot write a batch twice (test/db/explanation.test.ts "an explained row keeps its batch, and its batch is collected in the same write (P4)", "rows written to a batch already collected are refused, and the table is unchanged (review fix R2)"). A failed write never replaces an explained row, and a sample row never touches a full-run row ("a failed write never replaces an explained row", "a sample row never touches a full-run row"); the one exception, the stale rule, touches only rows of the run's own `sample` value ("markFailed touches only rows of its own sample value"). Not covered: a row explained under an analysis that later changes stays `explained`; the seed loader withholds it as `digest_mismatch` (deferred to 5.5, R13).
+2. **The cost of a full send that fails.** A batch lost or expired after it was sent is sent again in the same run, so its companies could be paid twice and break the ceiling. Each is counted once in the ceiling and sent once (test/explain/run.test.ts "a lost or expired company counts once in the ceiling and is sent once"), and an expired request (not billed) is sent again and never makes a failed row ("an expired request is sent again"). The ceiling is `MAX_ATTEMPTS` × one send at `max_tokens`, checked before the first call ("refuses when the ceiling over all attempts is above --max-usd"). The central estimate of 4.3a understated output about fivefold; it is now measured per payload kind, and the high estimate is never below it (test/explain/run.test.ts "its output is never below the measured central for a payload %s"). The full run cost $1.6383, against a central estimate of $1.3929 for one send. A failed row is no longer sent again by every run ("a failed row is not sent again unless asked: %s"), which would have paid three attempts again for each of the 316.
+3. **A text that passes both tests and is unread.** The figure test and the phrase test check numbers and listed wordings, not sense. The BMAD session read the 39 texts of the two confirmation runs and found «bedre enn 100 %» and «1 dager»; the second was the engine's (`formatDays`, fixed, test/engine/format.test.ts "formatter bytes" › "formatDays 1, the singular"), the first is deferred to 5.5. None of the 4 257 full-run texts has been read; 5.5 reads 30 before any reaches the seed, which `pnpm seed:export` holds at `WHERE false` until then (test/db/seed.test.ts "the committed seed holds no explanation"). R5/R6's wordings occur 0 times outside slots in the stored templates (spec Implementation Notes, totals only).
+4. **Rows deleted without asking.** To re-export the seed on the new schema, the implementation subagent deleted the document dump's rows from the local database by key and restored them. The counts came back right (2 785 documents, 5 556 columns), but it was not asked. Since then rows leave and return only through `pnpm seed` and `pnpm restore:documents`, and the full run's 4 612 rows were dumped with a count and an md5 before full verification and put back after it, with both matching (spec Spec Change Log).
+5. **A test that passed with its guard removed.** The R12 run test asserted `toMatchObject({ stale_failed: {} })`, which matches any object; found by removing the guard, fixed with `toEqual` (test/explain/run.test.ts "a sample run's stale rule leaves a full-run row (R12)").
+6. **The labelled set.** A full run's refused texts would be readable beside their orgnr. `--all` prints no text, and the file holds `{reason, attempt, template}` with no orgnr and none of a labelled-set company (test/explain/run.test.ts "a full run prints no text and writes refused templates without orgnr, never a labelled one"); in run 464, 252 were written and 64 counted only.
+**Caught by:** each guard removed once with its test failing (spec Implementation Notes); the three-layer review (spec Review Triage Log, R1–R21); the BMAD session's reading of the confirmation texts; the review session's check of run records 463 and 464.
+**Outcome:** commits from `22c6b66` on `story/4.3b-full-explanation-run`. The 316 failed rows stay failed (Meinich); 239 of them lack only the fixed note, deferred to Story 4.4 (`deferred-work.md`).

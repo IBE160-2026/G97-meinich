@@ -35,6 +35,8 @@ import { phraseTest } from '../../src/explanation/phrase-test.ts';
 import { narrow } from '../narrow.ts';
 import { costPlan, sampleOrder } from '../../scripts/explain/plan.ts';
 import { seedInput } from './seed-analysis.ts';
+import { storedRow as fixtureRow } from '../explanation/figure-fixture.ts';
+import { MINIMAL } from '../explanation/phrase-fixture.ts';
 
 const AT = new Date('2026-11-27T12:00:00Z');
 const [GOOD, DIGIT, UNKNOWN, TRUNCATED] = ['100000001', '100000002', '100000003', '100000004'] as const;
@@ -584,10 +586,11 @@ describe('the run record', () => {
 
 describe('the plan', () => {
   it('--plan prints the count per wording', async () => {
-    // Demo A: driftsmargin and lgd over the median, kfd, vare and andre under it, oml over it; three ranked capital gaps.
+    // Demo A: driftsmargin and lgd over the median, kfd and vare under it, oml over it; three ranked capital gaps.
+    // Andre (under) is its third strength, past the payload's cap of two since Story 4.3b.
     const { store } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining() });
     const lines = await planLines(store, ALL, () => AT);
-    expect(lines).toContain('  direction words: «over medianen» 6, «under medianen» 6, «lik medianen» 0');
+    expect(lines).toContain('  direction words: «over medianen» 6, «under medianen» 4, «lik medianen» 0');
     expect(lines).toContain('  rank words: «det største kapitalgapet» 2, «det nest største kapitalgapet» 2, «det tredje største kapitalgapet» 2');
   });
 
@@ -668,6 +671,29 @@ describe('the request and the template', () => {
     expect(params.system).toBe(SYSTEM_PROMPT);
     expect(params.messages).toEqual([{ role: 'user', content: JSON.stringify(demoA.payload) }]);
     expect(promptHash()).toBe(digest({ system: SYSTEM_PROMPT, settings: REQUEST_SETTINGS, slot_fields: SLOT_FIELD_MEANINGS } as never));
+  });
+
+  // Story 4.3b, decision 2 (R11, PR #96 P2): the worked pattern, as SYSTEM_PROMPT holds it, passes both tests.
+  it("the prompt's worked pattern passes both tests", () => {
+    const lines = SYSTEM_PROMPT.split('\n').filter((line) => line.startsWith('- A pattern that holds every rule'));
+    expect(lines).toHaveLength(1);
+    const match = /«(.+?)»/u.exec(lines[0] ?? '');
+    const pattern = match?.[1] ?? '';
+    expect(pattern).toMatch(/^Driftsmarginen er \{\{driftsmargin\.egen\}\}/u);
+    // {{antall}} and {{aar}} once each, at the first key figure; the next key figure is written without them.
+    expect(pattern.match(/\{\{antall\}\}/gu)).toHaveLength(1);
+    expect(pattern.match(/\{\{aar\}\}/gu)).toHaveLength(1);
+    expect(pattern.indexOf('{{aar}}')).toBeLessThan(pattern.indexOf('{{totalkapitalrentabilitet.egen}}'));
+    const parsed = narrow(parseTemplate(pattern, MINIMAL.slots), 'template');
+    expect(parsed.template).toBe(pattern);
+    const row = fixtureRow(parsed.template, MINIMAL);
+    expect(figureTest(row, MINIMAL, 'demo')).toEqual({ kind: 'pass' });
+    expect(phraseTest(row, MINIMAL)).toEqual({ kind: 'pass' });
+  });
+
+  it('the prompt sets the length per item, not for the whole text (decision 1)', () => {
+    expect(SYSTEM_PROMPT).not.toMatch(/Two to four sentences/u);
+    expect(SYSTEM_PROMPT).toContain('Write one or two sentences for each item in "profit_gaps_per_year", "capital_gaps_one_off" and "strengths", and one sentence for the slot in "notes"; write nothing else.');
   });
 
   it('a changed slot-field meaning changes the prompt hash', () => {

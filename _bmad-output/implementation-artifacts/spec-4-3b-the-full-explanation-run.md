@@ -286,6 +286,13 @@ context:
 
 - **2026-11-29, Meinich (yes to the capital sample's ceiling, $0.0724, run.step2 id 461):** the capital threshold counts `explained` + `unchanged` against 20 (decision 3). The high estimate's output is never below the measured central per payload kind, with a test, in its own commit after the capital sample and before `--plan --all`. «bedre enn 100 % av …» goes to `deferred-work.md`, owner 5.5.
 
+- **2026-11-29, Meinich (after the capital sample, run.step2 id 462): «1 dager» is fixed in 4.3b, before `--plan --all`.**
+  - **Why now:** `analysisDigest` takes each slot's text. Fixed after the full run, every company with a day value of ±1 would get a new digest; the loader would withhold its text and it would be sent again. The fault is also on the page today.
+  - **Measured first,** reading every default analysis with no write: 3 of the 4 632 hold a day slot «1 dager», all in `egen`, and none «−1 dager» (771 day slots in all).
+  - **The fix** (`209a497`): `formatDays` writes «1 dag» and «−1 dag». The number parser reads «dag» as the days unit, so `format.ts` stays its oracle (`test/explanation/format-coverage.test.ts`). The figure test is not weakened. A known-good case holds «1 dag».
+  - **Guards removed once:** without «dag» in the parser, 7 tests fail; without the singular in `formatDays`, 2 fail.
+  - **Tests run:** the unit tests (2 721), and the chromium e2e specs that touch days (`demo-payload`, `demo-waterfall`, `key-figures`, `provenance`: 37 passed).
+
 ## Review Triage Log
 
 ### Review of the diff from `a128be7` (2026-11-29)

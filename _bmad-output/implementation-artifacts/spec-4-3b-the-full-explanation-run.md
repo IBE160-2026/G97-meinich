@@ -161,9 +161,9 @@ context:
 - [x] `plan.ts` and `explain.ts` args: `--retry-failed`, the measured central estimate, `PRICE_DATE`.
 - [x] The refused-template file, `.gitignore` if needed, and its test.
 - [x] The payload cap with the digest recount; the prompt length and pattern with the pattern test; `FIGURE_NAMES`; the comment.
-- [ ] Code review (bmad-build step 4), with fixes in their own commits.
-- [ ] The same 20, then the capital sample: `--plan`, Meinich's yes, the run, the report. A fix is its own commit.
-- [ ] The full run: `--plan --all`, Meinich's yes, the run, the coverage sum, the R5/R6 count, the report.
+- [x] Code review (bmad-build step 4), with fixes in their own commits.
+- [x] The same 20, then the capital sample: `--plan`, Meinich's yes, the run, the report. A fix is its own commit.
+- [x] The full run: `--plan --all`, Meinich's yes, the run, the coverage sum, the R5/R6 count, the report.
 - [ ] Full verification.
 - [ ] Docs:
   - AGENTS.md;
@@ -265,6 +265,17 @@ context:
   - «Kundefordringsdagene er 1 dager»: the slot's unit is not singular for 1, from the engine's text, not the model's;
   - «bedre enn 100 %» again, for a cost share;
   - awkward but correct capital wordings («kapitalen ville frigjøres med … kr», «har et kapitalgap på … kr én gang»).
+
+**The full run** (run.step2 id 464; Meinich's yes to $17.2029 after `--plan --all`, id 463; `pnpm explain --all --max-usd 17.21`, 14 min 33 s):
+- Before it, a read-only copy of `register.explanation` (39 sample rows: 38 explained, 1 failed) and `run.explain_batch` (5 batches) went to `.local/explanation-backup-4.3b-before-full/`.
+- Attempts: [4 573, 685, 420]. On the first attempt 3 888 of 4 573 passed (85 %), on the second 265 of 685, on the third 104 of 420. Three batches, each collected; no batch lost, none expired.
+- Result: 4 257 explained, 316 failed; unchanged 0, `failed_unchanged` 0, `stale_failed` none. The run exits 1 because a row failed (`runExplain`).
+- Failure reasons: `required_slot_missing` 239, `compares_with_boundary` 30, `absence_claim` 17, `note_paraphrase` 11, `repeated_slot_words` 8, `causal_phrase` 6, `direction_outside_slot` 2, `wrong_figure_name` 1, `figure_without_name` 1, `rank_word_outside_slot` 1.
+- `required_slot_missing`: all 239 lack the note `{{mangler.dokument}}`, each a payload with a note and no capital gap, counted over the third batch's results with no model call (`.local/scratch-4.3b/full-why.ts`). 3 951 of the 4 257 explained rows use the note, so the model left it out of about 6 % of the note payloads at every attempt.
+- Coverage (from run.step2's counts): explained 4 257 + failed 316 + unchanged 0 + `failed_unchanged` 0 + Σ`empty` 3 724 + `nothing_to_explain` 59 + `no_peer_group` 2 015 + `without_capital_gap` 0 = 10 371 = subjects.
+- Blinding: `--all` printed no text. 252 refused templates went to `.local/explain-refused/run-464.jsonl` as `{reason, attempt, template}`; 64 of the labelled set were counted only.
+- Cost: 20 247 945 tokens in and 2 503 766 out, $1.6383, against a central estimate of $1.3929 for one send.
+- R5/R6 (decision 6): over the 4 257 stored full-run templates, outside slots, «høyere enn grensen», «lavere enn grensen», «når ikke», «har ikke» and «mangler» occur 0 times each.
 
 **The high estimate** (Meinich, 2026-11-29, after run 462): the high output per answer is never below the measured central of its payload kind (`costPlan` in `scripts/explain/plan.ts`). Its test is `test/explain/run.test.ts` "its output is never below the measured central for a payload with a capital gap". With the guard removed it fails: «expected 600 to be greater than or equal to 1244».
 

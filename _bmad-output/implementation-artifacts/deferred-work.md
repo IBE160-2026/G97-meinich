@@ -412,9 +412,9 @@
   evidence: Sample run 237 (run.step2 id 237, local database, 2026-11-28): 19 explained, 0 failed; the templates are in `.local/` only. Totals only.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
-  owner: Story 4.3b, or Story 5.5's reading of 30 texts (review of Story 4.3a, Review Triage Log R5 and R6).
+  owner: Story 5.5's reading of 30 texts (Meinich, 2026-11-29, Story 4.3b decision 6; review of Story 4.3a, Review Triage Log R5 and R6).
   summary: Two comparisons and absences the phrase test misses. `compares_with_boundary` reads only «over» and «under» (Meinich's decision), so «høyere/lavere enn grensen» and «når ikke grensen» pass; `absence_claim` reads «ingen», «ikke noen», «heller ingen» and «ingenting», so «har ikke kapitalgap» and «nøkkeltallene mangler» pass. Either is widened only after measuring it per text over every stored and refused template, as 4.3a measured each rule, with the false-refusal guard exact.
-  evidence: Review of Story 4.3a's diff (Edge Case Hunter), checked against `BOUNDARY_COMPARISONS` and `ABSENCE_WORDS` in `src/explanation/phrases.ts`; none of the 224 templates of runs 181–252 holds these wordings in a stored text.
+  evidence: Review of Story 4.3a's diff (Edge Case Hunter), checked against `BOUNDARY_COMPARISONS` and `ABSENCE_WORDS` in `src/explanation/phrases.ts`; none of the 224 templates of runs 181–252 holds these wordings in a stored text. Story 4.3b's full run (run.step2 id 464): over its 4 257 stored templates, outside slots, «høyere enn grensen», «lavere enn grensen», «når ikke», «har ikke» and «mangler» occur 0 times each (local database, totals only).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
   owner: Story 4.3b (issue #95) (review of Story 4.3a, Review Triage Log R11).

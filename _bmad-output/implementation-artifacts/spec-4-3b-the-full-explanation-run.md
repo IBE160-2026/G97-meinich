@@ -266,6 +266,8 @@ context:
   - «bedre enn 100 %» again, for a cost share;
   - awkward but correct capital wordings («kapitalen ville frigjøres med … kr», «har et kapitalgap på … kr én gang»).
 
+**The high estimate** (Meinich, 2026-11-29, after run 462): the high output per answer is never below the measured central of its payload kind (`costPlan` in `scripts/explain/plan.ts`). Its test is `test/explain/run.test.ts` "its output is never below the measured central for a payload with a capital gap". With the guard removed it fails: «expected 600 to be greater than or equal to 1244».
+
 ## Spec Change Log
 
 - **2026-11-29, Meinich (checkpoint 1):**

@@ -42,7 +42,7 @@ import { digest } from '../../src/engine/digest.ts';
 import { figureTest } from '../../src/explanation/figure-test.ts';
 import { phraseTest } from '../../src/explanation/phrase-test.ts';
 import { narrow } from '../narrow.ts';
-import { costPlan, sampleOrder } from '../../scripts/explain/plan.ts';
+import { CENTRAL, costPlan, payloadKind, sampleOrder } from '../../scripts/explain/plan.ts';
 import { seedInput } from './seed-analysis.ts';
 import { storedRow as fixtureRow } from '../explanation/figure-fixture.ts';
 import { MINIMAL } from '../explanation/phrase-fixture.ts';
@@ -1015,6 +1015,22 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     );
     const ceiling = costPlan([demoA, plain, plain]).ceiling.usd.mul(MAX_ATTEMPTS);
     expect(lines).toContain(`  ceiling over all 3 attempts, checked against --max-usd: ${dollars(ceiling)}; measured central of one send beside it: ${dollars(usd)}`);
+  });
+});
+
+describe('the high estimate (Meinich, 2026-11-29, after run 462)', () => {
+  const plain: ExplanationAnalysis = { ...demoA, payload: { ...demoA.payload, capital_gaps_one_off: [] } };
+  it.each([
+    ['with a capital gap', demoA],
+    ['without a capital gap', plain],
+  ] as const)('its output is never below the measured central for a payload %s', (_, analysis) => {
+    const plan = costPlan([analysis]);
+    expect(plan.high.outputTokens).toBeGreaterThanOrEqual(plan.central.outputTokens);
+    expect(plan.high.outputTokens).toBeGreaterThanOrEqual(CENTRAL[payloadKind(analysis)].output);
+  });
+  it('the two payload kinds are both covered', () => {
+    expect(payloadKind(demoA)).toBe('capital');
+    expect(payloadKind(plain)).toBe('plain');
   });
 });
 

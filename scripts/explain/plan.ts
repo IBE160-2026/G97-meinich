@@ -61,7 +61,10 @@ export function costPlan(analyses: readonly ExplanationAnalysis[]): CostPlan {
     output: CENTRAL.plain.output * plain + CENTRAL.capital.output * capital,
   };
   const high = inputTokens(analyses, HIGH);
-  const outputs = { high: HIGH.output * analyses.length, ceiling: MAX_TOKENS * analyses.length };
+  // The high output is never below the measured central of an answer's payload kind (Meinich, 2026-11-29, after
+  // capital sample run 462: 600 high against 1 244 measured with a capital gap).
+  const highOutput = analyses.reduce((sum, analysis) => sum + Math.max(HIGH.output, CENTRAL[payloadKind(analysis)].output), 0);
+  const outputs = { high: highOutput, ceiling: MAX_TOKENS * analyses.length };
   return {
     central: { inputTokens: central.input, outputTokens: central.output, usd: usd(central.input, central.output), capital },
     high: { inputTokens: high, outputTokens: outputs.high, usd: usd(high, outputs.high) },

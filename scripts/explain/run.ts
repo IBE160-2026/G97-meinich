@@ -524,6 +524,9 @@ async function collect(
       const again = UNBILLED_FAILURES.has(result.outcome.reason) ? (item.analysis ?? item.current) : item.analysis;
       if (again !== null && RESENT_RESPONSE_FAILURES.has(result.outcome.reason)) {
         refuse(result.orgnr, item, again, result.outcome.reason, null);
+      } else if (UNBILLED_FAILURES.has(result.outcome.reason)) {
+        // An expired request of a company with nothing to send it with: recorded, never a failed row (decision 5).
+        recordFailure(run, result.orgnr, result.outcome.reason);
       } else {
         fail(result.orgnr, item, result.outcome.reason);
       }

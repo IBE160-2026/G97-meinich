@@ -1340,6 +1340,33 @@ describe('batch recovery (Story 4.3b: R16, R17, decision 5)', () => {
     expect(always.runs[0]?.counts).toMatchObject({ failed: 1, failure_reasons: { batch_expired: 1 }, input_tokens: 0 });
   });
 
+  it('an expired request of a company with no analysis to send is recorded, with no row and no send (review fix R5)', async () => {
+    // A sample of one draws GOOD; NONE, after it in the order, is not drawn, and has no peer group now.
+    const [NONE = ''] = Array.from({ length: 50 }, (_, i) => `1000001${String(i).padStart(2, '0')}`).filter((orgnr) => {
+      const order = sampleOrder([GOOD, orgnr], new Set());
+      return order.indexOf(orgnr) > order.indexOf(GOOD);
+    });
+    expect(NONE).not.toBe('');
+    const { store, sampleRows, batches, runs } = fakeStore({ [GOOD]: explaining(), [NONE]: { kind: 'no_peer_group' } });
+    sampleRows.set(GOOD, storedRow(GOOD, 'explained', { sample: true }));
+    leftBatch(batches, [request(NONE, { sample: true })]);
+    const model = storedResponses(RESPONSES);
+    const expiring: ModelClient<ExplanationPayload> = {
+      ...model,
+      async *results() {
+        await Promise.resolve();
+        yield { orgnr: NONE, outcome: { kind: 'failed', reason: 'batch_expired', usage: null } };
+      },
+    };
+    const sample: Options = { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() };
+    expect(await runExplain(deps(store, () => expiring), sample, CAP)).toBe(1);
+    expect(sampleRows.has(NONE)).toBe(false);
+    expect(model.submitted).toEqual([]);
+    expect(runs[0]?.failures).toEqual([{ orgnr: NONE, reason: 'batch_expired' }]);
+    expect(runs[0]?.counts).toMatchObject({ failed: 1, failure_reasons: { batch_expired: 1 } });
+    expect(batches.get('left-batch')?.collectedAt).toEqual(AT);
+  });
+
   it('a failed batch record writes nothing and names the batch', async () => {
     const { store, rows, batches, runs } = fakeStore({ [GOOD]: explaining() });
     const failing: Store = { ...store, recordBatch: () => Promise.reject(new Error('connection lost')) };

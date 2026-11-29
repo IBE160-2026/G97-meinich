@@ -2,7 +2,7 @@
 title: 'Story 4.3b: The full explanation run'
 type: 'feature'
 created: '2026-11-29'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: 'a128be70ab37c0686d1114b9d6f8f56c57533c6d'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -180,6 +180,56 @@ context:
 - Then no push before Meinich says so.
 
 ## Implementation Notes
+
+**Dispatch of 2026-11-29: the first five Execution tasks only** (Meinich's instruction). No code review, no sample or full run, no model call; one `pnpm explain --plan --all` (below). Commits `6e0ffad` … `ae7b1a7` on `story/4.3b-full-explanation-run`, not pushed.
+
+**Guard removals.** Each row's guard was taken out once by `.local/scratch-4.3b/guards.py` (a string replacement in the file, the test run with `-t`, the file restored), output in `.local/scratch-4.3b/guards-result.json`. Every row's test fails with its guard removed:
+
+| Row | Guard removed | Test output |
+|---|---|---|
+| Failed over explained | the upsert's `WHERE … status = 'failed' or excluded.status = 'explained'` (`scripts/explain.ts`) | `explanation.test.ts` "a failed write never replaces an explained row": `expected [ { status: 'failed', …} ] to deeply equal [ { status: 'explained', …} ]` |
+| Explained over failed | the `WHERE` replaced by `status <> 'failed'` | "an explained write replaces a failed row": `expected [ { status: 'failed' …} ] to deeply equal [ { status: 'explained' …} ]` |
+| Sample beside full | `and sample = ${sample}` in `markFailed` | "a sample row never touches a full-run row": `expected [ { status: 'failed' …}, …] to deeply equal [ { status: 'explained' …}, …]` |
+| Stale rule in a sample (R12), store | the same filter | "markFailed touches only rows of its own sample value": `expected [ [ false, 'failed' ], …] to deeply equal [ [ false, 'explained' ], …]` |
+| Stale rule in a sample (R12), run | the run's own-sample filter on `stored()` (`workOf`) | `run.test.ts` "a sample run's stale rule leaves a full-run row (R12)": `expected { nothing_to_explain: 1 } to deeply equal {}` — **passed at first**: `toMatchObject({ stale_failed: {} })` matches any object and the store's filter kept the row; fixed in `312e78b` (asserts `stale_failed` and `failures` with `toEqual`) |
+| Migration guard | the `IF … RAISE` inside the DO block | "the migration refuses while a pending row exists": `promise resolved "[]" instead of rejecting` |
+| Migration guard, a marker missing | `-- end guard` | the same test: `the markers «-- guard: no pending row» … «-- end guard» are missing` |
+| Stale exception, store | `markFailed`'s `status = 'explained'` made `'none'` | "markFailed sets an explained row of its own sample value to failed…": `expected { status: 'explained' …} to deeply equal { status: 'failed' …}` |
+| Stale exception, run | the `markFailed` call in `runExplain` | "a full run's stale rule fails a full-run explained row (the named exception)": `expected { orgnr: '100000020', …} to match object { status: 'failed', …}` |
+| Coverage | `counts.failed_unchanged = work.failedUnchanged` | "every subject is in exactly one count, and the counts sum to subjects": `expected { plan: false, subjects: 7, …} to match object { …failed_unchanged: 1 … }` |
+| Batch kept (P4), run | `batch_id: batchId` in `collect`'s row | "each stored row names its batch and its batch is collected": `Error: a row names another batch` (the in-memory store's check) |
+| Batch kept (P4), store | the `collected.count !== 1` refusal; and, separately, the `collected_at` update | "an explained row keeps its batch, and its batch is collected in the same write (P4)": `promise resolved "undefined" instead of rejecting`; `expected { run_id: '313', attempt: 1, … } to deeply equal …` (collected_at null) |
+| Resume | the collect loop over uncollected batches | "resumes an uncollected batch": `expected undefined to match object { status: 'explained', … }` |
+| Unknown or gone batch (R16) | `instanceof BatchUnavailable` (every error rethrown) | both cases of "a lost batch is recorded and its companies sent again": `Error: batch left-batch is unavailable: not_found` |
+| Not paid twice | `decideWork`'s `resumed` set (an empty set) | "a lost or expired company counts once in the ceiling and is sent once": `expected [] to have a length of 1 but got +0` |
+| Expired request | `batch_expired` in `RESENT_RESPONSE_FAILURES` | "an expired request is sent again": `expected 1 to be +0` |
+| Batch record fails (R17) | the `try`/`catch` naming the batch | "a failed batch record writes nothing and names the batch": `… to throw error matching /batch stored-batch-1 was submitted, b…/ but got 'connection lost'` |
+| Across runs | the `failed_unchanged` branch of `decideWork` | "a failed row is not sent again unless asked: not sent…": `expected [ … ] to include '  would send 0; unchanged 0; pending 0'` (the `--retry-failed` case passes, as it should) |
+| Across runs, the flag | `retryFailed = true` in `parseArgs` | "--retry-failed is a flag beside the selection, given at most once": `expected { plan: true, … } to match object { … retryFailed: true }` |
+| Blinding | the labelled-set filter in `writeRefused` | "a full run prints no text and writes refused templates without orgnr, never a labelled one": `expected [ …(2) ] to deeply equal [ Array(1) ]` |
+| Length cap | `.slice(0, MAX_STRENGTHS)` | `payload.test.ts` "the payload holds at most two strengths": `expected [ …(5) ] to deeply equal [ …(2) ]` |
+| Pattern | `{{antall}}` written again at the second key figure of the pattern | "the prompt's worked pattern passes both tests": `expected [ '{{antall}}', '{{antall}}' ] to have a length of 1 but got 2` |
+| Inflections | «omløpshastigheter» out of `FIGURE_NAMES` | `phrase-test.test.ts` "the inflection «omløpshastigheter» is a form of oml and passes": `expected [ …(11) ] to include 'omløpshastigheter'` |
+| Central estimate | the capital kind's measured tokens set to the plain kind's | "--plan prints the measured central estimate beside the ceiling": `expected [ …(12) ] to include '  central, measured per answer by pay…'` |
+
+**The recount (decision 1, action point 10).** `.local/scratch-4.3b/recount-main.mjs`, every covered AS's default analysis through the request path's reads, before and after the cap, on the local database with `.local/document-run-5.4/` restored: 10 371 subjects, 4 632 analyses both times; **103 digests change, all of them groups with three to seven strengths (45, 26, 25, 6, 1), none other**; strengths after: 0 in 3 011, 1 in 752, 2 in 869. Equal to checkpoint 1's count.
+
+**`pnpm explain --plan --all` after the five tasks** (`.local/scratch-4.3b/plan-all-after.txt`): 4 573 to send, 287 with a capital gap; the measured central $1.3929 per send; one send's ceiling $5.7343, over 3 attempts $17.2029 (the prompt is longer, so up from $17.0596). No stale row, none failed_unchanged.
+
+**Local database state.** The migration was applied with `supabase migration up`. To export the seed without `pnpm seed` (the old seed's migration id refuses on the new schema, and `pnpm seed` would truncate the 39 sample rows), the dump's 1 190 documents and 2 368 columns were deleted by key, checked to be exactly `.local/document-run-5.4/`'s and to leave the seed's 1 595 and 3 188 (`.local/scratch-4.3b/unload-dumped-documents.mts`), then `pnpm derive`, `pnpm seed:export`, and `pnpm restore:documents` (2 785, 5 556, 2 537, 10 371, as the README states). The export changed only `manifest.json`'s `migration_id`; every data file is byte-identical. The 39 sample rows stayed in the table throughout, and a copy is in `.local/explanation-samples-4.3b/explanation.json`. **Full verification's `pnpm seed` will truncate them**: put them back from that copy after it (they pass the batch check, being generated before 2026-11-29).
+
+**Changes the spec did not ask for**, each with what showed it was needed:
+- The batch check exempts rows generated before 2026-11-29: the 39 sample rows of runs 234–252 have `batch_id` NULL (4.1's `collect` wrote NULL; query of the local table: 39 rows, 0 with a batch), and their ids were never stored, so a plain «explained ⇒ batch_id» check would refuse the migration or their restore.
+- An uncollected batch whose every request is a stale company's is marked collected without being read: otherwise the rewritten "a stale company's request…" case reached the model for nothing (the old test "its batch is never read").
+- A failure with no row (`recordFailure`): an expired request at its last attempt, and a lost batch's company at its last attempt or with no analysis to send, are counted `failed` and listed in `run.step2.failures` but write no row (decision 5).
+- The worked pattern's driftsmargin part is two sentences, not three, and it now shows a second key figure (totalkapitalrentabilitet, a slot set `MINIMAL` holds): with three sentences it broke decision 1's «one or two sentences for each item», and without a second figure it could not show writing one without `{{antall}}`/`{{aar}}`.
+- `test/explanation/real-slots.test.ts` (demo A 39 → 34 slots), `payload.test.ts` (demo A's third strength gone) and run.test.ts's wording count («under medianen» 6 → 4): the cap removes demo A's third strength, andre, and its five slots.
+- `test/db/seed.test.ts`'s explained rows got a batch (`ae7b1a7`): the batch check refused them (`pnpm test:db`).
+- `--retry-failed` given twice is refused, as the other arguments are.
+
+**Open for the next steps:**
+- `test/db/derive.test.ts` "rebuilds exactly the rows the table held" fails on this local database (1 419 of 2 537): it expects the seed's fingerprints only, and the table holds the restored dump's. It passes on a seed-only database, as in CI; full verification runs it after `pnpm seed`, before `pnpm restore:documents`.
+- The docs (AGENTS.md, the technical note, the PRD if AD-7 changes, `epics.md`, README's explain section) still name `pending` and the key `orgnr`; they are the Docs task's. `src/explanation/figure-test.ts`'s and the seed loader's types no longer have `pending`.
 
 ## Spec Change Log
 

@@ -2473,7 +2473,8 @@ So that the explanation card has a text for each company, or a recorded reason w
 
 **Given** a failed row under the same digest, model and prompt
 **When** a later run plans its work
-**Then** it is not sent again unless asked (`decideWork` across runs), and an expired or unknown batch, or a failure while pending rows are written, neither aborts every later run nor loses a paid request (R16, R17) (tests)
+**Then** it is not sent again unless asked (`decideWork` across runs), and an expired or unknown batch, or a failure while a batch is recorded, never aborts every later run (R16, R17) (tests)
+**And** a result the API still holds is always collected before anything is sent again; a result the API no longer holds is recorded lost, with its reason, in `run.explain_batch` and `run.step2`; and sending again is counted in the ceiling. «Never loses a paid request» cannot hold for a batch whose results the API has deleted (Meinich, 2026-11-29) (tests)
 
 **Given** Story 4.3a's sample runs (runs 234–252), which did not meet 4.3a's first-attempt thresholds (Meinich, 2026-11-29)
 **When** 4.3b plans the full run

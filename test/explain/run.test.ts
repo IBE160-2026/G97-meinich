@@ -1197,6 +1197,18 @@ describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, a
     expect(runs[0]?.counts?.stale_failed).toEqual({ not_covered: 1 });
   });
 
+  it('a sample run skips the uncollected request of a company no longer a subject, and stores the others (review fix R7)', async () => {
+    const { store, sampleRows, batches, runs } = fakeStore({ [GOOD]: explaining() });
+    leftBatch(batches, [request(GOOD, { sample: true }), request(GONE, { sample: true })]);
+    const model = resuming([GOOD, GONE]);
+    const sample: Options = { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() };
+    expect(await runExplain(deps(store, () => model), sample, CAP)).toBe(0);
+    expect(sampleRows.get(GOOD)).toMatchObject({ status: 'explained', batch_id: 'left-batch' });
+    expect(sampleRows.has(GONE)).toBe(false);
+    expect(batches.get('left-batch')?.collectedAt).toEqual(AT);
+    expect(runs[0]?.failures).toEqual([]);
+  });
+
   it('a sample run leaves the row of a company no longer covered (review R7)', async () => {
     const { store, sampleRows, runs } = fakeStore({ [GOOD]: explaining() });
     const row = storedRow(GONE, 'explained', { sample: true });

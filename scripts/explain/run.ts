@@ -300,10 +300,11 @@ async function workOf(store: Store, options: Options, counts: Counts) {
     : explainedRows.filter((row) => !covered.has(row.orgnr)).map((row) => ({ orgnr: row.orgnr, reason: 'not_covered' }));
   const stale = [...noText.filter((entry) => explained.has(entry.orgnr)), ...uncovered];
   for (const entry of stale) counts.stale_failed[entry.reason] = (counts.stale_failed[entry.reason] ?? 0) + 1;
-  // A stale company's request in an uncollected batch is skipped, not resumed: its company gets no text.
+  // A stale company's request in an uncollected batch is skipped, not resumed: its company gets no text. So is, in
+  // every run, a request of a company no longer a subject: its row would reference a company that may be gone.
   const noTextOrgnrs = new Set(noText.map((entry) => entry.orgnr));
   // Only uncollected batches of this run's own `sample` value: a sample run never collects a full run's, nor a full run a sample's (R12).
-  const pending = await pendingBatches(store, sample, (request) => noTextOrgnrs.has(request.orgnr) || (!sample && !covered.has(request.orgnr)));
+  const pending = await pendingBatches(store, sample, (request) => noTextOrgnrs.has(request.orgnr) || !covered.has(request.orgnr));
   // A company in one of them is resumed, never also sent new (decision 5).
   const resumedOrgnrs = new Set([...pending.values()].flatMap((batch) => [...batch.items.keys()]));
   const work = decideWork(items, own, resumedOrgnrs, { ...PROMPT, retryFailed: options.retryFailed === true });

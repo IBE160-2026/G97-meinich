@@ -26,7 +26,7 @@ Meinich's prompts are kept verbatim in `docs/ai-prompts.md` by the review sessio
 ## What came back, and what was done with it
 
 **Checkpoint 1 (BMAD session).**
-- **Corrected:** the starting prompt said every 4.1 sample text was verbatim in the 4.1 session file. Only 28 were, and `register.explanation` held no rows. Meinich confirmed the correction. The batch results were read again through the results endpoint, which is no model call: 100 results, 94 texts. Every rule was measured on them against today's payloads, totals only.
+- **Corrected:** the starting prompt, written by the review session, said every 4.1 sample text was verbatim in the 4.1 session file. Only 28 were, and `register.explanation` held no rows. The BMAD session found it; Meinich confirmed the correction. The batch results were read again through the results endpoint, which is no model call: 100 results, 94 texts. Every rule was measured on them against today's payloads, totals only.
 - The measurement showed 5 of 12 stored 4.1 texts would be refused, mostly for absence claims. The prompt had to state the rules.
 - **Plan:** `--plan --all` (run.step2 id 231) gave one send's ceiling $3.02, $9.07 over three attempts, and a central estimate of $0.83.
 
@@ -53,7 +53,7 @@ Five runs, $0.0616 in all. Run 245 sent nothing (no model call) and set one stal
 - **Run 234: «… egen verdi ligger over den», a comparison with the boundary.** Corrected with `compares_with_boundary` (`286a3b2`). Found by the review session.
 - **The stale row of run 234** still passed the figure test after run 237. It is now set to failed (`3b6422a`). Found by the review session.
 - **Run 247: `stop_max_tokens` on 14 of 37 answers.** `MAX_TOKENS` is now 4 000 (`a7f7af0`). The BMAD session found the cause.
-- **Run 247: four false `wrong_figure_name` refusals** («Arbeidskapitalen, målt i …»), from the BMAD session's own name rule. Corrected with the aside rule (`2582eb9`). Meinich narrowed it from "the last arbeidskapital… in the sentence" to an aside right after the name.
+- **Run 247: four false `wrong_figure_name` refusals** («Arbeidskapitalen, målt i …»), from the BMAD session's own name rule. Corrected with the aside rule (`2582eb9`). The narrowing from "the last arbeidskapital… in the sentence" to an aside right after the name, and the known-bad example of a part after another key figure, came from the review session's prompt after run 247; Meinich decided it.
 - **Run 247: the central estimate of `--plan` missed.** It assumed about 250 output tokens per answer, against about 1 230 measured. Found by the review session; recorded for 4.3b (#95).
 - **Run 250: the rank among the companies** («… blant de sammenlignbare selskapene»). Found by the review session.
 - **Run 250: «med engang» for a one-off amount.** Found by the review session.
@@ -61,7 +61,7 @@ Five runs, $0.0616 in all. Run 245 sent nothing (no model call) and set one stal
 - **Run 252: two false `wrong_figure_name` refusals** for the page's label in the definite form, «Arbeidskapitalen (kundefordringsdager og leverandørgjeldsdager)». Found by the BMAD session; corrected in `d14b835`.
 
 **Rejected or not done:**
-- **The line-break rule.** Proposed by the BMAD session at checkpoint 1. Its one sole hit in the 94 texts was a false refusal. Dropped by Meinich.
+- **The line-break rule.** Proposed by the BMAD session at checkpoint 1. Its one sole hit in the 94 texts was a false refusal. Dropped on the review session's recommendation, decided by Meinich. The limit of two prompt rounds per sample was also the review session's proposal, decided by Meinich.
 - **A last prompt round on the same 20, for more variety.** Proposed by the BMAD session after run 237. Meinich chose to leave uniform text to Story 5.5 and the Epic 4 retrospective.
 
 **Data.**
@@ -80,7 +80,7 @@ Five runs, $0.0616 in all. Run 245 sent nothing (no model call) and set one stal
 
 ## Review (2026-11-29)
 
-- **PRD first** (Meinich): FR-52 and FR-54 follow 4.3a, with a (change) line in `.memlog.md` (`905c9c3`). The BMAD session's first wording named Story 4.4 in the PRD, which keeps no story references, so it was replaced before the commit stood.
+- **PRD first** (Meinich): FR-52 and FR-54 follow 4.3a, with a (change) line in `.memlog.md` (`ecb2b9d`). The BMAD session's first wording named Story 4.4 in the PRD, which keeps no story references, so it was replaced before the commit stood.
 - **Three layers** (Blind Hunter, Edge Case Hunter, Verification Gap) on the diff from `ad804bd` gave 21 findings, R1–R21 in the spec's Review Triage Log, each checked against the code by the BMAD session:
   - **fixed in their own commits (9):** R1, R2, R3, R7, R13, R16, R17, R18 and R21. The fix subagent removed each guard once and showed its test failing. R13 and R18 were measured by the BMAD session over the 224 templates before commit, with no result change;
   - **deferred (4):** R5, R6, R11 and R12;

@@ -64,7 +64,7 @@ export function toBatchUnavailable(batchId: string, error: unknown): BatchUnavai
 }
 
 /** Runs `call`, giving an unknown or deleted batch as a BatchUnavailable and rethrowing any other error. */
-async function available<T>(batchId: string, call: () => Promise<T>): Promise<T> {
+async function available<T>(batchId: string, call: () => PromiseLike<T>): Promise<T> {
   try {
     return await call();
   } catch (error) {
@@ -88,29 +88,34 @@ export function toBatchResult(entry: Anthropic.Messages.MessageBatchIndividualRe
   return { orgnr, outcome: { kind: 'text', text: block.text, ...usage } };
 }
 
-/** The real client. Throws NoModelKey when the key is unset or empty. */
-export function createModelClient<I>(root: string, params: (input: I) => RequestParams): ModelClient<I> {
-  const apiKey = setting(root, 'ANTHROPIC_API_KEY');
-  if (apiKey === undefined || apiKey === '') {
-    throw new NoModelKey('ANTHROPIC_API_KEY is not set; a real run needs it, --plan does not');
-  }
-  const client = new Anthropic({ apiKey });
+/**
+ * The part of the SDK's `client.messages.batches` the client uses: the real one in `createModelClient`, a stub in
+ * the tests (Story 4.3b, review fix R1).
+ */
+export type BatchesApi = {
+  create(body: { requests: { custom_id: string; params: RequestParams }[] }): PromiseLike<{ readonly id: string }>;
+  retrieve(batchId: string): PromiseLike<{ readonly processing_status: string; readonly results_url: string | null }>;
+  results(batchId: string): PromiseLike<AsyncIterable<Anthropic.Messages.MessageBatchIndividualResponse>>;
+};
+
+/** The model client over a batches API: an unknown, deleted or emptied batch is a BatchUnavailable, also mid-stream. */
+export function batchClient<I>(batches: BatchesApi, params: (input: I) => RequestParams): ModelClient<I> {
   return {
     async submit(requests) {
-      const batch = await client.messages.batches.create({
+      const batch = await batches.create({
         requests: requests.map(({ orgnr, input }) => ({ custom_id: orgnr, params: params(input) })),
       });
       return batch.id;
     },
     async ended(batchId) {
-      const batch = await available(batchId, () => client.messages.batches.retrieve(batchId));
+      const batch = await available(batchId, () => batches.retrieve(batchId));
       return batch.processing_status === 'ended';
     },
     async *results(batchId) {
       // An ended batch whose results the API no longer holds has no results_url (results stay 29 days).
-      const batch = await available(batchId, () => client.messages.batches.retrieve(batchId));
+      const batch = await available(batchId, () => batches.retrieve(batchId));
       if (batch.processing_status === 'ended' && batch.results_url === null) throw new BatchUnavailable(batchId, 'results_gone');
-      const stream = await available(batchId, () => client.messages.batches.results(batchId));
+      const stream = await available(batchId, () => batches.results(batchId));
       const entries = stream[Symbol.asyncIterator]();
       for (;;) {
         const next = await available(batchId, () => entries.next());
@@ -119,4 +124,13 @@ export function createModelClient<I>(root: string, params: (input: I) => Request
       }
     },
   };
+}
+
+/** The real client. Throws NoModelKey when the key is unset or empty. */
+export function createModelClient<I>(root: string, params: (input: I) => RequestParams): ModelClient<I> {
+  const apiKey = setting(root, 'ANTHROPIC_API_KEY');
+  if (apiKey === undefined || apiKey === '') {
+    throw new NoModelKey('ANTHROPIC_API_KEY is not set; a real run needs it, --plan does not');
+  }
+  return batchClient(new Anthropic({ apiKey }).messages.batches, params);
 }

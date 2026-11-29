@@ -9,7 +9,16 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseArgs, refusedFile } from '../../scripts/explain.ts';
 import Anthropic from '@anthropic-ai/sdk';
-import { BatchUnavailable, type ModelClient, NoModelKey, createModelClient, toBatchResult, toBatchUnavailable } from '../../scripts/classify/model-client.ts';
+import {
+  BatchUnavailable,
+  type BatchesApi,
+  type ModelClient,
+  NoModelKey,
+  batchClient,
+  createModelClient,
+  toBatchResult,
+  toBatchUnavailable,
+} from '../../scripts/classify/model-client.ts';
 import { MAX_ATTEMPTS, MODEL_ID, MAX_TOKENS, REQUEST_SETTINGS, SYSTEM_PROMPT, parseTemplate, promptHash, requestParams } from '../../scripts/explain/request.ts';
 import {
   type BatchRecord,
@@ -1464,6 +1473,65 @@ describe('batch recovery (Story 4.3b: R16, R17, decision 5)', () => {
       'explain: batch submitted, id stored-batch-1, 1 requests, attempt 1 of 3',
       'explain: the record of batch stored-batch-1 was not written; nothing of it is stored',
     ]);
+  });
+
+  describe("the real client's batches, over a stub of the SDK's (review fix R1)", () => {
+    type Entry = Parameters<typeof toBatchResult>[0];
+    const entry = RESPONSES[0] as Entry;
+    const error = (status: number) => Anthropic.APIError.generate(status, undefined, `status ${status}`, new Headers());
+    const stub = (overrides: Partial<BatchesApi>): BatchesApi => ({
+      create: () => Promise.resolve({ id: 'b' }),
+      retrieve: () => Promise.resolve({ processing_status: 'ended', results_url: 'https://results' }),
+      results: () => Promise.resolve((async function* () {})()),
+      ...overrides,
+    });
+    const read = async (client: ModelClient<ExplanationPayload>) => {
+      const seen: string[] = [];
+      for await (const result of client.results('b')) seen.push(result.orgnr);
+      return seen;
+    };
+
+    it('a batch the API does not know: not_found from retrieve', async () => {
+      const client = batchClient(stub({ retrieve: () => Promise.reject(error(404)) }), requestParams);
+      await expect(client.ended('b')).rejects.toEqual(new BatchUnavailable('b', 'not_found'));
+      await expect(read(client)).rejects.toEqual(new BatchUnavailable('b', 'not_found'));
+    });
+
+    it('an ended batch with no results_url: results_gone', async () => {
+      const client = batchClient(stub({ retrieve: () => Promise.resolve({ processing_status: 'ended', results_url: null }) }), requestParams);
+      expect(await client.ended('b')).toBe(true);
+      await expect(read(client)).rejects.toEqual(new BatchUnavailable('b', 'results_gone'));
+    });
+
+    it('a 410 mid-stream: gone, after the results read before it', async () => {
+      const results = () =>
+        Promise.resolve(
+          (async function* () {
+            await Promise.resolve();
+            yield entry;
+            throw error(410);
+          })(),
+        );
+      const client = batchClient(stub({ results }), requestParams);
+      const seen: string[] = [];
+      const reading = (async () => {
+        for await (const result of client.results('b')) seen.push(result.orgnr);
+      })();
+      await expect(reading).rejects.toEqual(new BatchUnavailable('b', 'gone'));
+      expect(seen).toEqual([entry.custom_id]);
+    });
+
+    it('a 529 passes through unchanged', async () => {
+      const overloaded = error(529);
+      const client = batchClient(stub({ retrieve: () => Promise.reject(overloaded) }), requestParams);
+      await expect(client.ended('b')).rejects.toBe(overloaded);
+      await expect(read(client)).rejects.toBe(overloaded);
+    });
+
+    it('reads every result of an available batch', async () => {
+      const client = batchClient(stub({ results: () => Promise.resolve((async function* () { await Promise.resolve(); yield entry; })()) }), requestParams);
+      expect(await read(client)).toEqual([entry.custom_id]);
+    });
   });
 
   it("the real client gives an unknown or deleted batch as BatchUnavailable, and any other error as it is", () => {

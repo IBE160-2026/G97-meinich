@@ -857,6 +857,18 @@ describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, a
     expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', batch_id: null });
   });
 
+  it('a run refused for its ceiling still sets a stale row to failed and records it (review R1)', async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining(), [NOTHING]: explaining(nothing) });
+    rows.set(NOTHING, storedRow(NOTHING, 'explained'));
+    const model = storedResponses(RESPONSES);
+    await expect(runExplain(deps(store, () => model), ALL, new Decimal('0.000001'))).rejects.toBeInstanceOf(Refusal);
+    expect(model.submitted).toEqual([]);
+    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', template: null });
+    expect(runs[0]?.error).toMatch(/above --max-usd/);
+    expect(runs[0]?.failures).toEqual([{ orgnr: NOTHING, reason: 'nothing_to_explain' }]);
+    expect(runs[0]?.counts?.stale_failed).toEqual({ nothing_to_explain: 1 });
+  });
+
   it('--plan counts the stale rows and writes nothing', async () => {
     const { store, rows } = fakeStore({ [NOTHING]: explaining(nothing) });
     const row = storedRow(NOTHING, 'explained');

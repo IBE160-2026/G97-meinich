@@ -475,17 +475,19 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
     const dataset = await store.dataset();
     if (dataset === null) throw new Refusal('no dataset is loaded; run `pnpm seed` first');
     const { work, stale, pending, oneSend, allAttempts } = await workOf(store, options, counts);
+    // A stale row is set to failed with its reason, before anything is sent and with no model call,
+    // and before the ceiling check (review R1): failing it costs nothing, and a run refused for its ceiling
+    // records as failed only rows it set to failed.
+    if (stale.length > 0) {
+      await store.markFailed(stale.map((entry) => entry.orgnr), deps.now());
+      for (const entry of stale) failures.push({ orgnr: entry.orgnr, reason: entry.reason });
+      log(`explain: stale rows set to failed: ${tally(counts.stale_failed)}`);
+    }
     // Once, before anything is sent: the most this run can spend, every company sent MAX_ATTEMPTS times (decision 7).
     if (allAttempts.gt(maxUsd)) {
       throw new Refusal(
         `the ceiling over all ${MAX_ATTEMPTS} attempts ${dollars(allAttempts)} (one send ${dollars(oneSend.usd)}) is above --max-usd ${maxUsd.toString()}; nothing sent`,
       );
-    }
-    // A stale row is set to failed with its reason, before anything is sent and with no model call.
-    if (stale.length > 0) {
-      await store.markFailed(stale.map((entry) => entry.orgnr), deps.now());
-      for (const entry of stale) failures.push({ orgnr: entry.orgnr, reason: entry.reason });
-      log(`explain: stale rows set to failed: ${tally(counts.stale_failed)}`);
     }
     if (work.send.length === 0 && pending.size === 0) {
       log(`explain: nothing to send; unchanged ${counts.unchanged}`);

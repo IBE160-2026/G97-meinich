@@ -2,7 +2,7 @@
 title: 'Story 4.3a: The phrase test (FR-54)'
 type: 'feature'
 created: '2026-11-28'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: 'ad804bdca913df7cb5b68bb7b23a62f99d24e14a'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -264,6 +264,36 @@ context:
   4. **The sample rows stay** as `sample` in the local database.
 
 ## Review Triage Log
+
+### Review of the diff from `ad804bd` (2026-11-29)
+
+Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG). The BMAD session checked each finding against the code before its verdict. VG found no verification gap.
+
+| # | Layer | Finding | Verdict | Route |
+|---|---|---|---|---|
+| R1 | VG, BH | `stale_failed` is counted in `workOf` before the ceiling check, and `markFailed` runs after it: a run refused for its ceiling records stale rows as failed although none were, and leaves them standing although failing them costs no call | medium | patch: fail the stale rows before the ceiling check |
+| R2 | EC | a stale pending company excluded from `pendingBatches` but sharing its batch with a resumed company: its result reaches `apply`, which throws "the batch returned a company it was not asked about" and aborts the run | high | patch: `collect` skips (and counts the tokens of) a result of an excluded stale company |
+| R3 | EC | «{{oml.rang}} blant {{antall}}» passes `rank_among_companies`: the clause after the rank is read as text only, and `{{antall}}`'s text holds «selskaper» | medium | patch: `{{antall}}` in the clause after a rank slot refuses too |
+| R4 | EC | «{{x.rang}}, blant selskapene» passes: the clause ends at the comma | low | reject: unlikely wording; widening to the sentence would refuse «{{oml.rang}}, og selskapet …»; Story 5.5's reading adds missed phrasing |
+| R5 | EC | «høyere/lavere enn grensen», «når ikke grensen» compare with the boundary and pass (the list is «over», «under») | medium | defer: Meinich's decision named the two words; a wider list needs measuring; to 4.3b or 5.5 (deferred-work.md) |
+| R6 | EC | absence stated with «ikke» or «mangler» («har ikke kapitalgap», «nøkkeltallene mangler») passes `absence_claim` | medium | defer: as R5 (deferred-work.md) |
+| R7 | EC, BH | a stored explained or pending row of a company that left coverage (no longer 62.100 or AS) is never failed; the PRD's FR-52 line says a stale text is set to failed | medium | patch: an `--all` run fails stored rows of companies outside `subjects()`, reason `not_covered` |
+| R8 | EC | «ettårig», «enårig»: «en»/«ett» are not number words, so the suffix rule misses them | low | reject: «endel» (some) would be refused by a prefix rule; unlikely wording; 5.5's reading |
+| R9 | EC, BH | abbreviations («bl.a.», «f.eks.», «dvs.») split sentences: `rank_not_after_its_gap` and the sentence-start imperatives could refuse valid text, and `compares_with_boundary` could miss its sentence | low | reject: the model has written none in 224 templates; errs mostly towards refusing; named in the PR's risks |
+| R10 | EC | `payload.strengths[0]` with no slots would make R14 unsatisfiable | false | reject: `figureSlots` always gives a strength five slots (`explanation-payload.ts`) |
+| R11 | BH | the prompt's worked pattern writes «av {{antall}} i {{aar}}» and says «Write each key figure the same way», against «each slot at most once»: the likely cause of run 252's 16 repeated-slot refusals | medium | defer: the length and `{{antall}}`/`{{aar}}` moved to 4.3b (Meinich, 2026-11-29); recorded in #95 |
+| R12 | BH | `markFailed` turns explained rows failed, also in a sample run against a full-run row, while 4.3b's R13 AC says a failed row never overwrites an explained one | medium | defer: no full-run row exists in 4.3a; 4.3b's write rule must name the stale-row exception and keep a sample run off full-run rows (#95, deferred-work.md) |
+| R13 | BH | the new R15 note wordings («kunne ikke leses sikkert», «er ikke lest inn», «er ikke med i analysen») are in no `note_paraphrase` list | medium | patch: add them, measured first, with the guard's expected hits |
+| R14 | BH | the frozen reason order in Boundaries lacks the three later reasons' places | low | reject: the fix edits this spec; the Spec Change Log entries name each new reason and where it stands |
+| R15 | BH | the spec status `in-progress` and an empty Verification section | low | reject: `in-progress` is bmad-build's own status; the spec goes to `in-review` with this review; verification results are in the session file |
+| R16 | BH | the AI log names run 247 for «ville øke driftsresultatet»; it was run 234 | low | patch: correct the run in the entry, which is unmerged |
+| R17 | BH | 4.3a also changes FR-52 (nothing to explain, stale rows) but «Implements» names FR-54 only | low | patch: epics.md and issue #94 name FR-52 too |
+| R18 | BH | number-word inflections pass: «tredjedels», «fjerdedels», «halvdelen», «trippel», «dusinet» | low | patch: list them in the figure test's list (stricter), the nb.json guard exact |
+| R19 | BH | `ENGLISH_WORDS` holds Norwegian spellings («is», «and», «must», «let») and `META_TEXT` ordinary words («i stedet», «vurdering»); the guard covers only the app's copy | low | reject: none occurred in 224 templates; named in the PR's risks |
+| R20 | BH | AGENTS.md and the run.ts header say `--plan` "writes nothing" for stale rows, while `--plan` writes its run record | low | reject: the same paragraph says `--plan` writes only its record; no reader is misled about rows |
+| R21 | BH | the seed loader's order (figure test before phrase test) is untested | low | patch: a row failing both is withheld with the figure test's reason |
+
+**Fixes** (each its own commit, each guard removed once with its test failing; reported by the fix subagent and read by the BMAD session): R1 `10dccbb`, R2 `0f5a587`, R3 `c6f40e7`, R7 `60f361b`, R21 `1bf6f99`, R13 `37a4ea8`, R18 `03c0c5b`; R16 and R17 `a84d4ae`, which also defers R5, R6, R11 and R12 to `deferred-work.md` (R11 and R12 on #95). R13 and R18 were measured before commit over the 224 templates of 4.1 and runs 234–252: no result changes, and none of the 227 texts holds a new number word. After the fixes: check:pins, check:env, lint, typecheck, 2 670 unit tests, and `test/db/seed-explanations.test.ts` with `test/db/explanation.test.ts` (22) pass; the full verification before them is in Implementation Notes.
 
 ## Verification
 

@@ -5576,6 +5576,317 @@ The figure test (FR-53) checks every stored explanation, filled with its slots, 
 - CI green on `860d36f`. The run on `d1788ed` was cancelled by the next push.
 - The review session's review with five line comments, no change asked for before merge: https://github.com/IBE160-2026/G97-meinich/pull/93#pullrequestreview-6099566316
 
+## Story 4.3a: the phrase test (#94, PR #96)
+
+Every `Fra meg:` prompt below was drafted by the review session and pasted by the human, who made the decisions in it. The two prompts that are only `ja` were typed by the human straight to the BMAD session, each a yes to a ceiling its `--plan` had printed. The BMAD session started a new transcript with `/clear` before the first prompt.
+
+### Prompts to the BMAD session
+
+**2026-11-28 18:36**: the prompt that opened the story.
+```
+Fra meg:
+
+/bmad-build Story 4.3: «The phrase test (FR-54)» (epics.md, Story 4.3, linje 2425–2459). Lag branchen story/4.3-phrase-test fra origin/main, og opprett issuet.
+
+Stopp ved sjekkpunktet før du endrer kode eller data. Les tallene og påstandene nedenfor selv, og si fra hvis noe ikke stemmer. Jeg har dem fra filene som er nevnt.
+
+(a) Utsatt arbeid. deferred-work.md har ni oppføringer med 4.3 som eier (linje 294, 305, 316, 331, 343, 352, 360, 365 og 387):
+- kapitalgap-teksten, prøvd på én tekst;
+- feilene i ordlyden fra kjøring 185, 193, 195 og 199;
+- avviste rader i hele kjøringen;
+- R14, R16 og R17;
+- R13 (nøkkel og skriveregel);
+- R15 (merknader for dokumenttilstandene);
+- P1–P4 fra reviewet av PR #91 (rangordene, substantivet etter antall, avviste tekster i hele kjøringen, batch_id);
+- tallordene fra reviewet av PR #93.
+For hver: tas den inn, eller flyttes den til en navngitt story, og hvorfor. Søk også etter 4.3 ellers i fila.
+
+(b) Størrelsen. Frasetesten, de ni oppføringene og hele kjøringen er mye for én PR. Legg frem alternativene, med det du anbefaler:
+- (i) én story;
+- (ii) 4.3a med frasetesten, navnesjekken og rettingene, og 4.3b med hele kjøringen, slik 3.1a og 3.1b ble delt. epics.md og sprint-status endres da i samme PR.
+
+(c) Frasetesten:
+- Lista ligger i én fil, med samsvar uten å skille store og små bokstaver og på ordgrenser.
+- Hvilke fraser og bøyninger som står der: «bør», «burde», «anbefaler», «anbefales», «må», imperativer som «reduser», «øk», «vurder» og «kutt», «det er lurt», «kan med fordel». Hvordan skilles en imperativ fra et vanlig ord?
+- Falske treff: forklaringen av feltet beste i SLOT_FIELD_MEANINGS (src/analysis/explanation-payload.ts) sier selv «verdien et selskap må nå for å høre til den beste fjerdedelen». Foreslå et vern som i 4.2: lista kjøres over nb.json, SLOT_FIELD_MEANINGS og de gode tekstene, og treffene skal være nøyaktig en håndskrevet liste.
+- Navnet foran en slot: hva regnes som navnet, hvordan behandles bøyde former («driftsmarginen»), pronomen og omskrivinger («omløpshastigheten på driftseiendelene»), og hvor ligger lista over stammer?
+- «høyere», «lavere» og «ikke» foran en retningsslot, og andre retningsfraser enn de tre (R16 fra 4.2).
+- Mål før reglene fryses: kjør hver foreslåtte regel over tekstene fra prøvekjøringene i 4.1, som står ordrett i docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md. Si hvor mange som ville blitt avvist, og om avvisningen er riktig. Bare totaler.
+- Hvor sjekken kjører: ved generering, med nye forsøk innenfor MAX_ATTEMPTS, og i lasteren, der raden holdes tilbake. Og som egen funksjon eller som en grunn i figurtesten?
+
+(d) Kjøringen:
+- R13: nøkkelen og skriveregelen for register.explanation. Trengs en migrasjon? Da eksporteres seeden på nytt, og test/db/grants.test.ts sjekkes.
+- Nye forsøk på tvers av kjøringer (decideWork), R16 (en utløpt batch) og R17 (pending-rader uten transaksjon).
+- P3: hvordan avviste tekster i hele kjøringen kan leses uten orgnr, for eksempel i en lokal fil som er gitignored. Ingen tekst for de 845 selskapene i analysis/labelled-set/document-run.json, verken i terminalen, specen, PR-en eller AI-loggen. Bare totaler.
+- Endringer i prompten og payloaden (P1, P2, R15) endrer prompt-hashen og digesten. Bekreft at ingen lagrede rader rammes.
+
+(e) Ny tekst (handlingspunkt 10): for hver ny merknad eller formulering (R15, P1, P2), tell hvor mange av de 4 632 standardgruppene den gjelder (run.step2 id 213), og si hvor tallet er lest.
+
+(f) Modell og kostnad for hele kjøringen:
+- Les prisen på nytt fra prissiden.
+- Mitt overslag fra kjøring 199 (41 080 tokens inn og 5 999 ut for 20 selskaper) er omtrent $0,8 per sending og rundt $8 som tak over tre forsøk for 4 632 selskaper. Regn det ut selv med pnpm explain --plan --all, og vis begge takene.
+- Foreslå en prøvekjøring på de samme 20 selskapene med den nye prompten før hele kjøringen, og et krav for å gå videre, slik 4.1 hadde 18 av 20.
+- Ingen modellkall før jeg har sagt ja til hvert tak.
+
+(g) Hva kan gå galt: fraser lista ikke ser, og falske treff som holder tilbake gyldig tekst (AC-en og Working style). Det skal i docs/ai-log.md.
+
+Regler:
+- Ingen modellkall uten mitt ja til taket. API-nøkkelen står bare i .env og skal aldri skrives ut, committes eller logges.
+- Ingen dump slettes.
+- seed:export skriver fortsatt WHERE false. Story 5.5 committer forklaringene.
+- Hver rad i I/O-matrisen navngir testen som feiler når vernet fjernes, og rapporten viser hvert vern fjernet og testen som feilet.
+- Rapporten lister hver endring specen ikke ba om, med utskriften som viser at den trengtes (handlingspunkt 6).
+- Tester følger AGENTS.md «Testing».
+- Full verifisering i rekkefølgen under «Testing» i AGENTS.md, med e2e i forgrunnen og chromium i tre deler.
+- Commit i logiske steg. Ikke push før jeg sier fra.
+```
+*Changed:* issue #94, the branch `story/4.3-phrase-test` from `ad804bd` and the draft spec, then checkpoint 1 with no code: the nine deferred entries owned by 4.3 routed, `--plan --all` measured (run.step2 id 231), and the split into 4.3a and 4.3b proposed. The BMAD session found the prompt's claim that every 4.1 sample text was verbatim in the 4.1 session file to be wrong: only 28 were.
+
+**18:53**: the answers at checkpoint 1.
+```
+Fra meg: Svar på sjekkpunkt 1 for 4.3. Review-sesjonen har sjekket run.step2 id 231 (plan, 4 632 grupper, rangord 287/172/72 som i id 213), issue #94, branchen (ad804bd) og nb.json («analysis.documentFailed» har {aar}). Påstanden min om at alle tekstene fra 4.1 sto ordrett i sesjonsfila var feil.
+
+1. (ii), med én endring: prøvekjøringene på de samme 20 og de 20 med kapitalgap ligger i 4.3a, fordi de prøver reglene og prompten 4.3a fryser. R13-faren gjelder først når hele kjøringen har lagret rader. 4.3b får R13, P4, R16, R17, decideWork på tvers av kjøringer, P3 og hele kjøringen. Endre epics.md og sprint-status i 4.3a sin PR.
+
+2. Egen phraseTest i src/explanation/phrase-test.ts, som anbefalt.
+
+3. Lista og imperativregelen som foreslått. Skriv om forklaringen av beste så den ikke har «må».
+
+4. Navneregelen som foreslått, med to endringer:
+   - redigeringsavstand gjelder bare ord på minst 8 bokstaver (avstand 1), og 12 eller flere (avstand 2);
+   - test at «driftsmarginene» og andre bøyninger på lista godtas.
+   Vernet fra 4.2 (nb.json, SLOT_FIELD_MEANINGS og de gode tekstene, med en eksakt liste over forventede treff) dekker også navneregelen og feilstavingene.
+
+5. Retningsregelen og R16 som foreslått, men definer «leddet foran en retningsslot» presist i specen. «bedre enn {{x.plassering}} og {{x.retning}}» skal godtas, med en egen test.
+
+6. Fraværspåstander avvises alltid, og prompten sier at teksten ikke skal nevne det som mangler. «altså» og «dermed» er ikke årsaksord.
+
+7. Tallordene i figurtestens liste, med vernet over nb.json. En ny regel i figurtesten skal gjøre den strengere, aldri løsere.
+
+8. R15: notatet for failed_reconciliation skal ikke ha noe tall. Bruk sidens formulering uten år, for eksempel «analysis.figures.reason.lineNotReadSafely», eller en ny nb-tekst uten tall. Figurtesten endres ikke. Hvis du mener året må med, legg det frem før du bygger det.
+   P1 og P2 som foreslått, med P2 som en ny nb-id for slot-teksten.
+
+9. R13 og P4 med run.explain_batch, og --retry-failed for decideWork, alt i 4.3b.
+
+10. Kravene til prøvekjøringene som foreslått: minst 17 av 20 består på første forsøk, minst 19 av 20 er lagret etter tre forsøk, og du har lest alle lagrede tekster. For de 20 med kapitalgap: utvalget trekkes etter en fast regel utenfor merket sett, og hver tekst holder de fire reglene. Ingen kall før jeg har sagt ja til hvert tak.
+
+11. Ja: les batchresultatene fra kjøringene 181–199 på nytt før reglene fryses. Det er ikke et modellkall, og nøkkelen skal aldri skrives ut. Tekstene lagres i .local/ (gitignored) og committes aldri. Mål reglene på alle malene, og skriv bare totaler i specen.
+
+Skriv svarene inn som beslutninger, fyll ut matrisen, og legg specen for 4.3a frem for godkjenning før du skriver kode.
+```
+*Changed:* the split, with both sample runs in 4.3a; the batch results of runs 181–199 read again through the results endpoint, no model call (94 texts, kept in `.local/`); every rule measured on them, totals only; the decisions in the spec and the spec for 4.3a put forward for approval.
+
+**19:00**: approved, with the line-break rule dropped and two rounds per sample.
+```
+Fra meg: Godkjenn og fortsett, med disse avklaringene. Review-sesjonen har lest specen for 4.3a (20,6 kB, beslutning 1–10, matrisen med 29 rader, beslutning 9 med prøvekjøringene).
+
+1. Linjeskift-regelen droppes, som du anbefaler: målingen viser at den sto alene én gang, og da var den feil. De andre ordlydsreglene (samme slot to ganger, rangord, meta, engelsk, «høyere-er-bedre», plassering uten verb) beholdes.
+
+2. Den feilaktige avvisningen av «bedre enn {{driftsmargin.plassering}} henholdsvis {{…}}» blir stående, fordi den feiler i retning av å avvise, ikke å slippe gjennom. Skriv den i specen som kjent. Prompten sier at hvert nøkkeltall navngis rett foran sin egen slot.
+
+3. Grense for prøvingen: høyst to runder med endring av prompten per prøveutvalg. Holder ikke kravene etter det, stopp og rapporter før noe mer endres. Hver kjøring stopper ved --plan til jeg har sagt ja til taket.
+
+4. Sett specen til ready-for-dev med disse tre punktene i Spec Change Log (Meinich, 2026-11-28). Oppdater issue #94 til 4.3a, og opprett issuet for 4.3b.
+
+Implementer én oppgave om gangen i rekkefølgen i Tasks, med logiske commits. Stopp før første prøvekjøring og vis meg --plan-utskriften med taket og prisen. Ikke push.
+```
+*Changed:* the spec ready for development (`7ba1485`), #94 renamed to 4.3a and #95 opened for 4.3b; stricter number words (`96dc14e`), the phrase test with its lists and sets (`ba94490`, `603b796`, `cfcb591`, `b2f8283`, `aab10f4`), the payload's note, rank words, count and legend (`7b550d7`), the test in generation and in the prompt (`3073ccf`, `6b0058e`), `--sample-capital` (`82346b0`) and the loader (`569f4b8`); stopped at `--plan` (run.step2 ids 232 and 233).
+
+**20:26**: yes to both ceilings, $0.0423 and $0.0436.
+```
+Fra meg: Ja til begge takene. Review-sesjonen har lest run.step2 id 232 og 233 (begge plan: true, sent 0, 0 tokens, tallene som i rapporten) og regnet ut takene på nytt med $0,05 inn og $0,25 ut per MTok: $0,0141 × 3 = $0,0423 og $0,0145 × 3 = $0,0436.
+
+1. Kjør pnpm explain --sample 20 --max-usd 0.05 først. Rapporter:
+   - run.step2-id-en;
+   - selskaper sendt per forsøk;
+   - bestått på første forsøk;
+   - lagret etter siste forsøk;
+   - avvisninger per grunn, adskilt for parseTemplate, figurtesten og frasetesten;
+   - faktisk pris.
+   Les hver lagrede tekst og hver avviste tekst, og si hvilke regler de avviste brøt.
+
+2. Holder kravene (≥ 17 av 20 på første forsøk, ≥ 19 av 20 lagret), kjør pnpm explain --sample-capital 20 --max-usd 0.05 og rapporter det samme. Sjekk i tillegg at rangordene står riktig i hver tekst med to eller tre kapitalgap.
+
+3. Holder ikke kravene: høyst to runder med endring av prompten per utvalg. Hver runde stopper ved --plan til jeg har sagt ja. Endres prompten under kjøring 2, kjøres de samme 20 én gang til med den endelige prompten. Det er også en ny stopp ved --plan.
+
+4. Prøveradene blir stående som sample. Ingen push. Full verifisering når koden er frosset, med e2e i forgrunnen som før.
+
+Taket er i alt $0,0423 + $0,0436. Alt utover det krever et nytt ja.
+```
+*Changed:* sample run 234 (attempts 20, 5 and 2; 15 of 20 on the first attempt, 19 stored; $0.0090), below the threshold; prompt round 1 (`d02bcd8`) and the next `--plan` (id 235).
+
+**20:44**: no call without anything to explain, and no comparison with the boundary.
+```
+Fra meg: Ja til taket på $0,0432 for de samme 20 med ny prompt, men gjør først to endringer i koden. Review-sesjonen har lest run.step2 id 234 (forsøk [20, 5, 2], 19 explained, 1 failed på placement_without_verb, 75 531/20 891 tokens = $0,0090) og id 235 (plan, $0,0144 × 3 = $0,0432), commit d02bcd8 og register.explanation (19 explained og 1 failed, alle sample). Den korteste lagrede malen er bare «{{mangler.dokument}}».
+
+1. Ingen modellkall uten noe å forklare. Har payloaden verken gap eller styrker, sendes ingenting. Selskapet telles med egen grunn i run.step2.counts, slik en tom gruppe gjør, og får ingen rad. Lag en rad i matrisen med test og en linje i Spec Change Log (Meinich, 2026-11-28, regler før modell). Si i 4.3b-issuet (#95) og i 4.4-delen av epics.md hva kortet viser for et slikt selskap, eller at 4.4 avgjør det.
+
+2. Modellen sammenligner ikke mot grensen. «over»/«under» utenfor en slot, i en setning som viser til {{x.beste}}, «grensen» eller «beste fjerdedel», avvises med en egen grunn i frasetesten. Lag kjente dårlige tekster for setningen fra run 234 og for en der lavere er bedre. Mål regelen på de 94 malene fra 4.1 og de 19 fra run 234 før den tas i bruk, og rapporter treffene. Tar den gode tekster, stopp og vis dem. Prompten sier at egen verdi aldri sammenlignes med grensen i ord.
+
+3. «Driftsmarginen ville øke driftsresultatet med {{gap}}» og den feilaktige avvisningen av «og ligger …, bedre enn» står som kjent i specen. Den første tas med i gjennomlesingen av 30 tekster i 5.5 (deferred-work.md).
+
+4. Kjør --plan --sample 20 på nytt etter endringene. Er taket fortsatt ≤ $0,0432, kjør pnpm explain --sample 20 --max-usd 0.05 uten ny stopp. Er det høyere, stopp. Rapporter det samme som sist, og fyll ut én tabellrad per tekst.
+
+5. Endringene i punkt 1 og 2 er kode, ikke en promptrunde, men det samlede utfallet teller som runde 1. Holder ikke kravet, har du én runde igjen, så stopp og rapporter. Kapitalkjøringen krever fortsatt sitt eget ja ved --plan. Ingen push.
+```
+*Changed:* `compares_with_boundary` measured and added (`286a3b2`), `nothing_to_explain` (`9b80865`), the spec, `epics.md` and deferred work (`735291f`); sample run 237 (19 and 3 sent, 16 of 19 on the first attempt, all 19 stored; $0.0053).
+
+**21:19**: the threshold recorded as not met, and stale rows failed.
+```
+Fra meg: Alternativ 3, men skriv det som det er. Review-sesjonen har lest run.step2 id 237 (forsøk [19, 3], 19 explained, 0 failed, nothing_to_explain 1, 68 063/7 618 tokens = $0,0053), commitene 286a3b2, 9b80865 og 735291f, og register.explanation.
+
+1. Kravet om 17 av 20 på første forsøk er ikke nådd: 16 av 19 sendt. Skriv det slik i specen (Spec Change Log, Meinich, 2026-11-28): kravet er ikke nådd, og jeg går videre fordi alle 19 sendte ble lagret, de to avvisningene på første forsøk var riktige, og den tredje var max_tokens, som taket regner med. Selskapet uten kall telles ikke som bestått. Den siste runden brukes ikke.
+
+2. En gammel rad blir stående. register.explanation har fortsatt raden fra run 234 for selskapet som nå har nothing_to_explain: malen er bare «{{mangler.dokument}}», den har en annen prompt-hash, og den består figurtesten, fordi analysen er uendret. Når et selskap har nothing_to_explain og en lagret rad, settes raden til failed med grunnen nothing_to_explain (derive har UPDATE), og det telles. Lag en test som starter med en lagret rad. Gjelder det også et selskap med tom gruppe og en gammel rad, så gjør det samme der, eller si i specen hvorfor ikke. Kjør regelen på dette utvalget uten modellkall (--plan eller tilsvarende), og vis at raden er failed etterpå.
+
+3. Ensartet tekst. At 15 av 19 tekster er mønsteret nesten ordrett, skrives som et funn i specen og deferred-work.md, med eier gjennomlesingen av 30 tekster i Story 5.5 og retroen for Epic 4. Spørsmålet der er om modellen gir noe utover en fast mal. Det rettes ikke nå.
+
+4. Kjør så --plan --sample-capital 20 og stopp med utskriften. Kravet er strengt: minst 85 % av de sendte bestått på første forsøk, minst 19 av 20 lagret, og alle tekster lest, med rangordene sjekket. Prompten endres ikke før kapitalkjøringen.
+
+5. Commit sprint-status.yaml med det den skal ha. Ingen push.
+```
+*Changed:* a stored row of a company that gets no text set to failed (`3b6422a`), shown without a model call (run.step2 id 245); the spec, deferred work and sprint status (`227c487`); the capital sample's `--plan` (id 246).
+
+**21:33**: yes to the capital sample's ceiling, $0.0425.
+```
+Fra meg: Ja til taket på $0,0425 for pnpm explain --sample-capital 20 --max-usd 0.05. Review-sesjonen har lest run.step2 id 245 (sent 0, 0 tokens, unchanged 19, stale_failed nothing_to_explain 1) og id 246 (plan, $0,0142 × 3 = $0,0425), og register.explanation (19 explained med den nye prompt-hashen, raden fra 234 failed).
+
+1. Kravene som tall: minst 17 av de 19 sendte bestått på første forsøk, og minst 19 av 20 lagret, med den uendrede raden fra 237 medregnet. Skriv tallene slik i rapporten.
+
+2. Punkt 2 og 3 står. Regelen for stale rader gjelder også tom gruppe og ingen gruppe. Spørsmålet om tekst skrevet av regler blir stående i deferred-work.md, eid av gjennomlesingen i 5.5 og retroen for Epic 4. Endres FR-52, endres PRD-en i samme PR.
+
+3. Rapporter det samme som for kjøring 237, med én tabellrad per tekst. Sjekk i hver tekst at hvert rangord står ved sitt eget gap, og at «nest største» og «tredje største» står i riktig rekkefølge. Si for de 13 med to gap og de 4 med tre om ett gap mangler i teksten.
+
+4. Holder kravene, kjør full verifisering i rekkefølgen i AGENTS.md, med e2e i forgrunnen, én prosjekt om gangen. Oppdater så sesjonsfila og AI-loggen, og stopp før push. Holder de ikke, stopp og rapporter. Prompten endres ikke uten mitt ja.
+```
+*Changed:* capital run 247 (19, 11 and 7 sent; 8 of 19 on the first attempt, 14 of 20 stored; $0.0180), below the thresholds, with four false `wrong_figure_name` refusals from the BMAD session's own name rule.
+
+**21:45**: round 1 for the capital sample, with the name rule narrowed to an aside.
+```
+Fra meg: Ta 1–3, med disse endringene. Review-sesjonen har lest run.step2 id 247 (forsøk [19, 11, 7], 13 explained, 6 failed: stop_max_tokens 3, wrong_figure_name 2, slot_used_twice 1; 131 583/45 582 tokens = $0,0180), register.explanation (32 explained og 6 failed med prompt-hash 31dc3f27) og scripts/explain/request.ts:70-72 (adaptive thinking med effort: 'low' allerede).
+
+1. Navneregelen. Delnavnene godtas foran en arbeidskapital-slot bare når de står i et innskudd rett etter arbeidskapitalnavnet, som «Arbeidskapitalen, målt i kundefordrings- og leverandørgjeldsdager, gir …». «Det siste arbeidskapital… i setningen» er for vidt. Disse må fortsatt avvises, og legges i known-bad:
+   - «Arbeidskapitalen er høy, men leverandørgjeldsdagene gir et gap på {{arbeidskapital.gap}}»;
+   - et delnavn foran sin egen slot med feil del, for eksempel «kundefordringsdagene» foran {{lgd.gap}}.
+   Mål regelen på de 94, 19 og 37 malene før den tas i bruk, og rapporter hvilke avvisninger som forsvinner og hvilke som kommer til.
+
+2. «slik at» til årsaksordene, målt på samme måte først. Tar regelen gode tekster, stopp og vis dem.
+
+3. MAX_TOKENS 4 000, med thinking og effort uendret. Rapporter først fordelingen av output_tokens for de 23 svarene i run 247 som ikke ble kuttet (min, median, maks), så vi ser om 4 000 er nok. Skriv i Spec Change Log (Meinich, 2026-11-28) at det sentrale anslaget i --plan bommet for kapitalpayloader: omtrent 250 tokens ut per svar anslått mot omtrent 1 230 i snitt, kuttede svar medregnet. Si i #95 at det sentrale anslaget for den hele kjøringen må regnes på nytt fra målte tokens før 4.3b ber om ja.
+
+4. Kravene står uendret. Dette teller som runde 1 for kapitalutvalget. De samme 20 kjøres på nytt med den endelige prompten som en bekreftelse, ikke som en runde. Holder den ikke, stopp.
+
+5. Kjør --plan for begge utvalgene etter endringene, og stopp med begge utskriftene og takene. Ikke noe modellkall uten mitt ja. Ingen push.
+```
+*Changed:* the aside rule (`2582eb9`), «slik at» as a causal phrase (`2da7974`), `MAX_TOKENS` 4 000 (`a7f7af0`) and the spec (`7c4bb3d`); stopped at `--plan` (ids 248 and 249).
+
+**22:08**: the human's yes to the ceiling of round 1.
+```
+ja
+```
+*Changed:* capital run 250 (20, 4 and 1 sent; 16 of 20 on the first attempt, 19 stored; $0.0103), below the threshold.
+
+**22:24**: round 2, the last for the capital sample.
+```
+Fra meg: Runde 2, den siste for kapitalutvalget. Review-sesjonen har lest run.step2 id 250 (forsøk [20, 4, 1], 19 explained, 1 failed på causal_phrase, 88 584/23 577 tokens = $0,0103) og alle 20 malene med prompt-hash 897f0643 i register.explanation. Første forsøk ga 16 av 20 mot kravet 17, og 19 av 20 ble lagret.
+
+1. Åpningen: presiseringen i prompten, ja.
+
+2. Gap som mangler: både regel og prompt. Regelen: hvert element i capital_gaps_one_off har sin gap-slot og sin rang-slot i teksten, også når payloaden har både arbeidskapitalen og delene. Mål den på de lagrede malene fra 237, 247 og 250 før den tas i bruk. Rapporter hvor mange den avviser, og om noen av avvisningene er feil.
+
+3. Rangordets plass: regelen, rang-sloten i samme setning som og etter sin egen gap-slot. I tillegg avvises «selskap» etter en rang-slot i samme ledd. Run 250 har «{{arbeidskapital.gap}}, og det er {{arbeidskapital.rang}} blant de sammenlignbare selskapene i {{aar}} av {{antall}}»: rangen er blant selskapets egne engangsgap, ikke blant selskapene. Den setningen skal i known-bad, og prompten sier at rangen bare er «blant engangsgapene i kapital».
+
+4. Run 250 har «kapitalen ville frigjøres med engang med {{oml.gap}}». «Med engang» betyr umiddelbart. Frasetesten avviser «med engang», «med en gang» og «umiddelbart», målt først på samme måte. Prompten bruker «én gang».
+
+5. {{antall}} to ganger: ingen endring.
+
+6. Etter endringene: --plan --sample-capital 20, og stopp med utskriften og taket. Holder ikke kravene etter runde 2, stopp og rapporter med tallene. Da avgjør jeg om kravet for første forsøk skal vurderes på nytt i 4.3b, og det endres ikke nå. Bekreftelsen med de samme 20 kommer etterpå, med sin egen --plan og mitt ja. Ingen push.
+```
+*Changed:* every capital gap with its rank, right after its gap, never among the companies, and «med engang» refused (`70f2a55`); the prompt and the rank legend (`50703a0`), the spec (`d0d1032`); stopped at `--plan` (id 251).
+
+**22:59**: the human's yes to the ceiling of round 2.
+```
+ja
+```
+*Changed:* capital run 252 (20, 10 and 4 sent; 10 of 20 on the first attempt, 17 stored, 3 failed on `slot_used_twice`; $0.0190), below the thresholds.
+
+**23:16**: the trial ends, with no further model call.
+```
+Fra meg: Prøvingen i 4.3a avsluttes her, uten flere modellkall. Review-sesjonen har lest run.step2 id 252 (forsøk [20, 10, 4], 17 explained, 3 failed, alle slot_used_twice, 128 697/50 281 tokens = $0,0190; $0,0616 i alt over 234, 237, 247, 250 og 252), commitene 70f2a55, 50703a0 og d0d1032, og scripts/explain/request.ts:66 («Two to four sentences»).
+
+1. Specen sier at kravene ikke ble nådd, med tallene. De samme 20: 15 av 20, så 16 av 19 på første forsøk. Kapitalutvalget: 8 av 19, 16 av 20 og 10 av 20 på første forsøk, og 14, 19 og 17 av 20 lagret. Spec Change Log (Meinich, 2026-11-29): jeg avslutter prøvingen fordi frasetesten avviste riktig overalt utenom etikettfeilen. Lengden, {{antall}} og {{aar}}, og kravene flyttes til 4.3b. Oppdater #95 og 4.3b i epics.md med disse tre punktene.
+
+2. Etikettfeilen rettes i 4.3a. «Arbeidskapitalen (kundefordringsdager og leverandørgjeldsdager)» godtas, både i bestemt form og med parentes som innskudd. Bruk de to setningene fra run 252 i known-good. Lag known-bad for en del i parentes etter et annet nøkkeltall, for eksempel «Driftsmarginen (kundefordringsdager) … {{arbeidskapital.gap}}». Mål regelen på alle lagrede og avviste maler fra 234–252, uten modellkall, og rapporter endringene.
+
+3. Til 4.3b, ikke gjort nå: mål uten modellkall, på alle maler fra 234–252, hvor mange avvisninger som skyldes bare {{antall}} eller {{aar}} to ganger, og om noen av dem hadde et annet problem. Skriv tallet i #95. Jeg avgjør regelen i 4.3b. Det samme gjelder lengden i prompten, og om kravet blir minst 95 % lagret etter tre forsøk på begge utvalg, med første forsøk bare rapportert. Der kjøres bekreftelsen med begge utvalgene med den endelige prompten, hver med sin --plan og mitt ja, før den hele kjøringen.
+
+4. Prøveradene blir stående som sample. Kjør så full verifisering i rekkefølgen i AGENTS.md, med e2e i forgrunnen, ett prosjekt om gangen. Oppdater sesjonsfila (med kreditering av funn fra review-sesjonen: grensesammenligningen, raden som ble stående, rang blant selskaper, «med engang», og at anslaget i --plan bommet), AI-loggen og deferred-work.md. Stopp før push.
+```
+*Changed:* the working-capital label in the definite form and with a parenthesis (`d14b835`), the thresholds recorded as not met and the length, the repeated `{{antall}}`/`{{aar}}` and the thresholds moved to 4.3b (`d819bca`); the full verification (e2e chromium 82, 59 and 68, `db-down` 7, `synthetic` 31), the docs (`81ffadd`) and the session log (`84280e5`).
+
+**2026-11-29 11:03**: the PRD first, then code review.
+```
+Fra meg: Bra. Review-sesjonen har sjekket at branchen har 29 commits og ren arbeidskopi, at den eneste loggcommiten er din (84280e5, 943), at /.local/ står i .gitignore (linje 67), og at planleggingsdokumentene som er endret er epics.md, AGENTS.md, ai-log.md og sesjonsfila. PRD-en er ikke endret.
+
+1. Før code review: PRD-en (prds/prd-Peerless-2026-09-25/prd.md), med en (change)-linje i .memlog.md (Meinich, 2026-11-29):
+   - FR-54: det styrende navnet er det siste før sloten eller det første etter den i setningen. En del av arbeidskapitalen leses som totalen bare i et innskudd (komma eller parentes) rett etter totalens navn. Nevn i én setning de øvrige reglene frasetesten har: alle kapitalgap med sin rang, rangen rett etter sitt eget gap og aldri blant selskapene, ingen sammenligning av egen verdi med grensen, og «med engang».
+   - FR-52: et selskap uten gap og uten styrker får ingen tekst og ingen modellkall. En gammel rad for et selskap som ikke får tekst, settes til failed. Hva kortet viser, avgjør 4.4.
+   Commit dette for seg.
+
+2. Kjør så code review-steget i bmad-build. Triagen skrives i specens Review Triage Log, og rettelsene i egne commits. Sett deretter specen til in-review og storyen til review i samme commit.
+
+3. PR-teksten skal ha «Planning documents:» med PRD-en, .memlog.md, epics.md, AGENTS.md og deferred-work.md. Den skal også ha tabellen over kravene som ikke ble nådd, og summen $0,0616.
+
+Stopp før push og vis meg PR-utkastet.
+```
+*Changed:* FR-52 and FR-54 in the PRD with a `(change)` line in `.memlog.md` (`ecb2b9d`); three review layers with 21 findings, nine fixed in their own commits (`a84d4ae`, `10dccbb`, `0f5a587`, `c6f40e7`, `60f361b`, `1bf6f99`, `37a4ea8`, `03c0c5b`), four deferred and eight rejected; the spec `in-review` and the story `review` (`7c64914`), the session file (`32f2377`) and the PR draft.
+
+**11:40**: the dangling hash, the credits and the tests again.
+```
+Fra meg: Nesten klar. Review-sesjonen har lest PR-utkastet (.local/scratch-4.3/pr-body.md), sesjonsfila og branchen (40 commits, ren). PRD-commiten heter ecb2b9d på branchen. 905c9c3 finnes ikke på noen branch.
+
+1. Sesjonsfila linje 83: 905c9c3 → ecb2b9d. Søk etter andre hasher fra før omskrivingen i spec, sesjonsfil, AI-logg og PR-tekst, og sjekk at hver hash som nevnes, finnes i git log origin/main..HEAD eller på main.
+
+2. Krediteringer, i sesjonsfila og PR-teksten:
+   - linje 29 og «The starting claim»: det var review-sesjonens startprompt som sa at alle tekstene fra 4.1 sto ordrett;
+   - linje 56 og «Meinich narrowed it»: innsnevringen til et innskudd rett etter navnet, og known-bad-eksempelet med en del etter et annet nøkkeltall, kom fra review-sesjonens prompt etter run 247, og Meinich vedtok den;
+   - linje 64: linjeskift-regelen ble droppet etter review-sesjonens anbefaling, og grensen på to runder per utvalg var også review-sesjonens forslag.
+   Endre «Meinich's decisions set the split, the rules, the round limits» i PR-teksten tilsvarende: forslagene var review-sesjonens, beslutningene Meinichs.
+
+3. Etter rettelsene: kjør hele pnpm test:db, pnpm test:ingest, pnpm build og pnpm check:routes, og før tallene inn i PR-teksten. Skriv at e2e ikke ble kjørt på nytt fordi rettelsene ikke berører src/app eller src/components, og nevn commiten e2e ble kjørt på.
+
+4. Commit rettelsene for seg. Deretter: push, gh pr create med utkastet, sesjonsfila med lenke til PR-en, og sesjonsloggen. Si fra med PR-nummeret og CI-kjøringen.
+```
+*Changed:* the session file's hash and the review session's credits in the session file and the PR text (`80c123e`); the unit, database and step-1 tests, build and routes again after the review fixes; the branch pushed, PR #96 opened, the session file linking it (`1ff6840`) and the session log (`f62ab4e`).
+
+### Prompts to the review session
+
+- `gi prompt for 4.3` (2026-11-28 18:35): the review session read Story 4.3 in `epics.md` (lines 2425–2459) and the nine deferred entries owned by 4.3, proposed the split into 4.3a and 4.3b, and drafted the 18:36 prompt. Its claim there that every 4.1 sample text was verbatim in the 4.1 session file was wrong.
+- The BMAD session's checkpoint 1 (2026-11-28 18:51): the review session checked run.step2 id 231, issue #94, the branch and `nb.json`, acknowledged its wrong claim, recommended the split with both sample runs in 4.3a, and drafted the 18:53 prompt.
+- The BMAD session's spec for approval (2026-11-28 18:59): the review session read the spec, recommended dropping the line-break rule, keeping the false refusal of «henholdsvis» as known, and at most two prompt rounds per sample, and drafted the 19:00 prompt.
+- The BMAD session's stop before the first sample run (2026-11-28 20:18): the review session read run.step2 ids 232 and 233, computed both ceilings again at $0.05 in and $0.25 out per MTok, and drafted the 20:26 prompt.
+- The BMAD session's report on run 234 (2026-11-28 20:39): the review session read runs 234 and 235, `d02bcd8` and `register.explanation`, found a stored template that was only `{{mangler.dokument}}` and a text comparing the own value with the boundary, and drafted the 20:44 prompt.
+- The BMAD session's report on run 237 (2026-11-28 21:14): the review session found that run 234's row for the company with nothing to explain still stood and passed the figure test, recommended recording the threshold strictly as not met, and drafted the 21:19 prompt.
+- The BMAD session's `--plan` for the capital sample (2026-11-28 21:32): the review session read runs 245 and 246 and drafted the 21:33 prompt.
+- The BMAD session's report on run 247 (2026-11-28 21:42): the review session read run 247, `register.explanation` and `scripts/explain/request.ts`, proposed narrowing the name rule to an aside right after the total's name with known-bad cases, found that `--plan`'s central estimate assumed about 250 output tokens per answer against about 1 230 measured, and drafted the 21:45 prompt.
+- The BMAD session's four options after run 250 (2026-11-28 22:23): the review session read run 250's 20 templates, found the working capital's parts left out, the rank written as a rank among the companies, and «med engang» for a one-off amount, and drafted the 22:24 prompt.
+- The BMAD session's report on run 252 (2026-11-28 23:14): the review session read run 252, the commits and the prompt's «Two to four sentences», recommended ending the trial and moving the length, the repeated slots and the thresholds to 4.3b, and drafted the 23:16 prompt.
+- The BMAD session's report that verification was green (2026-11-29 11:01): the review session checked the branch, the one log commit, `.gitignore` and the planning documents, found the PRD not updated for FR-52 and FR-54, and drafted the 11:03 prompt.
+- The BMAD session's PR draft after code review (2026-11-29 11:35): the review session found the PRD commit named by a hash on no branch and three credits given to the wrong session, and drafted the 11:40 prompt.
+- The BMAD session's report on PR #96 (2026-11-29 14:02): the review session checked CI green on `f62ab4e`, every hash, the credits and the 39 sample rows in the database.
+- `lag review-utkast` (2026-11-29 14:03): the review session read the phrase test, the run, the loader and the prompt, probed the prompt's pattern, the misspelling check and the number words on the branch with a temporary Vitest file, deleted afterwards, and drafted the review with seven line comments.
+- `post review` (2026-11-29 14:07): the review session posted it on `f62ab4e`, with CI green.
+- `merget` (2026-11-29 14:08): the review session reset `main`, deleted the branch, set the spec and the story to `done`, put the review's P1–P7 in the spec's triage log and P2, P3, P4 and P6 in `deferred-work.md`, added the Merge section to the session file (`dd36c99`), and wrote this section.
+
+### Result
+
+The phrase test (FR-54) checks every explanation the figure test passed for advice, a slot under the wrong key figure's name, a direction or comparison in the model's own words, ranks, absences, causes, sums, other years, meta text and English, each refusal one reason in a fixed order, with every phrase in one file and a known-bad set that must each fail for its own reason. It runs at generation, where a refused text is sent again, and in `pnpm seed`. A company with nothing to explain gets no call and no row, and a stored row of a company that no longer gets a text is set to failed. Five sample runs cost $0.0616 in all; the thresholds were not met, and the trial was ended with the length, the repeated slots and the thresholds moved to 4.3b (#95). PR #96 was merged on 2026-11-29 as `196e92d` and closed #94.
+
+### Checks before merging
+
+- CI green on `f62ab4e` (run 46258814801). The run on `80c123e` was cancelled by the next push.
+- The review session's review with seven line comments, no change asked for before merge: https://github.com/IBE160-2026/G97-meinich/pull/96#pullrequestreview-6103220748
+
 ---
 
 ## Going forward

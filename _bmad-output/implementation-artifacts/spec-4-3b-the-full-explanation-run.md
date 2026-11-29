@@ -154,11 +154,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution** (in decision 7's order; small commits, each type-checking):
-- [ ] The migration, the store, `seed-format.ts`, `seed-load.ts`, the `figure-test.ts` type, `test/db/explanation.test.ts`, `run-grants.test.ts`; the seed re-exported byte-identical.
-- [ ] `run.ts`, `model-client.ts`, `run.test.ts` and fixtures: R16, R17, expired, R12, P4, decision 5.
-- [ ] `plan.ts` and `explain.ts` args: `--retry-failed`, the measured central estimate, `PRICE_DATE`.
-- [ ] The refused-template file, `.gitignore` if needed, and its test.
-- [ ] The payload cap with the digest recount; the prompt length and pattern with the pattern test; `FIGURE_NAMES`; the comment.
+- [x] The migration, the store, `seed-format.ts`, `seed-load.ts`, the `figure-test.ts` type, `test/db/explanation.test.ts`, `run-grants.test.ts`; the seed re-exported byte-identical.
+- [x] `run.ts`, `model-client.ts`, `run.test.ts` and fixtures: R16, R17, expired, R12, P4, decision 5.
+- [x] `plan.ts` and `explain.ts` args: `--retry-failed`, the measured central estimate, `PRICE_DATE`.
+- [x] The refused-template file, `.gitignore` if needed, and its test.
+- [x] The payload cap with the digest recount; the prompt length and pattern with the pattern test; `FIGURE_NAMES`; the comment.
 - [ ] Code review (bmad-build step 4), with fixes in their own commits.
 - [ ] The same 20, then the capital sample: `--plan`, Meinich's yes, the run, the report. A fix is its own commit.
 - [ ] The full run: `--plan --all`, Meinich's yes, the run, the coverage sum, the R5/R6 count, the report.

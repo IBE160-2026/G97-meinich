@@ -44,6 +44,7 @@ context:
    - The same 20: at least 18 of the 19 sent are stored after `MAX_ATTEMPTS`.
    - The capital sample: at least 19 of 20 stored.
    - The first attempt is reported, not required.
+   - Both thresholds are counted from that run's own record in `run.step2` (`explained` and `failure_reasons`), never from the rows in `register.explanation`: a company that fails now leaves its 4.3a row standing as explained under the old prompt hash, so the table would show more than the run gave (Meinich, 2026-11-29).
    - Every stored text of both samples is read by the BMAD session.
 4. **Table (A), one migration:**
    - `register.explanation` is keyed `(orgnr, sample)`, its status is `explained | failed` (no `pending`), and every row written from a batch keeps its `batch_id`.
@@ -256,6 +257,11 @@ context:
   - **The migration test** takes the guard out of the migration file by fixed markers and fails when they are missing, so it fails when the guard is removed from the migration, not only from the test.
   - **Two more matrix rows:** the stale-row exception under the new write rule, and every subject in exactly one count.
 
+- **2026-11-29, Meinich (yes to the same 20's ceiling, $0.0714, run.step2 id 459):**
+  - **The thresholds are counted from the run's own record** (`explained` and `failure_reasons` in `run.step2`), never from `register.explanation`, for both samples (decision 3).
+  - **R13: option A.** The write rule stays. The case goes to `deferred-work.md`, owner Story 5.5, with the seed loader's handling: it withholds a row with another digest and writes the reason to stderr.
+  - **Deleting rows:** document rows leave and return only through `pnpm seed` and `pnpm restore:documents`, as verification steps 3 and 7 say. Anything else that deletes rows in the database is asked first. The implementation subagent's deletion of the dump's document rows before the seed export is recorded in the session file.
+
 ## Review Triage Log
 
 ### Review of the diff from `a128be7` (2026-11-29)
@@ -276,7 +282,7 @@ Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG)
 | R10 | BH, EC | the batch-check exemption rests on a `generated_at` the writer chooses, and an explained row with no batch written on 2026-11-29 before migrating gives a bare check violation | medium | patch: exempt only `sample` rows before 2026-11-29; the guard raises a clear message otherwise; a DB test that a full-run explained row with no batch is refused whatever its date; applied to the local database |
 | R11 | BH, VG | stale comments: the header of `run.ts` (pending rows, lines 15, 31–32, 43, 172, 234), the `Options` JSDoc stacked on `retryFailed`, and the `phrases.ts` comment saying the model wrote «omløpshastigheter» (none of the 227 templates holds it) | low | patch: corrected |
 | R12 | EC | the coverage test sums distinct failed orgnrs from `failures`, which also hold stale orgnrs (already under their no-text count), `not_covered` and a lost batch's null orgnr | medium: (h)'s sum would double-count in a run with stale rows | patch: the sum uses `counts.failed`, and the test holds a stale row and a lost batch |
-| R13 | BH, EC | a failed attempt over an explained row under an older digest, model or prompt is dropped by the write rule: the row stays, later runs send it again, and `--retry-failed` never applies | medium | Meinich: the code follows decision 4; whether such a failure should be kept is an intent question (asked at this review) |
+| R13 | BH, EC | a failed attempt over an explained row under an older digest, model or prompt is dropped by the write rule: the row stays, later runs send it again, and `--retry-failed` never applies | medium | defer (Meinich, 2026-11-29, option A): the rule stays; `deferred-work.md`, owner Story 5.5 |
 | R14 | EC | two runs at once: one collects the other's in-flight batch | low | reject: one run at a time; the fix is a lock |
 | R15 | EC | `wx` refuses a refused file from an earlier database with the same run id | low | reject: only after a database reset; refusing is what keeps an old file |
 | R16 | EC | constraint names may differ between environments | false | reject: Postgres names unnamed checks deterministically (`explanation_check2` is the third table check of 20261126120000) |

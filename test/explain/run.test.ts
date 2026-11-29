@@ -341,6 +341,20 @@ describe('a run', () => {
     expect(lines).toContain('explain: texts refused at the last attempt: none written, no file; 1 of the labelled set counted only');
   });
 
+  it('a run that ends in an error still writes the texts refused before it (review fix R8)', async () => {
+    const { store, runs } = fakeStore({ [DIGIT]: explaining() });
+    // DIGIT is refused at its last attempt; the write of that batch's rows then fails.
+    const failing: Store = {
+      ...store,
+      write: (rows, batch) => (batch.batchId === 'stored-batch-3' ? Promise.reject(new Error('disk full')) : store.write(rows, batch)),
+    };
+    const files: RefusedFiles = new Map();
+    await expect(runExplain(deps(failing, () => storedResponses(RESPONSES), () => {}, files), ALL, CAP)).rejects.toThrow(/disk full/);
+    expect(runs[0]?.error).toBe('Error: disk full');
+    expect([...files.keys()]).toEqual(['1']);
+    expect(files.get('1')?.map((line) => (JSON.parse(line) as { reason: string }).reason)).toEqual(['digit_outside_slot']);
+  });
+
   it('a run with no refused text writes no refused file', async () => {
     const { store } = fakeStore({ [GOOD]: explaining() });
     const files: RefusedFiles = new Map();

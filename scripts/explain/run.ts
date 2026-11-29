@@ -656,62 +656,91 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
   const failures: Failure[] = [];
   const examples: Collected[] = [];
   const refused: Refused[] = [];
-  return recorded(store, deps.now, counts, failures, async (runId) => {
-    const dataset = await store.dataset();
-    if (dataset === null) throw new Refusal('no dataset is loaded; run `pnpm seed` first');
-    const sample = isSample(options.selection);
-    const { work, stale, pending, oneSend, allAttempts } = await workOf(store, options, counts);
-    // A stale row is set to failed with its reason, before anything is sent and with no model call,
-    // and before the ceiling check (review R1): failing it costs nothing, and a run refused for its ceiling
-    // records as failed only rows it set to failed. Only rows of this run's own `sample` value (R12).
-    if (stale.length > 0) {
-      await store.markFailed(stale.map((entry) => entry.orgnr), sample, deps.now());
-      for (const entry of stale) failures.push({ orgnr: entry.orgnr, reason: entry.reason });
-      log(`explain: stale rows set to failed: ${tally(counts.stale_failed)}`);
-    }
-    // Once, before anything is sent: the most this run can spend, every company sent MAX_ATTEMPTS times (decision 7).
-    if (allAttempts.gt(maxUsd)) {
-      throw new Refusal(
-        `the ceiling over all ${MAX_ATTEMPTS} attempts ${dollars(allAttempts)} (one send ${dollars(oneSend.usd)}) is above --max-usd ${maxUsd.toString()}; nothing sent`,
+  // The refused file is written also when the run ends in an error, so a refused text is never lost (review fix R8).
+  return recorded(store, deps.now, counts, failures, (runId) =>
+    withRefusedFile(deps, runId, refused, options.labelled, counts, async () => {
+      const dataset = await store.dataset();
+      if (dataset === null) throw new Refusal('no dataset is loaded; run `pnpm seed` first');
+      const sample = isSample(options.selection);
+      const { work, stale, pending, oneSend, allAttempts } = await workOf(store, options, counts);
+      // A stale row is set to failed with its reason, before anything is sent and with no model call,
+      // and before the ceiling check (review R1): failing it costs nothing, and a run refused for its ceiling
+      // records as failed only rows it set to failed. Only rows of this run's own `sample` value (R12).
+      if (stale.length > 0) {
+        await store.markFailed(stale.map((entry) => entry.orgnr), sample, deps.now());
+        for (const entry of stale) failures.push({ orgnr: entry.orgnr, reason: entry.reason });
+        log(`explain: stale rows set to failed: ${tally(counts.stale_failed)}`);
+      }
+      // Once, before anything is sent: the most this run can spend, every company sent MAX_ATTEMPTS times (decision 7).
+      if (allAttempts.gt(maxUsd)) {
+        throw new Refusal(
+          `the ceiling over all ${MAX_ATTEMPTS} attempts ${dollars(allAttempts)} (one send ${dollars(oneSend.usd)}) is above --max-usd ${maxUsd.toString()}; nothing sent`,
+        );
+      }
+      // An uncollected batch whose every request is a stale company's holds nothing to store: it is marked
+      // collected without being read, so no model is reached for it (its tokens were its own run's).
+      for (const [batchId, batch] of [...pending]) {
+        if (batch.items.size > 0) continue;
+        await store.write([], { batchId, collectedAt: deps.now() });
+        pending.delete(batchId);
+      }
+      if (work.send.length === 0 && pending.size === 0) {
+        log(`explain: nothing to send; unchanged ${counts.unchanged}`);
+        return 0;
+      }
+      const model = deps.model();
+      const run: RunState = { counts, failures, examples, refused };
+      // A batch an interrupted run left uncollected is attempt 1 of its companies: no attempt is carried across runs.
+      let next: Resend[] = [];
+      // Attempt 1 counts the resumed companies too: their batch was their first send.
+      const resumed = [...pending.values()].reduce((sum, batch) => sum + batch.items.size, 0);
+      for (const [batchId, batch] of pending) next.push(...(await collect(deps, model, batchId, batch, dataset, 1, run)));
+      let current: Resend[] = work.send.map(({ orgnr, analysis }) => ({ orgnr, analysis, sample }));
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+        counts.attempts.push(current.length + (attempt === 1 ? resumed : 0));
+        if (current.length > 0) next.push(...(await send(deps, model, runId, current, dataset, attempt, run)));
+        if (next.length === 0) break;
+        current = next;
+        next = [];
+      }
+      log(
+        `explain: sent ${counts.sent} (per attempt ${counts.attempts.join(', ')}); explained ${counts.explained}; failed ${counts.failed} (${tally(counts.failure_reasons)}); unchanged ${counts.unchanged}; failed, not sent again ${counts.failed_unchanged}`,
       );
+      log(`explain: ${counts.input_tokens} tokens in, ${counts.output_tokens} tokens out, thinking included`);
+      // A sample's report shows a few texts as a reader would see them; never its orgnrs. A full run prints no text (P3).
+      if (sample) for (const example of examples.slice(0, SAMPLE_EXAMPLES)) log(`explain: example: ${example.filled}`);
+      // And every finally refused text with its reason, so a sample explains itself; on one line, as the model wrote it.
+      if (sample) for (const entry of refused) log(`explain: refused (${entry.reason}): ${JSON.stringify(entry.text)}`);
+      return counts.failed > 0 ? 1 : 0;
+    }),
+  );
+}
+
+/**
+ * Runs `work`, then writes the refused file of what it collected; also when `work` throws, before its error is
+ * rethrown. A refused file that cannot be written on that path is logged, so the run's own error stands.
+ */
+async function withRefusedFile<T>(
+  deps: Deps,
+  runId: string,
+  refused: readonly Refused[],
+  labelled: () => ReadonlySet<string>,
+  counts: Counts,
+  work: () => Promise<T>,
+): Promise<T> {
+  let result: T;
+  try {
+    result = await work();
+  } catch (error) {
+    try {
+      await writeRefused(deps, runId, refused, labelled, counts);
+    } catch (writeError) {
+      deps.log(`explain: the refused file was not written: ${(writeError as Error).name}: ${(writeError as Error).message}`);
     }
-    // An uncollected batch whose every request is a stale company's holds nothing to store: it is marked
-    // collected without being read, so no model is reached for it (its tokens were its own run's).
-    for (const [batchId, batch] of [...pending]) {
-      if (batch.items.size > 0) continue;
-      await store.write([], { batchId, collectedAt: deps.now() });
-      pending.delete(batchId);
-    }
-    if (work.send.length === 0 && pending.size === 0) {
-      log(`explain: nothing to send; unchanged ${counts.unchanged}`);
-      return 0;
-    }
-    const model = deps.model();
-    const run: RunState = { counts, failures, examples, refused };
-    // A batch an interrupted run left uncollected is attempt 1 of its companies: no attempt is carried across runs.
-    let next: Resend[] = [];
-    // Attempt 1 counts the resumed companies too: their batch was their first send.
-    const resumed = [...pending.values()].reduce((sum, batch) => sum + batch.items.size, 0);
-    for (const [batchId, batch] of pending) next.push(...(await collect(deps, model, batchId, batch, dataset, 1, run)));
-    let current: Resend[] = work.send.map(({ orgnr, analysis }) => ({ orgnr, analysis, sample }));
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-      counts.attempts.push(current.length + (attempt === 1 ? resumed : 0));
-      if (current.length > 0) next.push(...(await send(deps, model, runId, current, dataset, attempt, run)));
-      if (next.length === 0) break;
-      current = next;
-      next = [];
-    }
-    log(
-      `explain: sent ${counts.sent} (per attempt ${counts.attempts.join(', ')}); explained ${counts.explained}; failed ${counts.failed} (${tally(counts.failure_reasons)}); unchanged ${counts.unchanged}; failed, not sent again ${counts.failed_unchanged}`,
-    );
-    log(`explain: ${counts.input_tokens} tokens in, ${counts.output_tokens} tokens out, thinking included`);
-    await writeRefused(deps, runId, refused, options.labelled, counts);
-    // A sample's report shows a few texts as a reader would see them; never its orgnrs. A full run prints no text (P3).
-    if (sample) for (const example of examples.slice(0, SAMPLE_EXAMPLES)) log(`explain: example: ${example.filled}`);
-    // And every finally refused text with its reason, so a sample explains itself; on one line, as the model wrote it.
-    if (sample) for (const entry of refused) log(`explain: refused (${entry.reason}): ${JSON.stringify(entry.text)}`);
-    return counts.failed > 0 ? 1 : 0;
-  });
+    throw error;
+  }
+  await writeRefused(deps, runId, refused, labelled, counts);
+  return result;
 }
 
 /**

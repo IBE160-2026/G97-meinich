@@ -339,8 +339,16 @@ describe('rank slots (Meinich, 2026-11-28, after sample run 250)', () => {
     expect(check(template)).toEqual(fails('rank_among_companies'));
   });
 
+  it('a rank «blant {{antall}}», whose slot text names the companies, is refused (review R3)', () => {
+    expect(check('Omløpshastigheten gir {{oml.gap}}, {{oml.rang}} blant {{antall}}.')).toEqual(fails('rank_among_companies'));
+  });
+
   it.each([
     ['«blant engangsgapene i kapital»', 'Omløpshastigheten gir {{oml.gap}}, {{oml.rang}} blant engangsgapene i kapital.'],
+    [
+      '{{antall}} in a later sentence (review R3)',
+      'Omløpshastigheten gir {{oml.gap}}, {{oml.rang}} blant engangsgapene i kapital. Den er bedre enn {{oml.plassering}} av {{antall}}.',
+    ],
     ['«selskapet» in the next clause', 'Omløpshastigheten gir {{oml.gap}}, {{oml.rang}}, og selskapet ligger {{oml.retning}}.'],
   ])('a rank among the capital gaps passes: %s', (_label, template) => {
     expect(check(template)).toEqual(PASS);

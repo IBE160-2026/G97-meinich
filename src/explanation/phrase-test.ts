@@ -18,7 +18,7 @@
 //
 // Pure: no model, no database. pnpm explain runs it after figureTest, and
 // the seed loader runs it against the loaded dataset.
-import type { ExplanationAnalysis, PayloadItem } from '../analysis/explanation-payload.ts';
+import { COUNT_SLOT, type ExplanationAnalysis, type PayloadItem } from '../analysis/explanation-payload.ts';
 import type { StoredTemplate } from './figure-test.ts';
 import {
   ABSENCE_OBJECTS,
@@ -282,6 +282,23 @@ function clauseAfter(parts: readonly TemplatePart[], at: number): string {
 }
 
 /**
+ * Whether the clause right after a slot holds a `{{antall}}` slot, whose
+ * text names the companies («{{oml.rang}} blant {{antall}}»; review R3): the
+ * parts up to the next clause mark, «og», «men», «mens» or «eller».
+ */
+function countSlotInClauseAfter(parts: readonly TemplatePart[], at: number): boolean {
+  for (const part of parts.slice(at + 1)) {
+    if (part.kind === KIND.slot) {
+      if (part.id === COUNT_SLOT) return true;
+      continue;
+    }
+    const text = part.text.normalize().toLowerCase();
+    if (CLAUSE_MARK.test(text) || text.split(CLAUSE_WORD_PATTERN).length > 1) return false;
+  }
+  return false;
+}
+
+/**
  * Whether a rank slot stands in another sentence than its own gap slot, or
  * before it (Meinich, 2026-11-28, after sample run 250: «den ligger
  * {{oml.rang}} blant engangsgapene» a sentence before {{oml.gap}}).
@@ -377,7 +394,8 @@ export function phraseTest(row: StoredTemplate, analysis: ExplanationAnalysis): 
   if (hits(REASON.compares_with_boundary) || bestSentenceComparisons(parts).length > 0) return fail(REASON.compares_with_boundary);
   if (clauseHas(PLACEMENT_FIELD, PLACEMENT_VERB_PATTERN).some((has) => !has)) return fail(REASON.placement_without_verb);
   if (ranksBeforeOrAwayFromTheirGap(parts)) return fail(REASON.rank_not_after_its_gap);
-  if (parts.some((part, at) => part.kind === KIND.slot && fieldOfSlot(part.id) === RANK_FIELD && matchesOf(RANK_COMPANY_PATTERN, clauseAfter(parts, at)).length > 0)) {
+  const ranksCompanies = (at: number) => matchesOf(RANK_COMPANY_PATTERN, clauseAfter(parts, at)).length > 0 || countSlotInClauseAfter(parts, at);
+  if (parts.some((part, at) => part.kind === KIND.slot && fieldOfSlot(part.id) === RANK_FIELD && ranksCompanies(at))) {
     return fail(REASON.rank_among_companies);
   }
 

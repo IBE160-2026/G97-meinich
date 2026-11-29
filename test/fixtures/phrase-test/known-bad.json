@@ -132,6 +132,11 @@
       "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Arbeidskapitalen gir {{arbeidskapital.gap}}, og det er {{arbeidskapital.rang}} blant de sammenlignbare selskapene i {{aar}} av {{antall}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
     },
     {
+      "name": "review R3: a rank «blant {{antall}}», whose slot text names the companies",
+      "reason": "rank_among_companies",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Arbeidskapitalen gir {{arbeidskapital.gap}}, {{arbeidskapital.rang}} blant {{antall}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"
+    },
+    {
       "name": "the model's own rank word",
       "reason": "rank_word_outside_slot",
       "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir det største engangsgapet, {{oml.gap}}, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}"

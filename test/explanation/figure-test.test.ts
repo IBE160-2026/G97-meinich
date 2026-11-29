@@ -80,9 +80,8 @@ describe('company, year and dataset', () => {
 });
 
 describe('unreadable means fail (decision 5): one test per reason', () => {
-  it('not_explained: a failed or pending row, or an empty template', () => {
+  it('not_explained: a failed row, or an empty template', () => {
     expect(check(null, { row: { status: 'failed' } })).toEqual(fails('not_explained'));
-    expect(check(null, { row: { status: 'pending' } })).toEqual(fails('not_explained'));
     expect(check('  ', { row: { slot_ids: [] } })).toEqual(fails('not_explained'));
   });
 

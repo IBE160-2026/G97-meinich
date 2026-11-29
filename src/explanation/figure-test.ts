@@ -97,7 +97,7 @@ export type FigureTestResult = { readonly kind: 'pass' } | { readonly kind: 'fai
 
 /** The columns of a stored `register.explanation` row the figure test reads. */
 export type StoredTemplate = {
-  readonly status: 'explained' | 'failed' | 'pending';
+  readonly status: 'explained' | 'failed';
   readonly template: string | null;
   readonly slot_ids: readonly string[] | null;
   readonly filing_year: number;

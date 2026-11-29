@@ -24,7 +24,18 @@ import { Decimal } from '../src/engine/decimal.ts';
 import { readLabelled } from './classify.ts';
 import { createModelClient, NoModelKey } from './classify/model-client.ts';
 import { Refusal as ClassifyRefusal } from './classify/run.ts';
-import { type Computed, type ExplanationRow, type Failure, type Options, Refusal, type Selection, type Store, planLines, runExplain } from './explain/run.ts';
+import {
+  type BatchRequestRecord,
+  type Computed,
+  type ExplanationRow,
+  type Failure,
+  type Options,
+  Refusal,
+  type Selection,
+  type Store,
+  planLines,
+  runExplain,
+} from './explain/run.ts';
 import { requestParams } from './explain/request.ts';
 import { setting } from './run-ingest.ts';
 
@@ -62,8 +73,11 @@ export function parseArgs(argv: readonly string[]): Args {
 
 type Compute = typeof import('./explain-compute.ts');
 
-/** The store: analyses through the compute module as `reader`, rows and the run record as `derive`. */
+/** The store: analyses through the compute module as `reader`, rows, batches and the run record as `derive`. */
 export function postgresStore(sql: postgres.Sql | postgres.TransactionSql, compute: Pick<Compute, 'coveredAsOrgnrs' | 'datasetTag' | 'subjectAnalysis'>): Store {
+  // One transaction: a savepoint inside the caller's (the tests'), or a transaction of its own.
+  const atomically = (work: (tx: postgres.TransactionSql) => Promise<void>): Promise<unknown> =>
+    'savepoint' in sql ? sql.savepoint(work) : sql.begin(work);
   return {
     subjects: () => compute.coveredAsOrgnrs(),
     async analysis(orgnr): Promise<Computed> {
@@ -82,24 +96,54 @@ export function postgresStore(sql: postgres.Sql | postgres.TransactionSql, compu
       sql<Awaited<ReturnType<Store['stored']>>>`
         select orgnr, status, analysis_digest, model_id, prompt_hash, sample, batch_id, filing_year
           from register.explanation`.then((rows) => [...rows]),
-    async write(rows: readonly ExplanationRow[]) {
-      for (let start = 0; start < rows.length; start += WRITE_CHUNK) {
-        const chunk = rows.slice(start, start + WRITE_CHUNK).map((row) => ({ ...row, slot_ids: row.slot_ids === null ? null : [...row.slot_ids] }));
-        await sql`
-          insert into register.explanation ${sql(chunk as never)}
-          on conflict (orgnr) do update set
-            status = excluded.status, template = excluded.template, slot_ids = excluded.slot_ids,
-            filing_year = excluded.filing_year, analysis_digest = excluded.analysis_digest,
-            prompt_hash = excluded.prompt_hash, model_id = excluded.model_id, dataset = excluded.dataset,
-            sample = excluded.sample, batch_id = excluded.batch_id, generated_at = excluded.generated_at`;
-      }
+    // One batch's rows and its collected_at, in one transaction (R17). The write rule (R13): a failed row never
+    // replaces an explained row of the same (orgnr, sample); every other write replaces the row.
+    async write(rows: readonly ExplanationRow[], batch) {
+      await atomically(async (tx) => {
+        for (const row of rows) {
+          if (row.batch_id !== batch.batchId) throw new Error(`a row of batch ${batch.batchId} names another batch`);
+        }
+        for (let start = 0; start < rows.length; start += WRITE_CHUNK) {
+          const chunk = rows.slice(start, start + WRITE_CHUNK).map((row) => ({ ...row, slot_ids: row.slot_ids === null ? null : [...row.slot_ids] }));
+          await tx`
+            insert into register.explanation ${tx(chunk as never)}
+            on conflict (orgnr, sample) do update set
+              status = excluded.status, template = excluded.template, slot_ids = excluded.slot_ids,
+              filing_year = excluded.filing_year, analysis_digest = excluded.analysis_digest,
+              prompt_hash = excluded.prompt_hash, model_id = excluded.model_id, dataset = excluded.dataset,
+              batch_id = excluded.batch_id, generated_at = excluded.generated_at
+            where register.explanation.status = 'failed' or excluded.status = 'explained'`;
+        }
+        const collected = await tx`
+          update run.explain_batch set collected_at = ${batch.collectedAt}
+           where batch_id = ${batch.batchId} and collected_at is null and lost_reason is null`;
+        if (collected.count !== 1) throw new Error(`batch ${batch.batchId} is not an uncollected batch in run.explain_batch`);
+      });
     },
-    async markFailed(orgnrs, at) {
+    // The one exception to the write rule, and only within its run's own `sample` value (R12).
+    async markFailed(orgnrs, sample, at) {
       if (orgnrs.length === 0) return;
       await sql`
         update register.explanation
            set status = 'failed', template = null, slot_ids = null, batch_id = null, generated_at = ${at}
-         where orgnr = any(${sql.array([...orgnrs])}) and status in ('explained', 'pending')`;
+         where orgnr = any(${sql.array([...orgnrs])}) and sample = ${sample} and status = 'explained'`;
+    },
+    // One statement right after the submit: the record is written whole or not at all (R17).
+    async recordBatch(record) {
+      await sql`
+        insert into run.explain_batch (batch_id, run_id, attempt, submitted_at, requests)
+        values (${record.batchId}, ${record.runId}, ${record.attempt}, ${record.submittedAt}, ${sql.json(record.requests as never)})`;
+    },
+    uncollectedBatches: () =>
+      sql<{ batch_id: string; requests: BatchRequestRecord[] }[]>`
+        select batch_id, requests from run.explain_batch
+         where collected_at is null and lost_reason is null
+         order by submitted_at, batch_id`.then((rows) => rows.map((row) => ({ batchId: row.batch_id, requests: row.requests }))),
+    async markLost(batchId, reason) {
+      const lost = await sql`
+        update run.explain_batch set lost_reason = ${reason}
+         where batch_id = ${batchId} and collected_at is null and lost_reason is null`;
+      if (lost.count !== 1) throw new Error(`batch ${batchId} is not an uncollected batch in run.explain_batch`);
     },
     async startRun(modelId, promptHash, startedAt) {
       const [row] = await sql<{ id: string }[]>`

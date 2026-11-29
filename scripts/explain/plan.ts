@@ -85,7 +85,7 @@ export function wordingCounts(analyses: readonly ExplanationAnalysis[]): Wording
 
 export type StoredRow = {
   readonly orgnr: string;
-  readonly status: 'explained' | 'failed' | 'pending';
+  readonly status: 'explained' | 'failed';
   readonly analysis_digest: string;
   readonly model_id: string;
   readonly prompt_hash: string;
@@ -99,13 +99,16 @@ export type Work = { readonly send: readonly WorkItem[]; readonly unchanged: num
 
 /**
  * Which analyses need the model: every one without an explained row under
- * the same digest, model and prompt. A sample's row never stands in a full
- * run (it is never exported), and a pending row is left to its batch.
+ * the same digest, model and prompt. `stored` is the run's own rows, of its
+ * own `sample` value (R12): a sample's row never stands in a full run, nor a
+ * full run's in a sample. A company in an uncollected batch (`resumed`) is
+ * left to its batch and never also sent new (decision 5).
  */
 export function decideWork(
   items: readonly WorkItem[],
   stored: readonly StoredRow[],
-  options: { readonly sample: boolean; readonly modelId: string; readonly promptHash: string },
+  resumed: ReadonlySet<string>,
+  options: { readonly modelId: string; readonly promptHash: string },
 ): Work {
   const byOrgnr = new Map(stored.map((row) => [row.orgnr, row]));
   const send: WorkItem[] = [];
@@ -113,13 +116,12 @@ export function decideWork(
   let pending = 0;
   for (const item of items) {
     const row = byOrgnr.get(item.orgnr);
-    if (row?.status === 'pending') pending += 1;
+    if (resumed.has(item.orgnr)) pending += 1;
     else if (
       row?.status === 'explained' &&
       row.analysis_digest === item.analysis.digest &&
       row.model_id === options.modelId &&
-      row.prompt_hash === options.promptHash &&
-      (options.sample || !row.sample)
+      row.prompt_hash === options.promptHash
     ) {
       unchanged += 1;
     } else send.push(item);

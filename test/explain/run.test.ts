@@ -10,6 +10,8 @@ import { parseArgs } from '../../scripts/explain.ts';
 import { type ModelClient, NoModelKey, createModelClient, toBatchResult } from '../../scripts/classify/model-client.ts';
 import { MAX_ATTEMPTS, MODEL_ID, MAX_TOKENS, REQUEST_SETTINGS, SYSTEM_PROMPT, parseTemplate, promptHash, requestParams } from '../../scripts/explain/request.ts';
 import {
+  type BatchRecord,
+  type BatchRequestRecord,
   type Computed,
   type Counts,
   type ExplanationRow,
@@ -49,9 +51,21 @@ const demoA = (() => {
 
 type Run = { counts?: Counts; failures?: readonly Failure[]; error?: string | null };
 
+/** A batch as run.explain_batch holds it. */
+type BatchRow = { record: BatchRecord | { readonly batchId: string; readonly requests: readonly BatchRequestRecord[] }; collectedAt: Date | null; lostReason: string | null };
+
+/**
+ * The store in memory, with the database's write rule: rows keyed (orgnr,
+ * sample), `rows` the full run's and `sampleRows` the samples'; a failed row
+ * never replaces an explained one of the same key (the upsert's WHERE in
+ * scripts/explain.ts, tested against Postgres in test/db/explanation.test.ts).
+ */
 function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo' | 'full' | null = 'demo') {
   const rows = new Map<string, ExplanationRow>();
+  const sampleRows = new Map<string, ExplanationRow>();
+  const batches = new Map<string, BatchRow>();
   const runs: Run[] = [];
+  const of = (sample: boolean) => (sample ? sampleRows : rows);
   let started = 0;
   const store: Store = {
     subjects: () => Promise.resolve(Object.keys(computed).sort()),
@@ -61,17 +75,43 @@ function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo'
       return Promise.resolve(found);
     },
     dataset: () => Promise.resolve(dataset),
-    stored: () => Promise.resolve([...rows.values()] as StoredExplanation[]),
-    write: (written) => {
-      for (const row of written) rows.set(row.orgnr, row);
+    stored: () => Promise.resolve([...rows.values(), ...sampleRows.values()] as StoredExplanation[]),
+    write: (written, batch) => {
+      const entry = batches.get(batch.batchId);
+      if (entry === undefined || entry.collectedAt !== null || entry.lostReason !== null) throw new Error(`batch ${batch.batchId} is not uncollected`);
+      for (const row of written) {
+        if (row.batch_id !== batch.batchId) throw new Error('a row names another batch');
+        const map = of(row.sample);
+        if (row.status === 'failed' && map.get(row.orgnr)?.status === 'explained') continue;
+        map.set(row.orgnr, row);
+      }
+      entry.collectedAt = batch.collectedAt;
       return Promise.resolve();
     },
-    markFailed: (orgnrs, at) => {
+    markFailed: (orgnrs, sample, at) => {
+      const map = of(sample);
       for (const orgnr of orgnrs) {
-        const row = rows.get(orgnr);
-        if (row === undefined || (row.status !== 'explained' && row.status !== 'pending')) continue;
-        rows.set(orgnr, { ...row, status: 'failed', template: null, slot_ids: null, batch_id: null, generated_at: at });
+        const row = map.get(orgnr);
+        if (row === undefined || row.status !== 'explained') continue;
+        map.set(orgnr, { ...row, status: 'failed', template: null, slot_ids: null, batch_id: null, generated_at: at });
       }
+      return Promise.resolve();
+    },
+    recordBatch: (record) => {
+      if (batches.has(record.batchId)) throw new Error(`batch ${record.batchId} is recorded already`);
+      batches.set(record.batchId, { record, collectedAt: null, lostReason: null });
+      return Promise.resolve();
+    },
+    uncollectedBatches: () =>
+      Promise.resolve(
+        [...batches.values()]
+          .filter((entry) => entry.collectedAt === null && entry.lostReason === null)
+          .map((entry) => ({ batchId: entry.record.batchId, requests: entry.record.requests })),
+      ),
+    markLost: (batchId, reason) => {
+      const entry = batches.get(batchId);
+      if (entry === undefined || entry.collectedAt !== null || entry.lostReason !== null) throw new Error(`batch ${batchId} is not uncollected`);
+      entry.lostReason = reason;
       return Promise.resolve();
     },
     startRun: () => {
@@ -84,7 +124,25 @@ function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo'
       return Promise.resolve();
     },
   };
-  return { store, rows, runs };
+  return { store, rows, sampleRows, batches, runs };
+}
+
+/** A request of demo A's analysis, as a run would have recorded it. */
+function request(orgnr: string, overrides: Partial<BatchRequestRecord> = {}): BatchRequestRecord {
+  return {
+    orgnr,
+    analysis_digest: demoA.digest,
+    filing_year: 2025,
+    prompt_hash: promptHash(),
+    model_id: MODEL_ID,
+    sample: false,
+    ...overrides,
+  };
+}
+
+/** The batch an interrupted run left uncollected, `left-batch`, of these requests. */
+function leftBatch(batches: Map<string, BatchRow>, requests: readonly BatchRequestRecord[], batchId = 'left-batch') {
+  batches.set(batchId, { record: { batchId, requests }, collectedAt: null, lostReason: null });
 }
 
 const explaining = (analysis: ExplanationAnalysis = demoA): Computed => ({ kind: 'analysis', analysis });
@@ -107,7 +165,7 @@ function storedRow(orgnr: string, status: ExplanationRow['status'], overrides: P
     model_id: MODEL_ID,
     dataset: 'demo',
     sample: false,
-    batch_id: status === 'pending' ? 'left-batch' : null,
+    batch_id: status === 'explained' ? 'earlier-batch' : null,
     generated_at: AT,
     ...overrides,
   };
@@ -149,7 +207,7 @@ describe('a run', () => {
     const { store, rows } = fakeStore({ [GOOD]: explaining() });
     const model = storedResponses(RESPONSES);
     expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(0);
-    expect(rows.get(GOOD)).toMatchObject({ status: 'explained', batch_id: null, sample: false });
+    expect(rows.get(GOOD)).toMatchObject({ status: 'explained', batch_id: 'stored-batch-1', sample: false });
     expect(rows.get(GOOD)?.slot_ids).toEqual([
       'aar',
       'driftsmargin.egen',
@@ -205,10 +263,10 @@ describe('a run', () => {
     expect(text).toMatch(/\d/);
     const sample: Options = { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() };
     const run = async (options: Options) => {
-      const { store, rows, runs } = fakeStore({ [DIGIT]: explaining() });
+      const { store, rows, sampleRows, runs } = fakeStore({ [DIGIT]: explaining() });
       const lines: string[] = [];
       expect(await runExplain(deps(store, () => storedResponses(RESPONSES), (line) => lines.push(line)), options, CAP)).toBe(1);
-      return { lines, row: rows.get(DIGIT), run: runs[0] };
+      return { lines, row: (options.selection.kind === 'all' ? rows : sampleRows).get(DIGIT), run: runs[0] };
     };
 
     const drawn = await run(sample);
@@ -273,13 +331,14 @@ describe('a run', () => {
   it('a sample is drawn outside the labelled set', async () => {
     const subjects = Object.fromEntries(['100000001', '100000002', '100000003', '100000004', '100000005', '100000006'].map((o) => [o, explaining()]));
     const labelled = new Set(['100000001', '100000003', '100000005']);
-    const { store, rows } = fakeStore(subjects);
+    const { store, rows, sampleRows } = fakeStore(subjects);
     const model = storedResponses([]);
     await runExplain(deps(store, () => model), { selection: { kind: 'sample', size: 2 }, labelled: () => labelled }, CAP);
     const sent = model.submitted.flat().map((request) => request.orgnr);
     expect(sent).toHaveLength(2);
     expect(sent.filter((orgnr) => labelled.has(orgnr))).toEqual([]);
-    expect([...rows.values()].map((row) => row.sample)).toEqual([true, true]);
+    expect([...sampleRows.values()].map((row) => row.sample)).toEqual([true, true]);
+    expect(rows.size).toBe(0);
   });
 
   it('the sample keeps drawing until it holds size subjects with a peer group', async () => {
@@ -306,59 +365,83 @@ describe('a run', () => {
     expect(rows.get(GOOD)?.template).toBe('Driftsmarginen er {{driftsmargin.egen}}.');
   });
 
-  it("a sample's explained row is sent again by a full run", async () => {
-    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
-    rows.set(GOOD, storedRow(GOOD, 'explained', { sample: true }));
+  it("a sample's explained row is sent again by a full run, and stays beside the full run's", async () => {
+    const { store, rows, sampleRows, runs } = fakeStore({ [GOOD]: explaining() });
+    const sampled = storedRow(GOOD, 'explained', { sample: true });
+    sampleRows.set(GOOD, sampled);
     const model = storedResponses(RESPONSES);
     await runExplain(deps(store, () => model), ALL, CAP);
     expect(model.submitted.flat().map((request) => request.orgnr)).toEqual([GOOD]);
     expect(runs[0]?.counts).toMatchObject({ sent: 1, unchanged: 0 });
-    expect(rows.get(GOOD)?.sample).toBe(false);
+    expect(rows.get(GOOD)).toMatchObject({ status: 'explained', sample: false });
+    expect(sampleRows.get(GOOD)).toEqual(sampled);
   });
 
-  it('a pending row is not sent again', async () => {
-    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
-    rows.set(GOOD, storedRow(GOOD, 'pending'));
+  it('a company in an uncollected batch is not sent new (decision 5)', async () => {
+    const { store, batches, runs } = fakeStore({ [GOOD]: explaining() });
+    leftBatch(batches, [request(GOOD)]);
     const model = resuming([]);
     await runExplain(deps(store, () => model), ALL, CAP);
     expect(model.submitted).toEqual([]);
     expect(runs[0]?.counts).toMatchObject({ sent: 0, pending: 1 });
   });
 
-  it('resumes a pending batch', async () => {
-    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
-    rows.set(GOOD, storedRow(GOOD, 'pending'));
+  it('resumes an uncollected batch', async () => {
+    const { store, rows, batches, runs } = fakeStore({ [GOOD]: explaining() });
+    leftBatch(batches, [request(GOOD)]);
     const model = resuming([GOOD]);
     expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(0);
     expect(model.submitted).toEqual([]);
-    expect(rows.get(GOOD)).toMatchObject({ status: 'explained', batch_id: null, analysis_digest: demoA.digest });
-    expect(runs[0]?.counts).toMatchObject({ explained: 1, failed: 0 });
+    expect(rows.get(GOOD)).toMatchObject({ status: 'explained', batch_id: 'left-batch', analysis_digest: demoA.digest });
+    expect(batches.get('left-batch')?.collectedAt).toEqual(AT);
+    expect(runs[0]?.counts).toMatchObject({ explained: 1, failed: 0, attempts: [1] });
   });
 
-  it('a pending row whose analysis changed is failed as analysis_changed', async () => {
-    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
-    rows.set(GOOD, storedRow(GOOD, 'pending', { analysis_digest: '0'.repeat(64) }));
+  it('an uncollected request whose analysis changed is failed as analysis_changed', async () => {
+    const { store, rows, batches, runs } = fakeStore({ [GOOD]: explaining() });
+    leftBatch(batches, [request(GOOD, { analysis_digest: '0'.repeat(64) })]);
     const model = resuming([GOOD]);
     expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(1);
-    expect(rows.get(GOOD)).toMatchObject({ status: 'failed', template: null, batch_id: null });
+    expect(rows.get(GOOD)).toMatchObject({ status: 'failed', template: null, batch_id: 'left-batch' });
     expect(runs[0]?.failures).toEqual([{ orgnr: GOOD, reason: 'analysis_changed' }]);
   });
 
-  it('a pending row with no result in its batch is failed as no_result_in_batch', async () => {
-    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
-    rows.set(GOOD, storedRow(GOOD, 'pending'));
+  it('an uncollected request with no result in its batch is failed as no_result_in_batch', async () => {
+    const { store, rows, batches, runs } = fakeStore({ [GOOD]: explaining() });
+    leftBatch(batches, [request(GOOD)]);
     const model = resuming([]);
     expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(1);
-    expect(rows.get(GOOD)).toMatchObject({ status: 'failed', batch_id: null });
+    expect(rows.get(GOOD)).toMatchObject({ status: 'failed', batch_id: 'left-batch' });
     expect(runs[0]?.failures).toEqual([{ orgnr: GOOD, reason: 'no_result_in_batch' }]);
   });
 
-  it('writes a sent row pending before it waits for the batch', async () => {
-    const { store, rows } = fakeStore({ [GOOD]: explaining() });
+  it('records a sent batch before it waits for it, and writes no row until it is read (R17)', async () => {
+    const { store, rows, batches } = fakeStore({ [GOOD]: explaining() });
     const model = storedResponses(RESPONSES);
-    const statuses: (string | undefined)[] = [];
-    await runExplain(deps(store, () => ({ ...model, ended: () => (statuses.push(rows.get(GOOD)?.status), Promise.resolve(true)) })), ALL, CAP);
-    expect(statuses).toEqual(['pending']);
+    const seen: { recorded: boolean; row: boolean }[] = [];
+    const watched = { ...model, ended: (id: string) => (seen.push({ recorded: batches.has(id), row: rows.has(GOOD) }), Promise.resolve(true)) };
+    await runExplain(deps(store, () => watched), ALL, CAP);
+    expect(seen).toEqual([{ recorded: true, row: false }]);
+    expect(batches.get('stored-batch-1')?.record).toEqual({
+      batchId: 'stored-batch-1',
+      runId: '1',
+      attempt: 1,
+      submittedAt: AT,
+      requests: [request(GOOD)],
+    });
+  });
+
+  it('each stored row names its batch and its batch is collected (P4)', async () => {
+    const { store, rows, batches } = fakeStore({ [GOOD]: explaining(), [RETRIED]: explaining() });
+    const model = storedResponses(RESPONSES);
+    expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(0);
+    // GOOD is stored from attempt 1's batch, RETRIED from attempt 3's.
+    expect([rows.get(GOOD)?.batch_id, rows.get(RETRIED)?.batch_id]).toEqual(['stored-batch-1', 'stored-batch-3']);
+    expect([...batches.values()].map((entry) => [entry.record.batchId, entry.collectedAt, entry.lostReason])).toEqual([
+      ['stored-batch-1', AT, null],
+      ['stored-batch-2', AT, null],
+      ['stored-batch-3', AT, null],
+    ]);
   });
 });
 
@@ -551,7 +634,7 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(0);
     // Attempt 1 sends both; attempts 2 and 3 only the refused company, each in a new batch.
     expect(model.submitted.map((batch) => batch.map((request) => request.orgnr))).toEqual([[GOOD, RETRIED], [RETRIED], [RETRIED]]);
-    expect(rows.get(RETRIED)).toMatchObject({ status: 'explained', batch_id: null });
+    expect(rows.get(RETRIED)).toMatchObject({ status: 'explained', batch_id: 'stored-batch-3' });
     expect(rows.get(GOOD)).toMatchObject({ status: 'explained' });
     expect(runs[0]?.counts).toMatchObject({ attempts: [2, 1, 1], sent: 4, explained: 2, failed: 0 });
     // Refused before its last attempt, it is no failure.
@@ -565,9 +648,9 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     const watched = { ...model, ended: () => (statuses.push(rows.get(DIGIT)?.status), Promise.resolve(true)) };
     expect(await runExplain(deps(store, () => watched), ALL, CAP)).toBe(1);
     expect(model.submitted).toHaveLength(MAX_ATTEMPTS);
-    // Pending while each attempt's batch runs; written failed only after the last.
-    expect(statuses).toEqual(['pending', 'pending', 'pending']);
-    expect(rows.get(DIGIT)).toMatchObject({ status: 'failed', template: null, batch_id: null });
+    // No row while each attempt's batch runs; written failed only after the last, with that batch.
+    expect(statuses).toEqual([undefined, undefined, undefined]);
+    expect(rows.get(DIGIT)).toMatchObject({ status: 'failed', template: null, batch_id: 'stored-batch-3' });
     expect(runs[0]?.failures).toEqual([{ orgnr: DIGIT, reason: 'digit_outside_slot' }]);
     expect(runs[0]?.counts).toMatchObject({ attempts: [1, 1, 1], sent: 3, failed: 1, failure_reasons: { digit_outside_slot: 1 } });
   });
@@ -599,15 +682,15 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     expect(figureTest(row, demoA, 'demo')).toEqual({ kind: 'pass' });
     expect(phraseTest(row, demoA)).toEqual({ kind: 'fail', reason: 'recommending_phrase' });
 
-    const { store, rows, runs } = fakeStore({ [PHRASED]: explaining(), [ALWAYS_PHRASED]: explaining() });
+    const { store, sampleRows, runs } = fakeStore({ [PHRASED]: explaining(), [ALWAYS_PHRASED]: explaining() });
     const model = storedResponses(RESPONSES);
     const lines: string[] = [];
     const sample: Options = { selection: { kind: 'sample', size: 2 }, labelled: () => new Set() };
     expect(await runExplain(deps(store, () => model, (line) => lines.push(line)), sample, CAP)).toBe(1);
     const batches = model.submitted.map((batch) => batch.map((request) => request.orgnr).sort());
     expect(batches).toEqual([[PHRASED, ALWAYS_PHRASED], [PHRASED, ALWAYS_PHRASED], [ALWAYS_PHRASED]]);
-    expect(rows.get(PHRASED)).toMatchObject({ status: 'explained', template: texts(PHRASED)[1] });
-    expect(rows.get(ALWAYS_PHRASED)).toMatchObject({ status: 'failed', template: null, slot_ids: null });
+    expect(sampleRows.get(PHRASED)).toMatchObject({ status: 'explained', template: texts(PHRASED)[1] });
+    expect(sampleRows.get(ALWAYS_PHRASED)).toMatchObject({ status: 'failed', template: null, slot_ids: null });
     expect(runs[0]?.failures).toEqual([{ orgnr: ALWAYS_PHRASED, reason: 'recommending_phrase' }]);
     expect(runs[0]?.counts).toMatchObject({ attempts: [2, 2, 1], explained: 1, failed: 1, failure_reasons: { recommending_phrase: 1 } });
     // The sample prints the finally refused text with its reason, and no orgnr.
@@ -627,8 +710,8 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
   });
 
   it('a changed analysis is not sent again', async () => {
-    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
-    rows.set(GOOD, storedRow(GOOD, 'pending', { analysis_digest: '0'.repeat(64) }));
+    const { store, batches, runs } = fakeStore({ [GOOD]: explaining() });
+    leftBatch(batches, [request(GOOD, { analysis_digest: '0'.repeat(64) })]);
     const model = resuming([GOOD]);
     expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(1);
     expect(model.submitted).toEqual([]);
@@ -636,8 +719,8 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
   });
 
   it('a resumed batch is attempt 1: its refused company is sent again in this run', async () => {
-    const { store, rows, runs } = fakeStore({ [DIGIT]: explaining() });
-    rows.set(DIGIT, storedRow(DIGIT, 'pending'));
+    const { store, batches, runs } = fakeStore({ [DIGIT]: explaining() });
+    leftBatch(batches, [request(DIGIT)]);
     const model = resuming([DIGIT]);
     expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(1);
     // The left batch was attempt 1; attempts 2 and 3 are new batches of this run.
@@ -664,9 +747,9 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     expect(await runExplain(deps(ok.store, () => storedResponses(RESPONSES)), ALL, oneSend.mul(MAX_ATTEMPTS))).toBe(0);
   });
 
-  it('the ceiling counts the companies of a batch left pending', async () => {
-    const { store, rows } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining() });
-    rows.set(DIGIT, storedRow(DIGIT, 'pending'));
+  it('the ceiling counts the companies of a batch left uncollected', async () => {
+    const { store, batches } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining() });
+    leftBatch(batches, [request(DIGIT)]);
     const model = resuming([DIGIT]);
     // One company to send and one resumable: one send covers both, so three sends of one company is not enough.
     expect(costPlan([demoA, demoA]).ceiling.usd.gt(oneSend)).toBe(true);
@@ -714,29 +797,29 @@ describe('the capital sample (Story 4.3a, decision 9)', () => {
     const passedOver = drawnUpTo.filter((orgnr) => computed[orgnr]?.kind === 'analysis' && !capital.has(orgnr));
     expect(passedOver).not.toHaveLength(0);
 
-    const { store, rows, runs } = fakeStore(computed);
+    const { store, sampleRows, runs } = fakeStore(computed);
     const model = storedResponses([]);
     await runExplain(deps(store, () => model), capitalSample, CAP);
     expect(model.submitted.flat().map((request) => request.orgnr)).toEqual(expected);
     expect(expected.filter((orgnr) => labelled.has(orgnr))).toEqual([]);
-    expect([...rows.values()].map((row) => [row.orgnr, row.sample])).toEqual(expected.map((orgnr) => [orgnr, true]));
+    expect([...sampleRows.values()].map((row) => [row.orgnr, row.sample])).toEqual(expected.map((orgnr) => [orgnr, true]));
     expect(runs[0]?.counts).toMatchObject({ subjects: drawnUpTo.length, without_capital_gap: passedOver.length });
   });
 
   it('--plan works with a capital sample and says how many it passed over', async () => {
-    const { store, rows, runs } = fakeStore(computed);
+    const { store, rows, sampleRows, runs } = fakeStore(computed);
     const lines = await planLines(store, capitalSample, () => AT);
     expect(lines[0]).toMatch(/^explain plan \(capital sample of 4, drawn outside the labelled set, each with a capital gap\), nothing sent/);
     expect(lines).toContain(`  would send ${SIZE}; unchanged 0; pending 0`);
     const passed = runs[0]?.counts?.without_capital_gap ?? 0;
     expect(passed).toBeGreaterThan(0);
     expect(lines).toContain(`  passed over, a peer group but no capital gap: ${passed}`);
-    expect(rows.size).toBe(0);
+    expect(rows.size + sampleRows.size).toBe(0);
   });
 
   it("a capital sample leaves a sample's explained row under the same digest, model and prompt unchanged", async () => {
-    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
-    rows.set(GOOD, storedRow(GOOD, 'explained', { sample: true }));
+    const { store, sampleRows, runs } = fakeStore({ [GOOD]: explaining() });
+    sampleRows.set(GOOD, storedRow(GOOD, 'explained', { sample: true }));
     const options: Options = { selection: { kind: 'sample_capital', size: 1 }, labelled: () => new Set() };
     expect(await runExplain(deps(store, noModel), options, CAP)).toBe(0);
     expect(runs[0]?.counts).toMatchObject({ sent: 0, unchanged: 1 });
@@ -753,17 +836,17 @@ describe('the capital sample (Story 4.3a, decision 9)', () => {
 });
 
 describe('a retried sample company keeps its sample flag (review R3)', () => {
-  it('the pending rows of attempts 2 and 3 and the final row are sample rows', async () => {
-    const { store, rows } = fakeStore({ [RETRIED]: explaining() });
+  it('the batch records of attempts 1, 2 and 3 and the final row are sample rows', async () => {
+    const { store, rows, sampleRows, batches } = fakeStore({ [RETRIED]: explaining() });
     const model = storedResponses(RESPONSES);
-    const flags: (boolean | undefined)[] = [];
-    const watched = { ...model, ended: () => (flags.push(rows.get(RETRIED)?.sample), Promise.resolve(true)) };
     const sample: Options = { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() };
-    expect(await runExplain(deps(store, () => watched), sample, CAP)).toBe(0);
+    expect(await runExplain(deps(store, () => model), sample, CAP)).toBe(0);
     expect(model.submitted).toHaveLength(MAX_ATTEMPTS);
-    // One pending write before each attempt's batch is read: attempts 1, 2 and 3.
-    expect(flags).toEqual([true, true, true]);
-    expect(rows.get(RETRIED)).toMatchObject({ status: 'explained', sample: true });
+    // One batch record per attempt, each request a sample's.
+    const flags = [...batches.values()].map((entry) => entry.record.requests.map((item) => item.sample));
+    expect(flags).toEqual([[true], [true], [true]]);
+    expect(sampleRows.get(RETRIED)).toMatchObject({ status: 'explained', sample: true });
+    expect(rows.size).toBe(0);
   });
 });
 
@@ -818,9 +901,9 @@ describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, a
 
   it('sets an explained row of a company with nothing to explain to failed, with its reason, and reaches no model', async () => {
     const { store, rows, runs } = fakeStore({ [NOTHING]: explaining(nothing) });
-    rows.set(NOTHING, storedRow(NOTHING, 'explained', { sample: true, template: '{{mangler.dokument}}', slot_ids: ['mangler.dokument'] }));
+    rows.set(NOTHING, storedRow(NOTHING, 'explained', { template: '{{mangler.dokument}}', slot_ids: ['mangler.dokument'] }));
     expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
-    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', template: null, slot_ids: null, batch_id: null, sample: true });
+    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', template: null, slot_ids: null, batch_id: null, sample: false });
     expect(runs[0]?.failures).toEqual([{ orgnr: NOTHING, reason: 'nothing_to_explain' }]);
     expect(runs[0]?.counts).toMatchObject({ nothing_to_explain: 1, stale_failed: { nothing_to_explain: 1 }, sent: 0 });
   });
@@ -850,17 +933,17 @@ describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, a
     expect(runs[0]?.counts?.stale_failed).toEqual({});
   });
 
-  it('a stale pending row is failed, not resumed: its batch is never read', async () => {
-    const { store, rows } = fakeStore({ [NOTHING]: explaining(nothing) });
-    rows.set(NOTHING, storedRow(NOTHING, 'pending'));
+  it("an uncollected batch of only a stale company's request is marked collected, never read", async () => {
+    const { store, rows, batches } = fakeStore({ [NOTHING]: explaining(nothing) });
+    leftBatch(batches, [request(NOTHING)]);
     expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
-    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', batch_id: null });
+    expect(rows.has(NOTHING)).toBe(false);
+    expect(batches.get('left-batch')?.collectedAt).toEqual(AT);
   });
 
-  it('a resumed batch holding a stale and a live company: the live one is stored, the stale one stays failed, its tokens counted (review R2)', async () => {
-    const { store, rows, runs } = fakeStore({ [GOOD]: explaining(), [NOTHING]: explaining(nothing) });
-    rows.set(GOOD, storedRow(GOOD, 'pending'));
-    rows.set(NOTHING, storedRow(NOTHING, 'pending'));
+  it('a resumed batch holding a stale and a live company: the live one is stored, the stale one gets no row, its tokens counted (review R2)', async () => {
+    const { store, rows, batches, runs } = fakeStore({ [GOOD]: explaining(), [NOTHING]: explaining(nothing) });
+    leftBatch(batches, [request(GOOD), request(NOTHING)]);
     const good = RESPONSES.filter((entry) => (entry as { custom_id: string }).custom_id === GOOD);
     expect(good).toHaveLength(1);
     const goodResult = toBatchResult(good[0] as Parameters<typeof toBatchResult>[0]);
@@ -875,10 +958,10 @@ describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, a
       },
     };
     expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(0);
-    expect(rows.get(GOOD)).toMatchObject({ status: 'explained', batch_id: null });
-    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', template: null, batch_id: null });
+    expect(rows.get(GOOD)).toMatchObject({ status: 'explained', batch_id: 'left-batch' });
+    expect(rows.has(NOTHING)).toBe(false);
     expect(runs[0]?.error).toBeNull();
-    expect(runs[0]?.failures).toEqual([{ orgnr: NOTHING, reason: 'nothing_to_explain' }]);
+    expect(runs[0]?.failures).toEqual([]);
     expect(runs[0]?.counts).toMatchObject({
       explained: 1,
       failed: 0,
@@ -887,13 +970,40 @@ describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, a
     });
   });
 
+  it("a sample run's stale rule leaves a full-run row (R12)", async () => {
+    const { store, rows, sampleRows, runs } = fakeStore({ [NOTHING]: explaining(nothing) });
+    const full = storedRow(NOTHING, 'explained');
+    rows.set(NOTHING, full);
+    const sample: Options = { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() };
+    expect(await runExplain(deps(store, noModel), sample, CAP)).toBe(0);
+    expect(runs[0]?.counts).toMatchObject({ nothing_to_explain: 1, stale_failed: {} });
+    expect(rows.get(NOTHING)).toEqual(full);
+    expect(sampleRows.size).toBe(0);
+    // Its own sample row is failed.
+    sampleRows.set(NOTHING, storedRow(NOTHING, 'explained', { sample: true }));
+    expect(await runExplain(deps(store, noModel), sample, CAP)).toBe(0);
+    expect(sampleRows.get(NOTHING)).toMatchObject({ status: 'failed', sample: true });
+    expect(rows.get(NOTHING)).toEqual(full);
+  });
+
+  it("a full run's stale rule fails a full-run explained row (the named exception)", async () => {
+    const { store, rows, sampleRows, runs } = fakeStore({ [NOTHING]: explaining(nothing) });
+    rows.set(NOTHING, storedRow(NOTHING, 'explained'));
+    const sampled = storedRow(NOTHING, 'explained', { sample: true });
+    sampleRows.set(NOTHING, sampled);
+    expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
+    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', template: null, batch_id: null });
+    expect(sampleRows.get(NOTHING)).toEqual(sampled);
+    expect(runs[0]?.counts?.stale_failed).toEqual({ nothing_to_explain: 1 });
+  });
+
   // A company with stored rows that is no longer a covered AS: not among the store's subjects (review R7).
   const GONE = '100000024';
 
-  it.each(['explained', 'pending'] as const)('an --all run sets the %s row of a company no longer covered to failed, as not_covered (review R7)', async (status) => {
+  it('an --all run sets the explained row of a company no longer covered to failed, as not_covered (review R7)', async () => {
     const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
     rows.set(GOOD, storedRow(GOOD, 'explained'));
-    rows.set(GONE, storedRow(GONE, status));
+    rows.set(GONE, storedRow(GONE, 'explained'));
     expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
     expect(rows.get(GONE)).toMatchObject({ status: 'failed', template: null, batch_id: null });
     expect(rows.get(GOOD)?.status).toBe('explained');
@@ -902,12 +1012,12 @@ describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, a
   });
 
   it('a sample run leaves the row of a company no longer covered (review R7)', async () => {
-    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
+    const { store, sampleRows, runs } = fakeStore({ [GOOD]: explaining() });
     const row = storedRow(GONE, 'explained', { sample: true });
-    rows.set(GONE, row);
+    sampleRows.set(GONE, row);
     const model = storedResponses(RESPONSES);
     await runExplain(deps(store, () => model), { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() }, CAP);
-    expect(rows.get(GONE)).toEqual(row);
+    expect(sampleRows.get(GONE)).toEqual(row);
     expect(runs[0]?.counts?.stale_failed).toEqual({});
   });
 

@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseArgs } from '../../scripts/explain.ts';
-import { type ModelClient, NoModelKey, createModelClient, toBatchResult } from '../../scripts/classify/model-client.ts';
+import Anthropic from '@anthropic-ai/sdk';
+import { BatchUnavailable, type ModelClient, NoModelKey, createModelClient, toBatchResult, toBatchUnavailable } from '../../scripts/classify/model-client.ts';
 import { MAX_ATTEMPTS, MODEL_ID, MAX_TOKENS, REQUEST_SETTINGS, SYSTEM_PROMPT, parseTemplate, promptHash, requestParams } from '../../scripts/explain/request.ts';
 import {
   type BatchRecord,
@@ -1049,5 +1050,124 @@ describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, a
     const lines = await planLines(store, ALL, () => AT);
     expect(lines).toContain('  stale rows a run would set to failed: nothing_to_explain 1');
     expect(rows.get(NOTHING)).toEqual(row);
+  });
+});
+
+describe('batch recovery (Story 4.3b: R16, R17, decision 5)', () => {
+  const EXPIRED = '100000014';
+  const oneSend = costPlan([demoA]).ceiling.usd;
+  /** The stored responses without EXPIRED's expired one: its first send this run is answered. */
+  const answered = RESPONSES.filter((entry) => !((entry as { custom_id: string }).custom_id === EXPIRED && (entry as { result: { type: string } }).result.type === 'expired'));
+
+  it('the fixture holds an expired response, then a good one, for EXPIRED', () => {
+    const types = RESPONSES.filter((entry) => (entry as { custom_id: string }).custom_id === EXPIRED).map((entry) => toBatchResult(entry as Parameters<typeof toBatchResult>[0]).outcome);
+    expect(types).toHaveLength(2);
+    expect(types[0]).toEqual({ kind: 'failed', reason: 'batch_expired', usage: null });
+    expect(types[1]?.kind).toBe('text');
+  });
+
+  it.each([
+    ['the API does not know it', { reason: 'not_found', at: 'ended' }],
+    ['its results are gone', { reason: 'results_gone', at: 'results' }],
+  ] as const)('a lost batch is recorded and its companies sent again: %s', async (_label, unavailable) => {
+    const { store, rows, batches, runs } = fakeStore({ [GOOD]: explaining() });
+    leftBatch(batches, [request(GOOD)]);
+    const model = storedResponses(RESPONSES, { 'left-batch': unavailable });
+    const lines: string[] = [];
+    expect(await runExplain(deps(store, () => model, (line) => lines.push(line)), ALL, CAP)).toBe(0);
+    expect(batches.get('left-batch')).toMatchObject({ collectedAt: null, lostReason: unavailable.reason });
+    // Sent again in this run, once, and stored from the new batch; no failed row on the way.
+    expect(model.submitted.map((batch) => batch.map((item) => item.orgnr))).toEqual([[GOOD]]);
+    expect(rows.get(GOOD)).toMatchObject({ status: 'explained', batch_id: 'stored-batch-1' });
+    expect(runs[0]?.error).toBeNull();
+    expect(runs[0]?.failures).toEqual([{ orgnr: null, reason: `batch_lost_${unavailable.reason}` }]);
+    expect(runs[0]?.counts).toMatchObject({ lost_batches: 1, explained: 1, failed: 0, attempts: [1, 1] });
+    expect(lines).toContain(`explain: batch left-batch lost (${unavailable.reason}); its 1 companies are sent again`);
+    // A later run does not read it again.
+    expect(await store.uncollectedBatches()).toEqual([]);
+  });
+
+  it('a lost or expired company counts once in the ceiling and is sent once', async () => {
+    // Lost: one company to resume and nothing new; three sends of one company is the ceiling.
+    const lost = fakeStore({ [GOOD]: explaining() });
+    leftBatch(lost.batches, [request(GOOD)]);
+    const plan = await planLines(lost.store, ALL, () => AT);
+    expect(plan).toContain(`  ceiling over all 3 attempts, checked against --max-usd: $${oneSend.mul(MAX_ATTEMPTS).toFixed(4)}`);
+    expect(plan).toContain('  would send 0; unchanged 0; pending 1');
+    const lostModel = storedResponses(RESPONSES, { 'left-batch': { reason: 'not_found', at: 'ended' } });
+    expect(await runExplain(deps(lost.store, () => lostModel), ALL, oneSend.mul(MAX_ATTEMPTS))).toBe(0);
+    expect(lostModel.submitted.flat().map((item) => item.orgnr)).toEqual([GOOD]);
+
+    // Expired: the resumed batch let the request expire; it is sent once in this run, and counted once.
+    const expired = fakeStore({ [EXPIRED]: explaining() });
+    leftBatch(expired.batches, [request(EXPIRED)]);
+    const model = storedResponses(answered);
+    const resumed: ModelClient<ExplanationPayload> = {
+      ...model,
+      async *results(batchId: string) {
+        if (batchId !== 'left-batch') {
+          yield* model.results(batchId);
+          return;
+        }
+        await Promise.resolve();
+        yield { orgnr: EXPIRED, outcome: { kind: 'failed', reason: 'batch_expired', usage: null } };
+      },
+    };
+    expect(await runExplain(deps(expired.store, () => resumed), ALL, oneSend.mul(MAX_ATTEMPTS))).toBe(0);
+    expect(model.submitted.flat().map((item) => item.orgnr)).toEqual([EXPIRED]);
+    expect(expired.rows.get(EXPIRED)).toMatchObject({ status: 'explained', batch_id: 'stored-batch-1' });
+    expect(expired.batches.get('left-batch')?.collectedAt).toEqual(AT);
+    // Nothing billed for the expired request.
+    expect(expired.runs[0]?.counts).toMatchObject({ attempts: [1, 1], failed: 0 });
+  });
+
+  it('an expired request is sent again', async () => {
+    const { store, rows, runs } = fakeStore({ [EXPIRED]: explaining() });
+    const model = storedResponses(RESPONSES);
+    const statuses: (string | undefined)[] = [];
+    const watched = { ...model, ended: (id: string) => (statuses.push(rows.get(EXPIRED)?.status), model.ended(id)) };
+    expect(await runExplain(deps(store, () => watched), ALL, CAP)).toBe(0);
+    expect(model.submitted.map((batch) => batch.map((item) => item.orgnr))).toEqual([[EXPIRED], [EXPIRED]]);
+    // No failed row while it waits for its second send.
+    expect(statuses).toEqual([undefined, undefined]);
+    expect(rows.get(EXPIRED)).toMatchObject({ status: 'explained', batch_id: 'stored-batch-2' });
+    expect(runs[0]?.failures).toEqual([]);
+
+    // Expired at every attempt: recorded as a failure, and still no failed row (decision 5).
+    const always = fakeStore({ [EXPIRED]: explaining() });
+    const expiring = storedResponses(RESPONSES.filter((entry) => (entry as { custom_id: string }).custom_id === EXPIRED).slice(0, 1));
+    expect(await runExplain(deps(always.store, () => expiring), ALL, CAP)).toBe(1);
+    expect(expiring.submitted).toHaveLength(MAX_ATTEMPTS);
+    expect(always.rows.has(EXPIRED)).toBe(false);
+    expect(always.runs[0]?.failures).toEqual([{ orgnr: EXPIRED, reason: 'batch_expired' }]);
+    expect(always.runs[0]?.counts).toMatchObject({ failed: 1, failure_reasons: { batch_expired: 1 }, input_tokens: 0 });
+  });
+
+  it('a failed batch record writes nothing and names the batch', async () => {
+    const { store, rows, batches, runs } = fakeStore({ [GOOD]: explaining() });
+    const failing: Store = { ...store, recordBatch: () => Promise.reject(new Error('connection lost')) };
+    const lines: string[] = [];
+    const model = storedResponses(RESPONSES);
+    await expect(runExplain(deps(failing, () => model, (line) => lines.push(line)), ALL, CAP)).rejects.toThrow(
+      /batch stored-batch-1 was submitted, but its record in run.explain_batch was not written: Error: connection lost/,
+    );
+    expect(rows.size).toBe(0);
+    expect(batches.size).toBe(0);
+    expect(runs[0]?.error).toMatch(/stored-batch-1/);
+    expect(lines.filter((line) => line.includes('stored-batch-1'))).toEqual([
+      'explain: batch submitted, id stored-batch-1, 1 requests, attempt 1 of 3',
+      'explain: the record of batch stored-batch-1 was not written; nothing of it is stored',
+    ]);
+  });
+
+  it("the real client gives an unknown or deleted batch as BatchUnavailable, and any other error as it is", () => {
+    const notFound = Anthropic.APIError.generate(404, undefined, 'not found', new Headers());
+    const deleted = Anthropic.APIError.generate(410, undefined, 'gone', new Headers());
+    const overloaded = Anthropic.APIError.generate(529, undefined, 'overloaded', new Headers());
+    expect(toBatchUnavailable('b', notFound)).toEqual(new BatchUnavailable('b', 'not_found'));
+    expect(toBatchUnavailable('b', notFound)?.reason).toBe('not_found');
+    expect(toBatchUnavailable('b', deleted)?.reason).toBe('gone');
+    expect(toBatchUnavailable('b', overloaded)).toBeNull();
+    expect(toBatchUnavailable('b', new Error('x'))).toBeNull();
   });
 });

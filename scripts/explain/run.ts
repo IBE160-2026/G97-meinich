@@ -44,7 +44,7 @@
 import { namesSomething, type ExplanationAnalysis, type ExplanationPayload } from '../../src/analysis/explanation-payload.ts';
 import { Decimal } from '../../src/engine/decimal.ts';
 import type { EmptyReason } from '../../src/engine/peers.ts';
-import { type BatchRequest, type BatchResult, type ModelClient, toBatchResult } from '../classify/model-client.ts';
+import { type BatchRequest, type BatchResult, BatchUnavailable, type BatchUnavailableReason, type ModelClient, toBatchResult } from '../classify/model-client.ts';
 import {
   type CostPlan,
   PRICE_DATE,
@@ -182,7 +182,10 @@ export type Counts = {
   /** Failed rows by reason: a refused template's or the response's. */
   failure_reasons: Record<string, number>;
   unchanged: number;
+  /** Companies in an uncollected batch of this run's own `sample` value: resumed, never also sent new (decision 5). */
   pending: number;
+  /** Batches the API no longer knows or holds the results of, recorded lost in run.explain_batch (R16); their companies are sent again. */
+  lost_batches: number;
   input_tokens: number;
   output_tokens: number;
   /** The direction and rank words of the analyses that would be or were sent. */
@@ -207,6 +210,7 @@ const emptyCounts = (plan: boolean): Counts => ({
   failure_reasons: {},
   unchanged: 0,
   pending: 0,
+  lost_batches: 0,
   input_tokens: 0,
   output_tokens: 0,
   wording: wordingCounts([]),
@@ -299,8 +303,9 @@ async function workOf(store: Store, options: Options, counts: Counts) {
   counts.unchanged = work.unchanged;
   counts.pending = work.pending;
   counts.wording = wordingCounts(work.send.map((item) => item.analysis));
-  // A resumed company whose analysis still holds may be sent again after its batch (attempt 1).
-  const resumable = [...pending.values()].flatMap((batch) => [...batch.items.values()]).flatMap((item) => (item.analysis === null ? [] : [item.analysis]));
+  // A resumed company may be sent again in this run: after a refusal, an expired request or a lost batch.
+  // It counts once, by the analysis it would be sent with (decision 5).
+  const resumable = [...pending.values()].flatMap((batch) => [...batch.items.values()]).flatMap((item) => (item.current === null ? [] : [item.current]));
   const oneSend = costPlan([...work.send.map((item) => item.analysis), ...resumable]).ceiling;
   return {
     work,
@@ -375,9 +380,15 @@ export type Deps = {
 
 const POLL_MS = 60_000;
 
-/** What a batch's result is checked and stored against. `analysis` is null when it changed since the request was sent. */
+/**
+ * What a batch's result is checked and stored against. `analysis` is null
+ * when it changed since the request was sent; `current` is the company's
+ * analysis now, if it has something to explain, which a lost batch's or an
+ * expired request's company is sent again with.
+ */
 type Pending = {
   readonly analysis: ExplanationAnalysis | null;
+  readonly current: ExplanationAnalysis | null;
   readonly digest: string;
   readonly filingYear: number;
   readonly modelId: string;
@@ -395,8 +406,13 @@ type Refused = { readonly reason: string; readonly text: string };
 /** A company to send again: its current analysis and whether its row is a sample's. */
 type Resend = { readonly orgnr: string; readonly analysis: ExplanationAnalysis; readonly sample: boolean };
 
-/** Whether a refusal is sent again before its last attempt: a refused template or a text cut at max_tokens (decision 7). */
-const RESENT_RESPONSE_FAILURES: ReadonlySet<string> = new Set(['stop_max_tokens']);
+/**
+ * Whether a failed response is sent again before its last attempt: a text cut at max_tokens (decision 7), or a
+ * request the batch let expire (Story 4.3b, decision 5), which was not billed.
+ */
+const RESENT_RESPONSE_FAILURES: ReadonlySet<string> = new Set(['stop_max_tokens', 'batch_expired']);
+/** A failure that never makes a failed row, also at the last attempt: it is only recorded (decision 5). */
+const UNBILLED_FAILURES: ReadonlySet<string> = new Set(['batch_expired']);
 
 type RunState = { readonly counts: Counts; readonly failures: Failure[]; readonly examples: Collected[]; readonly refused: Refused[] };
 
@@ -418,7 +434,16 @@ async function collect(
 ): Promise<Resend[]> {
   const { counts, failures } = run;
   const { items, stale } = batch;
-  while (!(await model.ended(batchId))) await deps.sleep(POLL_MS);
+  // Every result is read before any is applied: a batch the API no longer holds is lost whole (R16).
+  let results: BatchResult[];
+  try {
+    while (!(await model.ended(batchId))) await deps.sleep(POLL_MS);
+    results = [];
+    for await (const result of model.results(batchId)) results.push(result);
+  } catch (error) {
+    if (!(error instanceof BatchUnavailable)) throw error;
+    return lost(deps, batchId, error.reason, batch, attempt, run);
+  }
   const rows: ExplanationRow[] = [];
   const resend: Resend[] = [];
   const seen = new Set<string>();
@@ -443,10 +468,17 @@ async function collect(
     failures.push({ orgnr, reason });
     rows.push(row(orgnr, item, null));
   };
-  /** A refusal that is sent again: before the last attempt it goes in the next batch; at the last it is failed. */
+  /**
+   * A refusal that is sent again: before the last attempt it goes in the next batch; at the last it is failed,
+   * with a failed row unless it was never billed (an expired request, decision 5).
+   */
   const refuse = (orgnr: string, item: Pending, analysis: ExplanationAnalysis, reason: string, text: string | null) => {
     if (!last) {
       resend.push({ orgnr, analysis, sample: item.sample });
+      return;
+    }
+    if (UNBILLED_FAILURES.has(reason)) {
+      recordFailure(run, orgnr, reason);
       return;
     }
     fail(orgnr, item, reason);
@@ -467,8 +499,10 @@ async function collect(
       // A response that stopped early was billed: its tokens count (deferred entry of PR #54).
       counts.input_tokens += result.outcome.usage?.inputTokens ?? 0;
       counts.output_tokens += result.outcome.usage?.outputTokens ?? 0;
-      if (item.analysis !== null && RESENT_RESPONSE_FAILURES.has(result.outcome.reason)) {
-        refuse(result.orgnr, item, item.analysis, result.outcome.reason, null);
+      // An expired request is sent with the analysis as it is now, also when it changed (it was never read).
+      const again = UNBILLED_FAILURES.has(result.outcome.reason) ? (item.analysis ?? item.current) : item.analysis;
+      if (again !== null && RESENT_RESPONSE_FAILURES.has(result.outcome.reason)) {
+        refuse(result.orgnr, item, again, result.outcome.reason, null);
       } else {
         fail(result.orgnr, item, result.outcome.reason);
       }
@@ -503,10 +537,47 @@ async function collect(
     rows.push(stored);
     run.examples.push({ orgnr: result.orgnr, filled: fillTemplate(template.template, item.analysis.slots) });
   };
-  for await (const result of model.results(batchId)) apply(result);
+  for (const result of results) apply(result);
   // A missing result is failed at once, at any attempt.
   for (const [orgnr, item] of items) if (!seen.has(orgnr)) fail(orgnr, item, 'no_result_in_batch');
   await deps.store.write(rows, { batchId, collectedAt: deps.now() });
+  return resend;
+}
+
+/** A failure that writes no row: counted and recorded in run.step2, as a failed row's is. */
+function recordFailure(run: RunState, orgnr: string, reason: string) {
+  run.counts.failed += 1;
+  run.counts.failure_reasons[reason] = (run.counts.failure_reasons[reason] ?? 0) + 1;
+  run.failures.push({ orgnr, reason });
+}
+
+/**
+ * A batch the API does not know, or no longer holds the results of (R16):
+ * recorded lost with its reason, in run.explain_batch and in run.step2's
+ * failures (no orgnr), and the run goes on. No failed row is written: each
+ * company is sent again in this run with its analysis as it is now, unless
+ * this was its last attempt, when its failure is only recorded. A stale
+ * company's request is dropped, as it would have been skipped. Nothing of a
+ * lost batch can be read again; its billed requests are its own run's.
+ */
+async function lost(
+  deps: Deps,
+  batchId: string,
+  reason: BatchUnavailableReason,
+  batch: PendingBatch,
+  attempt: number,
+  run: RunState,
+): Promise<Resend[]> {
+  await deps.store.markLost(batchId, reason);
+  run.counts.lost_batches += 1;
+  run.failures.push({ orgnr: null, reason: `batch_lost_${reason}` });
+  deps.log(`explain: batch ${batchId} lost (${reason}); its ${batch.items.size} companies are sent again`);
+  const resend: Resend[] = [];
+  for (const [orgnr, item] of batch.items) {
+    if (item.current === null) recordFailure(run, orgnr, 'batch_lost_no_analysis');
+    else if (attempt >= MAX_ATTEMPTS) recordFailure(run, orgnr, `batch_lost_${reason}`);
+    else resend.push({ orgnr, analysis: item.current, sample: item.sample });
+  }
   return resend;
 }
 
@@ -526,9 +597,11 @@ async function pendingBatches(store: Store, skip: (request: BatchRequestRecord) 
         continue;
       }
       const computed = await store.analysis(request.orgnr);
-      const analysis = computed.kind === 'analysis' && computed.analysis.digest === request.analysis_digest ? computed.analysis : null;
+      const current = computed.kind === 'analysis' && namesSomething(computed.analysis.payload) ? computed.analysis : null;
+      const analysis = current !== null && current.digest === request.analysis_digest ? current : null;
       items.set(request.orgnr, {
         analysis,
+        current,
         digest: request.analysis_digest,
         filingYear: request.filing_year,
         modelId: request.model_id,
@@ -625,23 +698,29 @@ async function send(
   const items = new Map(
     companies.map(({ orgnr, analysis, sample }) => [
       orgnr,
-      { analysis, digest: analysis.digest, filingYear: analysis.filingYear, ...PROMPT, sample } satisfies Pending,
+      { analysis, current: analysis, digest: analysis.digest, filingYear: analysis.filingYear, ...PROMPT, sample } satisfies Pending,
     ]),
   );
-  await deps.store.recordBatch({
-    batchId,
-    runId,
-    attempt,
-    submittedAt: deps.now(),
-    requests: [...items].map(([orgnr, item]) => ({
-      orgnr,
-      analysis_digest: item.digest,
-      filing_year: item.filingYear,
-      prompt_hash: item.promptHash,
-      model_id: item.modelId,
-      sample: item.sample,
-    })),
-  });
+  try {
+    await deps.store.recordBatch({
+      batchId,
+      runId,
+      attempt,
+      submittedAt: deps.now(),
+      requests: [...items].map(([orgnr, item]) => ({
+        orgnr,
+        analysis_digest: item.digest,
+        filing_year: item.filingYear,
+        prompt_hash: item.promptHash,
+        model_id: item.modelId,
+        sample: item.sample,
+      })),
+    });
+  } catch (error) {
+    // One statement: nothing of the record is written (R17). The run stops, naming the batch, so it can be read by its id.
+    deps.log(`explain: the record of batch ${batchId} was not written; nothing of it is stored`);
+    throw new Error(`batch ${batchId} was submitted, but its record in run.explain_batch was not written: ${(error as Error).name}: ${(error as Error).message}`);
+  }
   return collect(deps, model, batchId, { items, stale: new Set() }, dataset, attempt, run);
 }
 
@@ -650,10 +729,13 @@ async function send(
  * that answers from stored batch responses, keyed by custom_id, through the
  * real client's reduction (`toBatchResult`). A company may have several
  * stored responses, one per send in order, the last repeated; a request
- * with no stored response gets no result.
+ * with no stored response gets no result. `unavailable` names batches the
+ * API no longer knows (`ended` throws) or holds the results of (`results`
+ * throws), as the real client's BatchUnavailable (Story 4.3b, R16).
  */
 export function storedResponses(
   entries: readonly unknown[],
+  unavailable: Readonly<Record<string, { readonly reason: BatchUnavailableReason; readonly at: 'ended' | 'results' }>> = {},
 ): ModelClient<ExplanationPayload> & { readonly submitted: readonly (readonly BatchRequest<ExplanationPayload>[])[] } {
   type Entry = Parameters<typeof toBatchResult>[0];
   const byOrgnr = new Map<string, Entry[]>();
@@ -681,9 +763,14 @@ export function storedResponses(
       );
       return Promise.resolve(`stored-batch-${submitted.length}`);
     },
-    ended: () => Promise.resolve(true),
+    ended: (batchId) => {
+      const gone = unavailable[batchId];
+      return gone?.at === 'ended' ? Promise.reject(new BatchUnavailable(batchId, gone.reason)) : Promise.resolve(true);
+    },
     async *results(batchId) {
       await Promise.resolve();
+      const gone = unavailable[batchId];
+      if (gone?.at === 'results') throw new BatchUnavailable(batchId, gone.reason);
       for (const entry of answers[Number(batchId.replace('stored-batch-', '')) - 1] ?? []) {
         if (entry !== undefined) yield toBatchResult(entry);
       }

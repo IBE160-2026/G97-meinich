@@ -1367,6 +1367,42 @@ describe('batch recovery (Story 4.3b: R16, R17, decision 5)', () => {
     expect(batches.get('left-batch')?.collectedAt).toEqual(AT);
   });
 
+  it("a batch lost at a company's last attempt records its failure, with no row and no further send (review fix R3)", async () => {
+    const { store, rows, batches, runs } = fakeStore({ [DIGIT]: explaining() });
+    // DIGIT is refused at attempts 1 and 2; attempt 3's batch is then lost.
+    const model = storedResponses(RESPONSES, { 'stored-batch-3': { reason: 'not_found', at: 'ended' } });
+    expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(1);
+    expect(model.submitted).toHaveLength(MAX_ATTEMPTS);
+    expect(rows.has(DIGIT)).toBe(false);
+    expect(batches.get('stored-batch-3')?.lostReason).toBe('not_found');
+    expect(runs[0]?.failures).toEqual([
+      { orgnr: null, reason: 'batch_lost_not_found' },
+      { orgnr: DIGIT, reason: 'batch_lost_not_found' },
+    ]);
+    expect(runs[0]?.counts).toMatchObject({ failed: 1, lost_batches: 1, attempts: [1, 1, 1] });
+  });
+
+  it("a lost batch's company with no analysis to send is recorded as batch_lost_no_analysis, with no row and no send (review fix R3)", async () => {
+    const [NONE = ''] = Array.from({ length: 50 }, (_, i) => `1000001${String(i).padStart(2, '0')}`).filter((orgnr) => {
+      const order = sampleOrder([GOOD, orgnr], new Set());
+      return order.indexOf(orgnr) > order.indexOf(GOOD);
+    });
+    expect(NONE).not.toBe('');
+    const { store, sampleRows, batches, runs } = fakeStore({ [GOOD]: explaining(), [NONE]: { kind: 'no_peer_group' } });
+    sampleRows.set(GOOD, storedRow(GOOD, 'explained', { sample: true }));
+    leftBatch(batches, [request(NONE, { sample: true })]);
+    const model = storedResponses(RESPONSES, { 'left-batch': { reason: 'results_gone', at: 'results' } });
+    const sample: Options = { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() };
+    expect(await runExplain(deps(store, () => model), sample, CAP)).toBe(1);
+    expect(model.submitted).toEqual([]);
+    expect(sampleRows.has(NONE)).toBe(false);
+    expect(runs[0]?.failures).toEqual([
+      { orgnr: null, reason: 'batch_lost_results_gone' },
+      { orgnr: NONE, reason: 'batch_lost_no_analysis' },
+    ]);
+    expect(runs[0]?.counts).toMatchObject({ failed: 1, lost_batches: 1 });
+  });
+
   it('a failed batch record writes nothing and names the batch', async () => {
     const { store, rows, batches, runs } = fakeStore({ [GOOD]: explaining() });
     const failing: Store = { ...store, recordBatch: () => Promise.reject(new Error('connection lost')) };

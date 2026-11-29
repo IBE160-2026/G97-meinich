@@ -857,6 +857,36 @@ describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, a
     expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', batch_id: null });
   });
 
+  it('a resumed batch holding a stale and a live company: the live one is stored, the stale one stays failed, its tokens counted (review R2)', async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining(), [NOTHING]: explaining(nothing) });
+    rows.set(GOOD, storedRow(GOOD, 'pending'));
+    rows.set(NOTHING, storedRow(NOTHING, 'pending'));
+    const good = RESPONSES.filter((entry) => (entry as { custom_id: string }).custom_id === GOOD);
+    expect(good).toHaveLength(1);
+    const goodResult = toBatchResult(good[0] as Parameters<typeof toBatchResult>[0]);
+    const goodTokens = narrow(goodResult.outcome, 'text');
+    const model: ModelClient<ExplanationPayload> = {
+      ...storedResponses(RESPONSES),
+      async *results(batchId: string) {
+        expect(batchId).toBe('left-batch');
+        await Promise.resolve();
+        yield goodResult;
+        yield { orgnr: NOTHING, outcome: { kind: 'text', text: 'Driftsmarginen er {{driftsmargin.egen}}.', inputTokens: 7, outputTokens: 11 } };
+      },
+    };
+    expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(0);
+    expect(rows.get(GOOD)).toMatchObject({ status: 'explained', batch_id: null });
+    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', template: null, batch_id: null });
+    expect(runs[0]?.error).toBeNull();
+    expect(runs[0]?.failures).toEqual([{ orgnr: NOTHING, reason: 'nothing_to_explain' }]);
+    expect(runs[0]?.counts).toMatchObject({
+      explained: 1,
+      failed: 0,
+      input_tokens: goodTokens.inputTokens + 7,
+      output_tokens: goodTokens.outputTokens + 11,
+    });
+  });
+
   it('a run refused for its ceiling still sets a stale row to failed and records it (review R1)', async () => {
     const { store, rows, runs } = fakeStore({ [GOOD]: explaining(), [NOTHING]: explaining(nothing) });
     rows.set(NOTHING, storedRow(NOTHING, 'explained'));

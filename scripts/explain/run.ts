@@ -353,6 +353,8 @@ async function collect(
   dataset: 'demo' | 'full',
   attempt: number,
   run: { readonly counts: Counts; readonly failures: Failure[]; readonly examples: Collected[]; readonly refused: Refused[] },
+  /** Companies of a resumed batch left out of `items` as stale: their result is skipped, its billed tokens counted (review R2). */
+  stale: ReadonlySet<string> = new Set(),
 ): Promise<Resend[]> {
   const { counts, failures } = run;
   while (!(await model.ended(batchId))) await deps.sleep(POLL_MS);
@@ -391,6 +393,13 @@ async function collect(
   };
   const apply = (result: BatchResult) => {
     const item = items.get(result.orgnr);
+    if (item === undefined && stale.has(result.orgnr)) {
+      // A stale company shares its resumed batch with live ones: its row is already failed; its tokens were billed.
+      const usage = result.outcome.kind === 'failed' ? result.outcome.usage : result.outcome;
+      counts.input_tokens += usage?.inputTokens ?? 0;
+      counts.output_tokens += usage?.outputTokens ?? 0;
+      return;
+    }
     if (item === undefined) throw new Error('the batch returned a company it was not asked about');
     seen.add(result.orgnr);
     if (result.outcome.kind === 'failed') {
@@ -500,7 +509,8 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
     let next: Resend[] = [];
     // Attempt 1 counts the resumed companies too: their batch was their first send.
     const resumed = [...pending.values()].reduce((sum, items) => sum + items.size, 0);
-    for (const [batchId, items] of pending) next.push(...(await collect(deps, model, batchId, items, dataset, 1, run)));
+    const staleOrgnrs = new Set(stale.map((entry) => entry.orgnr));
+    for (const [batchId, items] of pending) next.push(...(await collect(deps, model, batchId, items, dataset, 1, run, staleOrgnrs)));
     let current: Resend[] = work.send.map(({ orgnr, analysis }) => ({ orgnr, analysis, sample }));
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
       counts.attempts.push(current.length + (attempt === 1 ? resumed : 0));

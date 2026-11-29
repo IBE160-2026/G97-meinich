@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseArgs, refusedFile } from '../../scripts/explain.ts';
+import { parseArgs, refusedFile, writeRefusedFile } from '../../scripts/explain.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   BatchUnavailable,
@@ -330,6 +330,20 @@ describe('a run', () => {
     expect(lines.filter((line) => line.startsWith('explain: example') || line.startsWith('explain: refused ('))).toEqual([]);
     for (const orgnr of [GOOD, DIGIT, UNKNOWN]) expect(printed).not.toContain(orgnr);
     expect(lines).toContain('explain: texts refused at the last attempt: 1 written to .local/explain-refused/run-1.jsonl; 1 of the labelled set counted only');
+  });
+
+  it('the writer creates .local/explain-refused/run-<id>.jsonl with the lines and a final newline, and refuses an existing file (review fix R4)', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'explain-refused-'));
+    try {
+      const lines = [JSON.stringify({ reason: 'digit_outside_slot', attempt: 3, template: 'a' }), JSON.stringify({ reason: 'unknown_slot', attempt: 3, template: 'b' })];
+      await writeRefusedFile(root, '17', lines);
+      const file = path.join(root, '.local', 'explain-refused', 'run-17.jsonl');
+      expect(readFileSync(file, 'utf8')).toBe(`${lines[0]}\n${lines[1]}\n`);
+      await expect(writeRefusedFile(root, '17', ['{}'])).rejects.toMatchObject({ code: 'EEXIST' });
+      expect(readFileSync(file, 'utf8')).toBe(`${lines[0]}\n${lines[1]}\n`);
+    } finally {
+      rmSync(root, { recursive: true });
+    }
   });
 
   it('the refused file lies under .local/explain-refused/, which git ignores', () => {

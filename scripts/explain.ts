@@ -186,6 +186,13 @@ async function loadCompute(root: string): Promise<Compute> {
 /** The run's refused file under `.local/explain-refused/` (P3). */
 export const refusedFile = (root: string, runId: string): string => path.join(root, '.local', 'explain-refused', `run-${runId}.jsonl`);
 
+/** Writes the run's refused file, its directory made first; refuses (EEXIST) a file already there, which is never overwritten. */
+export async function writeRefusedFile(root: string, runId: string, lines: readonly string[]): Promise<void> {
+  const file = refusedFile(root, runId);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, `${lines.join('\n')}\n`, { flag: 'wx' });
+}
+
 export async function main(root: string, argv: readonly string[]): Promise<number> {
   const url = setting(root, 'DERIVE_DATABASE_URL');
   if (url === undefined) {
@@ -210,11 +217,7 @@ export async function main(root: string, argv: readonly string[]): Promise<numbe
         now: () => new Date(),
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         log: (line) => process.stdout.write(`${line}\n`),
-        async writeRefused(runId, lines) {
-          const file = refusedFile(root, runId);
-          await mkdir(path.dirname(file), { recursive: true });
-          await writeFile(file, `${lines.join('\n')}\n`, { flag: 'wx' });
-        },
+        writeRefused: (runId, lines) => writeRefusedFile(root, runId, lines),
       },
       options,
       args.maxUsd ?? new Decimal(0),

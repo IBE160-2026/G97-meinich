@@ -3,7 +3,7 @@
 **Date:** 2026-11-28 to 2026-11-29
 **Tool:** Claude Code (Opus 5.5), the BMAD session with `bmad-build`, and implementation subagents dispatched one task at a time
 **Story / issue:** #94, Story 4.3a (FR-54); Story 4.3b is #95
-**Result:** commits `7ba1485` to `d819bca` on `story/4.3a-phrase-test` (not pushed); spec `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
+**Result:** PR #96 (https://github.com/IBE160-2026/G97-meinich/pull/96), commits from `7ba1485` on `story/4.3a-phrase-test`; spec `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
 
 ## Goal
 
@@ -89,6 +89,8 @@ Five runs, $0.0616 in all. Run 245 sent nothing (no model call) and set one stal
 - **Spec and story:** the spec is `in-review` and the story `review` (`7c64914`). bmad-build's step 5 would set the spec `done`; in this project that waits for the merge.
 
 ## Links
+
+- PR: #96, https://github.com/IBE160-2026/G97-meinich/pull/96
 
 - Spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md` (Decisions, Spec Change Log 2026-11-28 and 2026-11-29, Design Notes).
 - AI log: `docs/ai-log.md`, 2026-11-29, «Story 4.3a: the phrase test, and what it could miss or refuse wrongly».

@@ -281,8 +281,8 @@
   evidence: Story 4.1 checkpoint, Meinich's answer on the deferred entry about `SUBJECT_SQL` and `CANDIDATES_SQL` (2026-11-27). No effect in the seed: the export writes no explanation row before the full run.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
-  owner: Story 5.5, which writes the stored explanations into the committed demo seed (epics.md Story 5.5, "it writes the stored explanations into the committed demo seed"); the full run is Story 4.3's (epics.md AD-7) (Meinich, 2026-11-27, after the review's R25).
-  summary: `pnpm seed:export` writes `register.explanation` with `WHERE false` (Story 4.1), so `seed/demo/explanation.csv` holds only its header. When Story 4.3's full run is guarded by the figure test (4.2) and the phrase test (4.3), and Story 5.5's 30-text review has passed, 5.5 removes the condition and the export writes every non-sample row (`not sample`). `test/db/seed.test.ts` "the committed seed holds no explanation" must then change to assert that the seed holds no sample row and that every row passes the figure and phrase tests.
+  owner: Story 5.5, which writes the stored explanations into the committed demo seed (epics.md Story 5.5, "it writes the stored explanations into the committed demo seed"); the full run is Story 4.3b's (epics.md AD-7) (Meinich, 2026-11-27, after the review's R25).
+  summary: `pnpm seed:export` writes `register.explanation` with `WHERE false` (Story 4.1), so `seed/demo/explanation.csv` holds only its header. When Story 4.3b's full run is guarded by the figure test (4.2) and the phrase test (4.3), and Story 5.5's 30-text review has passed, 5.5 removes the condition and the export writes every non-sample row (`not sample`). `test/db/seed.test.ts` "the committed seed holds no explanation" must then change to assert that the seed holds no sample row and that every row passes the figure and phrase tests.
   evidence: Story 4.1 decision 1 (run order ii+, Meinich 2026-11-27): the sample rows are never exported, and nothing is in the seed before 4.2 and 4.3 guard it.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
@@ -342,6 +342,7 @@
       - the own value written twice in one sentence (run 199, stored).
   evidence: Sample runs 195 (run.step2 id 195) and 199 (id 199), local database, 2026-11-27. The texts are in the session file `docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md`. Totals only.
   resolved: the phrase faults, Story 4.3a (spec-4-3a-the-phrase-test.md): «høyere-er-bedre» (`literal_better`), the meta sentence (`meta_text`, «bør» as `recommending_phrase`), the self-correction (`meta_text`, `slot_used_twice`) and the own value twice (`slot_used_twice`); `{{retning}}` with no figure stays `unknown_slot` in parseTemplate. The refused rows across runs (`decideWork`) are Story 4.3b's.
+  resolved: the refused rows across runs, Story 4.3b (spec-4-3b-the-full-explanation-run.md): `decideWork` no longer sends a failed row under the same digest, model and prompt again, and counts it as `failed_unchanged`; `--retry-failed` sends it (test/explain/run.test.ts "a failed row is not sent again unless asked: %s"). The full run (run.step2 id 464) left 316 failed rows, which stay failed (Meinich, 2026-11-29).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
   owner: R14, Story 4.3a (resolved below); R16 and R17, Story 4.3b (issue #95) (Meinich, 2026-11-28).
@@ -352,6 +353,7 @@
     Each needs a test that fails with its guard removed.
   evidence: Review of Story 4.1's diff (Blind Hunter R14; Edge Case Hunter R16, R17), checked against `scripts/explain/run.ts`, `scripts/explain.ts` and `scripts/explain/request.ts` on 2026-11-27. Sample runs of 20 make one chunk and no stale batch, so none of the three has occurred.
   resolved: R14, Story 4.3a (spec-4-3a-the-phrase-test.md): `required_slot_missing` requires the profit gap, every capital gap with its gap and rank slot, a slot of the first strength and the note (test/explanation/phrase-test.test.ts, "required slots (R14)"). R16 and R17 are Story 4.3b's.
+  resolved: R16 and R17, Story 4.3b (spec-4-3b-the-full-explanation-run.md): each sent batch is recorded in `run.explain_batch` in one statement before the wait (test/explain/run.test.ts "records a sent batch before it waits for it, and writes no row until it is read (R17)"); a batch the API no longer knows or holds is recorded lost and its companies sent again, counted once in the ceiling, and an expired request is sent again ("a lost or expired company counts once in the ceiling and is sent once", "an expired request is sent again"; test/db/explanation.test.ts "a lost batch is recorded with its reason and is no longer uncollected (R16)"). The pending row is gone.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
   owner: Story 4.3b (issue #95), before the full run (Meinich, 2026-11-28, Story 4.3 split at its checkpoint; Review Triage Log R13).
@@ -360,6 +362,7 @@
     - a sample row never overwrites a row from a full run.
     Each rule needs a test that fails with its guard removed. **Until then, no sample run is made after a full run.**
   evidence: Review of Story 4.1's diff (Edge Case Hunter, Blind Hunter): `postgresStore.write` in `scripts/explain.ts` upserts every column `on conflict (orgnr)`. No full-run row exists yet, and 4.1 makes no more runs.
+  resolved: Story 4.3b (spec-4-3b-the-full-explanation-run.md): the key is `(orgnr, sample)` and a failed write never replaces an explained row (test/db/explanation.test.ts "a sample row and a full-run row of the same company stand side by side; a second of either is refused", "a failed write never replaces an explained row", "a sample row never touches a full-run row"); there is no pending row, and the migration refuses while one exists ("the migration refuses while a pending row exists").
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
   owner: Story 4.3, before the full run (Meinich, 2026-11-27; Review Triage Log R15).
@@ -376,6 +379,7 @@
     - **P4, batch provenance:** the CHECK `(status = 'pending') = (batch_id IS NOT NULL)` in `supabase/migrations/20261126120000_explanation.sql` drops the batch id from a finished row, and `run.step2` has no batch id, so reading a batch again needs the log. Take it with R13's key and write rule.
   evidence: PR #91 review, https://github.com/IBE160-2026/G97-meinich/pull/91#pullrequestreview-6092786567, on `e589766`; run 199's capital-gap text in `docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md`; `run.step2` columns read in the local database on 2026-11-27.
   resolved: P1 and P2, Story 4.3a (spec-4-3a-the-phrase-test.md): the rank words «det største / det nest største / det tredje største kapitalgapet» (test/explain/payload.test.ts "the rank words each begin with «det»"), and the count's noun in its own nb ids `explanation.peerCount` / `explanation.peerCountOne` (payload.test.ts "writes antall with its noun"). P3 and P4 are Story 4.3b's.
+  resolved: P3 and P4, Story 4.3b (spec-4-3b-the-full-explanation-run.md): a full run prints no text and writes the texts refused at their last attempt to `.local/explain-refused/run-<id>.jsonl` without an orgnr, never for a labelled-set company (test/explain/run.test.ts "a full run prints no text and writes refused templates without orgnr, never a labelled one"); every explained row keeps its `batch_id`, written in the transaction that marks the batch collected (test/db/explanation.test.ts "an explained row keeps its batch, and its batch is collected in the same write (P4)").
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-2-the-figure-test.md`
   owner: Story 5.5, which writes the stored explanations into the committed demo seed; with Story 5.7 (Runs from a fresh clone), which times the README (Meinich, 2026-11-27, Story 4.2 decision 9).
@@ -420,26 +424,31 @@
   owner: Story 4.3b (issue #95) (review of Story 4.3a, Review Triage Log R11).
   summary: The prompt contradicts itself: its worked pattern writes «… bedre enn {{driftsmargin.plassering}} av {{antall}} i {{aar}} …» and ends «Write each key figure the same way», while a rule says «Write each slot at most once in the whole text, {{antall}} and {{aar}} too». A model that follows the pattern repeats both slots for each figure. This is the likely cause of sample run 252's 16 repeated-slot refusals and its 3 failures. 4.3b decides the length and `{{antall}}`/`{{aar}}` with this in view.
   evidence: Review of Story 4.3a's diff (Blind Hunter), checked against `SYSTEM_PROMPT` in `scripts/explain/request.ts`; run.step2 id 252.
+  resolved: Story 4.3b (spec-4-3b-the-full-explanation-run.md), decision 2: the rule stays and the worked pattern writes `{{antall}}` and `{{aar}}` once, at the first key figure (test/explain/run.test.ts "the prompt's worked pattern passes both tests"); the length is set per item ("the prompt sets the length per item, not for the whole text (decision 1)"). The full run (run.step2 id 464) refused 8 texts as `repeated_slot_words` at their last attempt.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
   owner: Story 4.3b (issue #95), with R13's write rule (review of Story 4.3a, Review Triage Log R12).
   summary: The stale-row rule (`markFailed`, Story 4.3a) turns an explained row failed on purpose, and does so in a sample run too, without checking `sample`, so a sample run could fail a full-run row of a drawn company. 4.3b's write rule («a failed or pending row never overwrites an explained one, and a sample row never overwrites a full-run row») must name the stale-row exception and keep a sample run off full-run rows, with a test.
   evidence: Review of Story 4.3a's diff (Blind Hunter), checked against `workOf` in `scripts/explain/run.ts` and `markFailed` in `scripts/explain.ts`; no full-run row exists in 4.3a.
+  resolved: Story 4.3b (spec-4-3b-the-full-explanation-run.md): `markFailed` filters on the run's own `sample` value, the one named exception to the write rule (test/db/explanation.test.ts "markFailed touches only rows of its own sample value"; test/explain/run.test.ts "a sample run's stale rule leaves a full-run row (R12)").
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
   owner: Story 4.3b (issue #95) (review of PR #96, Review Triage Log P2; Meinich merged with no change, 2026-11-29).
   summary: The worked pattern in `SYSTEM_PROMPT` (`scripts/explain/request.ts`, «A pattern that holds every rule, for driftsmargin: «…»») passes `parseTemplate` and `phraseTest` today, but no test holds it so: a later change to `src/explanation/phrases.ts` could make the prompt teach a refused text without any test failing. Add a test that takes the pattern out of `SYSTEM_PROMPT` and runs it through `parseTemplate` and `phraseTest` with the fixture analysis (`MINIMAL` in `test/explanation/phrase-fixture.ts`), kept in step with whatever 4.3b decides about the pattern, the length and `{antall}`/`{aar}`.
   evidence: `phraseTest` on the pattern with `MINIMAL`, run on `f62ab4e` with a temporary Vitest file, 2026-11-29: pass; PR #96 review, https://github.com/IBE160-2026/G97-meinich/pull/96#pullrequestreview-6103220748.
+  resolved: Story 4.3b (spec-4-3b-the-full-explanation-run.md): the pattern is taken out of `SYSTEM_PROMPT` and run through `parseTemplate`, `figureTest` and `phraseTest` with `MINIMAL` (test/explain/run.test.ts "the prompt's worked pattern passes both tests").
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
   owner: Story 4.3b (issue #95) (review of PR #96, Review Triage Log P3).
   summary: `misspelled_figure_name` (`misspelledNames` in `src/explanation/phrase-test.ts`) refuses correct inflections that `FIGURE_NAMES` in `src/explanation/phrases.ts` does not list: «omløpshastigheter» (near «omløpshastigheten»), «egenkapitalandelene» (near «egenkapitalandelen») and «kontantandelene» (near «kontantandelen»). «driftsmarginene» and «lønnskostnadsandelene» pass because they are listed. A false refusal costs an attempt and lets no wrong text through. If 4.3b's runs show them among the refusals, the forms are added to `FIGURE_NAMES` under the false-refusal guard.
   evidence: `TEXT_MATCHERS.misspelled_figure_name` run on `f62ab4e` with a temporary Vitest file, 2026-11-29; PR #96 review, https://github.com/IBE160-2026/G97-meinich/pull/96#pullrequestreview-6103220748.
+  resolved: Story 4.3b (spec-4-3b-the-full-explanation-run.md), decision 6: the three forms are in `FIGURE_NAMES` under the false-refusal guard (test/explanation/phrase-test.test.ts "the inflection «%s» is a form of %s and passes").
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
   owner: Story 4.3b (issue #95) (review of PR #96, Review Triage Log P4).
   summary: The comment above R14's check in `phraseTest` (`src/explanation/phrase-test.ts`, «R14: the profit gap, the largest capital gap, …») is stale: since sample run 250 the code requires every capital gap with its gap and rank slot. Reword it, for example «every capital gap with its gap and rank slot».
   evidence: `src/explanation/phrase-test.ts:352` on `f62ab4e`; PR #96 review, https://github.com/IBE160-2026/G97-meinich/pull/96#pullrequestreview-6103220748.
+  resolved: Story 4.3b (spec-4-3b-the-full-explanation-run.md): the comment reads «the profit gap, every capital gap with its gap and rank slots, a slot of the first strength, and the note» (`src/explanation/phrase-test.ts`).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
   owner: Story 5.5's reading of 30 texts (review of PR #96, Review Triage Log P6).

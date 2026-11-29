@@ -140,6 +140,36 @@ describe('the key and the migration (Story 4.3b)', () => {
       await expect(tx.savepoint((sp) => sp.unsafe(guard))).rejects.toThrow(/holds a pending row/);
     });
   });
+
+  it.each(['2026-11-28T21:01:53Z', '2026-11-29T12:00:00Z', '2020-01-01T00:00:00Z'])(
+    'a full-run explained row without a batch is refused whatever its generated_at: %s (review fix R10)',
+    async (at) => {
+      const generatedAt = new Date(at);
+      await rolledBack(async (tx) => {
+        await company(tx, AS);
+        const values = row('explained', { batch_id: null, generated_at: generatedAt });
+        await expect(tx.savepoint((sp) => sp`insert into register.explanation ${sp(values)}`)).rejects.toThrow(/explanation_batch_check/);
+        // So is a sample row written since 2026-11-29.
+        await expect(
+          tx.savepoint((sp) => sp`insert into register.explanation ${sp(row('explained', { sample: true, batch_id: null }))}`),
+        ).rejects.toThrow(/explanation_batch_check/);
+      });
+    },
+  );
+
+  it('the migration refuses, with its message, an explained row without a batch that is not an exempt sample row (review fix R10)', async () => {
+    const guard = migrationGuard();
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      // An exempt sample row passes the guard.
+      await tx`insert into register.explanation ${tx(row('explained', { sample: true, batch_id: null, generated_at: new Date('2026-11-28T21:01:53Z') }))}`;
+      await tx.savepoint((sp) => sp.unsafe(guard));
+      // A full-run row without a batch, written before the check existed, is named.
+      await tx`alter table register.explanation drop constraint explanation_batch_check`;
+      await tx`insert into register.explanation ${tx(row('explained', { batch_id: null, generated_at: new Date('2026-11-28T21:01:53Z') }))}`;
+      await expect(tx.savepoint((sp) => sp.unsafe(guard))).rejects.toThrow(/an explained row without a batch that is not a sample row written before 2026-11-29/);
+    });
+  });
 });
 
 describe('the run record', () => {

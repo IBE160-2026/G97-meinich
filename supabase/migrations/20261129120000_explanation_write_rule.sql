@@ -12,8 +12,9 @@
 --    Every explained row keeps the batch it was read from (P4). The 39 sample
 --    rows of runs 234-252 were written before this rule, by a collect that set
 --    `batch_id` to NULL, and their batch ids were never stored anywhere; the
---    check exempts rows generated before 2026-11-29 so they stay, and binds
---    every row written since.
+--    check exempts sample rows generated before 2026-11-29 so they stay, and
+--    binds every full-run row and every row written since. No full run has
+--    been made before this migration, so no full-run row needs the exemption.
 --
 -- 2. run.explain_batch holds one row per submitted batch, inserted in one
 --    statement right after the submit and before the wait (R17): its run, its
@@ -23,6 +24,8 @@
 --    longer knows the batch or holds its results (R16). Written by derive only.
 --
 -- The migration refuses while a pending row exists: its batch would be lost.
+-- It refuses, with a message, an explained row without a batch that is not
+-- an exempt sample row, which the batch check below would refuse unnamed.
 -- test/db/explanation.test.ts runs the guard between these markers.
 
 -- guard: no pending row
@@ -30,6 +33,13 @@ DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM register.explanation WHERE status = 'pending') THEN
     RAISE EXCEPTION 'register.explanation holds a pending row: collect its batch with the code before Story 4.3b, then migrate';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM register.explanation
+     WHERE status = 'explained' AND batch_id IS NULL
+       AND NOT (sample AND generated_at < timestamptz '2026-11-29 00:00:00+00')
+  ) THEN
+    RAISE EXCEPTION 'register.explanation holds an explained row without a batch that is not a sample row written before 2026-11-29: the batch check would refuse it';
   END IF;
 END
 $$;
@@ -44,12 +54,12 @@ ALTER TABLE register.explanation ADD CONSTRAINT explanation_status_check CHECK (
 -- Was ((status = 'pending') = (batch_id IS NOT NULL)).
 ALTER TABLE register.explanation DROP CONSTRAINT explanation_check2;
 ALTER TABLE register.explanation ADD CONSTRAINT explanation_batch_check
-  CHECK (status <> 'explained' OR batch_id IS NOT NULL OR generated_at < timestamptz '2026-11-29 00:00:00+00');
+  CHECK (status <> 'explained' OR batch_id IS NOT NULL OR (sample AND generated_at < timestamptz '2026-11-29 00:00:00+00'));
 
 COMMENT ON COLUMN register.explanation.sample IS
   'From a sample run: never exported to the seed, never shown. Part of the key: a sample row stands beside a full run''s row and never touches it.';
 COMMENT ON COLUMN register.explanation.batch_id IS
-  'The batch the row was read from (run.explain_batch). NULL on a stale row failed with no model call, and on the sample rows written before 2026-11-29.';
+  'The batch the row was read from (run.explain_batch). NULL on a stale row failed with no model call, and on the explained sample rows written before 2026-11-29.';
 
 CREATE TABLE run.explain_batch (
   batch_id     text        PRIMARY KEY CHECK (batch_id <> ''),

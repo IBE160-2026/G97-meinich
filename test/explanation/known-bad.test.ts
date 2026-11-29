@@ -35,7 +35,7 @@ function run(known: KnownBad) {
 /** What format.ts or nb.json writes for a fixture slot, by its id. */
 function written(id: string, value: string | null): string {
   if (id === 'aar') return String(value);
-  if (id === 'antall') return nb['analysis.peerCount'].replace('{n}', formatCount(Number(value)));
+  if (id === 'antall') return nb['explanation.peerCount'].replace('{n}', formatCount(Number(value)));
   if (id === 'mangler.dokument') return nb['keyFigures.notInDataset.state'];
   const [figure = '', field = ''] = id.split('.');
   if (value === null) return 'a figure slot with no value';
@@ -62,8 +62,8 @@ describe('the hand-made analysis (decision 10)', () => {
     const isWord = (id: string) => /\.(retning|rang)$/.test(id);
     const words = BASE.slots.filter((slot) => isWord(slot.id));
     const others = BASE.slots.filter((slot) => !isWord(slot.id));
-    expect(words).toHaveLength(6);
-    expect(others).toHaveLength(22);
+    expect(words).toHaveLength(7);
+    expect(others).toHaveLength(23);
     for (const slot of words) expect([WORDS.has(slot.text), slot.value], slot.id).toEqual([true, null]);
     for (const slot of others) expect(slot.text, slot.id).toBe(written(slot.id, slot.value));
   });

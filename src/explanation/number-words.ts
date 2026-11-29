@@ -67,7 +67,36 @@ export const NUMBER_WORDS: readonly string[] = [
   'halvert',
   'tredjedel',
   'fjerdedel',
+  // Story 4.3a, decision 7 (Meinich, 2026-11-28; PR #93's review): more ratios, fractions and amounts.
+  // «dobbel» («en dobbel margin»), «tredel» and «tredeler» (the short form of «tredjedel»), the plurals
+  // «tredjedeler» and «fjerdedeler», «dusin» (twelve), «kvart» (a quarter: «et kvart prosentpoeng»), and
+  // «hundrevis» and «tusenvis» (amounts stated as a number). «trefjerdedeler» follows from the compound rule.
+  'dobbel',
+  'tredel',
+  'tredeler',
+  'tredjedeler',
+  'fjerdedeler',
+  'dusin',
+  'kvart',
+  'hundrevis',
+  'tusenvis',
+  // Review R18 (Story 4.3a): inflections that passed. The genitives «tredjedels» and «fjerdedels» («en
+  // fjerdedels margin»), «halvdelen» (half of), «trippel» (three times) and the definite «dusinet».
+  'tredjedels',
+  'fjerdedels',
+  'halvdelen',
+  'trippel',
+  'dusinet',
 ];
+
+/**
+ * Closed suffixes that make a number word into another word stating the
+ * number (Story 4.3a, decision 7): «toårig», «fireårige», «tredobbelt»,
+ * «tidel», «tideler», «tifold», «tifoldig». A word is refused when it is a
+ * number word (listed or a compound) followed by exactly one of these. The
+ * list is closed: a suffix outside it («todelt») is not read.
+ */
+export const NUMBER_SUFFIXES: readonly string[] = ['årig', 'årige', 'dobbel', 'dobbelt', 'del', 'deler', 'fold', 'foldig'];
 
 /**
  * Phrases that hold a listed word and are no number: removed before the
@@ -79,11 +108,20 @@ export const ALLOWED_PHRASES: readonly string[] = ['beste fjerdedel'];
 const WORDS: ReadonlySet<string> = new Set(NUMBER_WORDS);
 
 /**
- * Whether `word` (lower case) is a number word: listed, or made wholly of
+ * Whether `word` (lower case) is a number word: listed, made wholly of
  * listed words, as Norwegian writes compound numbers in one word
- * («tjuetre», «tohundre», «trettifem»; decision 13).
+ * («tjuetre», «tohundre», «trettifem»; decision 13), or such a word followed
+ * by one of `NUMBER_SUFFIXES` («toårig»; Story 4.3a, decision 7).
  */
 export function isNumberWord(word: string): boolean {
+  if (isListedOrCompound(word)) return true;
+  return NUMBER_SUFFIXES.some(
+    (suffix) => word.length > suffix.length && word.endsWith(suffix) && isListedOrCompound(word.slice(0, -suffix.length)),
+  );
+}
+
+/** Whether `word` is listed or made wholly of listed words (at least two of them). */
+function isListedOrCompound(word: string): boolean {
   if (WORDS.has(word)) return true;
   // Splits of word[0, end) into listed words, at least two of them for a compound.
   const parts: number[] = Array.from({ length: word.length + 1 }, () => -1);

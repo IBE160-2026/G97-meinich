@@ -2,8 +2,9 @@
 // local database as `loader`, inside a transaction that is rolled back. The
 // committed seed is loaded with an explanation.csv built here, from demo A
 // and B's orgnrs (src/demo-companies.ts) and their analyses as the loaded
-// rows give them: never a fixture. Only a row the figure test passes is
-// inserted; the rest are withheld and reported by orgnr and reason.
+// rows give them: never a fixture. Only a row the figure test and then the
+// phrase test (Story 4.3a) pass is inserted; the rest are withheld and
+// reported by orgnr and reason.
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NO_SUBJECT, subjectAnalysis } from '../../scripts/explain-compute.ts';
@@ -12,6 +13,8 @@ import { type ExplanationCheck, loadSeed, withheldLine } from '../../scripts/see
 import type { ExplanationAnalysis } from '../../src/analysis/explanation-payload.ts';
 import { DEMO_COMPANIES } from '../../src/demo-companies.ts';
 import { figureTest } from '../../src/explanation/figure-test.ts';
+import { phraseTest } from '../../src/explanation/phrase-test.ts';
+import { referencesOf, storedRow } from '../explanation/figure-fixture.ts';
 import { narrow } from '../narrow.ts';
 import { root, setting } from './db-env.ts';
 
@@ -22,7 +25,7 @@ const loaderUrl = setting('LOADER_DATABASE_URL');
 if (loaderUrl === undefined) throw new Error('LOADER_DATABASE_URL is not set; run `pnpm db:roles`');
 const loader = postgres(loaderUrl, { max: 1, onnotice: () => {} });
 
-const CHECK: ExplanationCheck = () => Promise.resolve({ subjectAnalysis, figureTest });
+const CHECK: ExplanationCheck = () => Promise.resolve({ subjectAnalysis, figureTest, phraseTest });
 
 let committed: SeedPlan;
 beforeAll(() => {
@@ -44,10 +47,22 @@ async function rolledBack(fn: (tx: Tx) => Promise<void>): Promise<void> {
   }
 }
 
-// A template every analysis can fill: the year and the count, which every default analysis has.
-const GOOD = 'Analysen gjelder {{aar}}, med {{antall}}.';
+// A template demo A's default analysis passes, through the figure test and the
+// phrase test: the profit gap, every capital gap (arbeidskapital, kfd, lgd) with
+// its rank right after it, and a slot of the first strength (vare), each named
+// before its slots (R14).
+const GOOD =
+  'Analysen gjelder {{aar}}. Driftsmarginen ligger {{driftsmargin.retning}} blant {{antall}}, ' +
+  'og gapet til beste fjerdedel er {{driftsmargin.gap}} per år. ' +
+  'Arbeidskapitalen gir et kapitalgap på {{arbeidskapital.gap}} én gang, {{arbeidskapital.rang}}. ' +
+  'Kundefordringsdagene gir {{kfd.gap}} én gang, {{kfd.rang}}, og leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. ' +
+  'Varekostnadsandelen ligger {{vare.retning}}.';
 // parseTemplate accepts it; the figure test refuses its number word.
 const BAD = 'Analysen gjelder {{aar}}, med {{antall}} og tre gap.';
+// The figure test passes it (no number); the phrase test refuses its «bør».
+const ADVISING = `${GOOD} Selskapet bør se på kostnadene.`;
+// Fails both: the figure test refuses its number word «tre», the phrase test its «bør» (review R21).
+const BOTH = `${GOOD} Selskapet bør se på tre kostnader.`;
 
 type Row = { orgnr: string; template: string; digest: string; filingYear: number; dataset?: string };
 
@@ -75,7 +90,8 @@ function explanationCsv(rows: readonly Row[]): Buffer {
       quote(row.orgnr),
       quote('explained'),
       quote(row.template),
-      quote('{aar,antall}'),
+      // slot_ids as pnpm explain writes them: the template's distinct slots in order.
+      quote(`{${referencesOf(row.template).join(',')}}`),
       String(row.filingYear),
       quote(row.digest),
       quote('a'.repeat(64)),
@@ -131,6 +147,34 @@ describe('the loader checks every explanation against the loaded dataset (decisi
         `seed: explanation withheld, not loaded: ${NO_SUBJECT} (no_analysis)`,
       ]);
       for (const line of lines) expect(line).not.toContain('Analysen');
+    });
+  });
+
+  it('a row with a listed phrase is withheld', async () => {
+    await rolledBack(async (tx) => {
+      const a = await analysisOf(tx, A.orgnr);
+      // GOOD, loaded in the first test, is the control: only the added «bør» withholds this row.
+      const result = await loadSeed(tx, withRows([{ orgnr: A.orgnr, template: ADVISING, digest: a.digest, filingYear: a.filingYear }]), CHECK);
+      expect(result).toEqual({ explanationsLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'recommending_phrase' }] });
+      expect(await stored(tx)).toEqual([]);
+      // The report names orgnr and reason, never the text.
+      const lines = result.withheld.map(withheldLine);
+      expect(lines).toEqual([`seed: explanation withheld, not loaded: ${A.orgnr} (recommending_phrase)`]);
+      expect(lines[0]).not.toContain('bør');
+      expect(lines[0]).not.toContain('Analysen');
+    });
+  });
+
+  it('runs the figure test before the phrase test: a row failing both is withheld with the figure test’s reason (review R21)', async () => {
+    await rolledBack(async (tx) => {
+      const a = await analysisOf(tx, A.orgnr);
+      const row = storedRow(BOTH, a);
+      // Each check alone refuses it, each for its own reason.
+      expect(figureTest(row, a, 'demo')).toEqual({ kind: 'fail', reason: 'number_word' });
+      expect(phraseTest(row, a)).toEqual({ kind: 'fail', reason: 'recommending_phrase' });
+      const result = await loadSeed(tx, withRows([{ orgnr: A.orgnr, template: BOTH, digest: a.digest, filingYear: a.filingYear }]), CHECK);
+      expect(result).toEqual({ explanationsLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'number_word' }] });
+      expect(await stored(tx)).toEqual([]);
     });
   });
 

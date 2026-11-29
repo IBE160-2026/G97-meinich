@@ -17,9 +17,9 @@ Routine work that went as expected is not logged.
 | Tag | Entries |
 |---|---|
 | auth | 43 |
-| money | 37 |
-| parsing | 21 |
-| llm-boundary | 11 |
+| money | 38 |
+| parsing | 22 |
+| llm-boundary | 12 |
 | scope | 18 |
 | docs | 36 |
 
@@ -1262,3 +1262,28 @@ What could still go wrong:
 - "no word of nb.json or the known-good texts is refused".
 
 Each fails with its rule removed (session file, "R14").
+
+### 2026-11-29 — Story 4.3a: the phrase test, and what it could miss or refuse wrongly
+**Tags:** llm-boundary, parsing, money
+**Tool:** Claude Code (Opus 5.5): the BMAD session and its implementation subagents
+**Asked:** FR-54's phrase test: one reviewable file of phrases, checked after the figure test at generation (sent again within `MAX_ATTEMPTS`) and at seed load (withheld and reported), with the name and direction checks moved from Story 4.2; then approved sample runs to try the rules and the prompt (issue #94).
+**Got:** `phraseTest` in `src/explanation/phrase-test.ts`, its phrases in `src/explanation/phrases.ts`, wired into `scripts/explain/run.ts` and `scripts/seed-load.ts`; five sample runs ($0.0616), the thresholds not met, the trial ended by Meinich (spec Spec Change Log, 2026-11-29).
+**Problem:** what could go wrong, and what did:
+1. **Phrases the list misses.** Advice in other words («det ville vært en fordel»), an imperative mid-sentence for a verb that is also a noun, a misspelling more than two edits from a name, and a paraphrased name the list does not hold all pass. The run 234 wording «Driftsmarginen ville øke driftsresultatet med …» passed and is left to Story 5.5's reading of 30 texts (`deferred-work.md`). The known-bad set fixes what is caught: `test/explanation/phrase-known-bad.test.ts` "rejects all 37 known-bad texts, each for its own reason, and each passes the figure test" and "every reason has a known-bad case".
+2. **False refusals that withhold valid text.**
+   - **Caught, and corrected:** the BMAD session's own name rule refused six correct texts in runs 247 and 252 (a working-capital part in an aside, the page's label in the definite form). The aside rule and the definite label now pass them (`test/explanation/phrase-test.test.ts` "a part of the working capital in an aside right after its name governs as the total …"; `phrase-known-bad.test.ts` "passes all 7 known-good texts …").
+   - **Caught, and dropped:** a line-break rule whose one sole hit was a valid text (spec Spec Change Log, approval).
+   - **Known and kept, since they err towards refusing:** «… henholdsvis …» (`wrong_figure_name`), «og ligger …, bedre enn …» (`placement_without_verb`) and a rank in the sentence after its gap (`rank_not_after_its_gap`).
+   - **Guard:** every matcher runs over `nb.json` and the legend, against an exact hand-written list of hits (`phrase-test.test.ts` "the phrase lists refuse only the listed words of nb.json, the legend and the good texts").
+3. **A rule implemented looser than it was measured.** The task 2 subagent read the Boundaries lists literally (no inflections, four fixed absence phrases), so «ingen engangsgap» and «demoversjonen» would have passed. The BMAD session sent it back. The lists now match the measured rules (`phrase-test.test.ts` "absence claims: «ingen engangsgap» is refused" and the per-reason cases for «demoversjonen», «trenden», «sloten»).
+4. **A stale row the figure test still passed.** Run 234's row of only `{{mangler.dokument}}` stood after the company got nothing to explain. It is now set to failed with its reason, with no model call (`test/explain/run.test.ts` "sets an explained row of a company with nothing to explain to failed, with its reason, and reaches no model"; `test/db/explanation.test.ts` "sets a stale explained or pending row to failed, …"). Found by the review session.
+5. **Money.**
+   - **The central estimate missed.** `--plan`'s central estimate assumed about 250 output tokens per answer, and the capital payloads used about 1 230, so it understated a run's cost about fivefold. The ceiling, `MAX_TOKENS` on every request, held throughout. 4.3b recomputes the central estimate from measured tokens (#95). Found by the review session.
+   - **No call without its yes.** Every model call ran after Meinich's yes to the ceiling its `--plan` printed (runs 234, 237, 247, 250, 252). `MAX_TOKENS` 4 000 doubles each send's ceiling (`scripts/explain/request.ts`).
+   - **No call without anything to explain.** A payload with nothing to explain makes no call (`run.test.ts` "sends nothing for a payload with no gap and no strength, writes no row, and counts it").
+**Caught by:**
+- the measurement of every rule per text over the 4.1 and sample-run templates before use;
+- the BMAD session's reading of each subagent diff;
+- the review session's reading of the stored rows and run records (the boundary comparison, the stale row, the rank among companies, «med engang», the estimate);
+- each guard removed once with its test failing (session file).
+**Outcome:** commits `96dc14e` to `d819bca` on `story/4.3a-phrase-test`. The text's length, `{{antall}}`/`{{aar}}` written twice and the thresholds are Story 4.3b's (#95).

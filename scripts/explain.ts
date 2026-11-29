@@ -7,6 +7,7 @@
 //
 //   pnpm explain --plan --sample 20               what it would send and cost; no key, writes only its run record
 //   pnpm explain --plan --all
+//   pnpm explain --plan --sample-capital 20       the first 20 of the sample order with a capital gap (Story 4.3a)
 //   pnpm explain --sample 20 --max-usd 0.05       a real run; needs the key and Meinich's yes to the ceiling
 //
 // A real run refuses when its ceiling over all MAX_ATTEMPTS attempts
@@ -14,7 +15,7 @@
 // ceiling and one send's. Prints totals only, never a company; a sample run
 // also prints three of its texts with the slots filled in, and each text
 // refused at its last attempt with its reason, for its report (a refused
-// text is never stored). The full run is Story 4.3's, after
+// text is never stored). The full run is Story 4.3b's, after
 // the figure and phrase tests guard it.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -34,26 +35,29 @@ export type Args = { readonly plan: boolean; readonly selection: Selection; read
 /** The arguments, or a Refusal naming what is wrong. */
 export function parseArgs(argv: readonly string[]): Args {
   let plan = false;
-  let all = false;
-  let size: number | null = null;
+  let sample: Selection | null = null;
+  let given = 0;
   let maxUsd: Decimal | null = null;
   for (let at = 0; at < argv.length; at += 1) {
     const arg = argv[at];
     if (arg === '--plan') plan = true;
-    else if (arg === '--all') all = true;
-    else if (arg === '--sample') {
+    else if (arg === '--all') {
+      given += 1;
+    } else if (arg === '--sample' || arg === '--sample-capital') {
       at += 1;
-      if (!/^[1-9]\d*$/.test(argv[at] ?? '')) throw new Refusal('--sample needs a positive whole number');
-      size = Number(argv[at]);
+      if (!/^[1-9]\d*$/.test(argv[at] ?? '')) throw new Refusal(`${arg} needs a positive whole number`);
+      sample = { kind: arg === '--sample' ? 'sample' : 'sample_capital', size: Number(argv[at]) };
+      given += 1;
     } else if (arg === '--max-usd') {
       at += 1;
       if (!/^\d+(\.\d+)?$/.test(argv[at] ?? '')) throw new Refusal('--max-usd needs an amount in dollars');
       maxUsd = new Decimal(argv[at] ?? '0');
     } else throw new Refusal(`unknown argument: ${String(arg)}`);
   }
-  if (all === (size !== null)) throw new Refusal('give exactly one of --sample <n> and --all');
+  if (given !== 1) throw new Refusal('give exactly one of --sample <n>, --sample-capital <n> and --all');
   if (!plan && maxUsd === null) throw new Refusal('a real run needs --max-usd; see the cost with --plan');
-  return { plan, selection: size !== null ? { kind: 'sample', size } : { kind: 'all' }, maxUsd };
+  // Exactly one was given: a sample's or capital sample's selection, or else --all.
+  return { plan, selection: sample ?? { kind: 'all' }, maxUsd };
 }
 
 type Compute = typeof import('./explain-compute.ts');
@@ -89,6 +93,13 @@ export function postgresStore(sql: postgres.Sql | postgres.TransactionSql, compu
             prompt_hash = excluded.prompt_hash, model_id = excluded.model_id, dataset = excluded.dataset,
             sample = excluded.sample, batch_id = excluded.batch_id, generated_at = excluded.generated_at`;
       }
+    },
+    async markFailed(orgnrs, at) {
+      if (orgnrs.length === 0) return;
+      await sql`
+        update register.explanation
+           set status = 'failed', template = null, slot_ids = null, batch_id = null, generated_at = ${at}
+         where orgnr = any(${sql.array([...orgnrs])}) and status in ('explained', 'pending')`;
     },
     async startRun(modelId, promptHash, startedAt) {
       const [row] = await sql<{ id: string }[]>`

@@ -274,6 +274,50 @@ describe('compound and inflected number words (decision 13)', () => {
     expect(check('Den beste fjerdedel og en fjerdedel til ligger over {{driftsmargin.median}}.')).toEqual(fails('number_word'));
   });
 
+  // Story 4.3a, decision 7 (Meinich, 2026-11-28; PR #93): the list gets stricter, never looser. «toårig» and
+  // «fireårig» are refused by the closed suffix rule, «trefjerdedeler» by the compound rule over a new word.
+  it.each([
+    ['«toårig», a suffix', 'Selskapet har en toårig vekst, og driftsmarginen er {{driftsmargin.egen}}.'],
+    ['«fireårig», a suffix', 'En fireårig periode ligger bak driftsmarginen på {{driftsmargin.egen}}.'],
+    ['«tredobbelt», a suffix', 'Gapet er tredobbelt så stort som {{lgd.gap}}.'],
+    ['«tidel», a suffix', 'Gapet er en tidel av {{driftsmargin.gap}}.'],
+    ['«en tredel»', 'En tredel av gruppen ligger over {{driftsmargin.median}}.'],
+    ['«tredeler»', 'Tredeler av gruppen ligger over {{driftsmargin.median}}.'],
+    ['«tredjedeler»', 'Tredjedeler av gruppen ligger over {{driftsmargin.median}}.'],
+    ['«fjerdedeler»', 'Fjerdedeler av gruppen ligger over {{driftsmargin.median}}.'],
+    ['«dobbel»', 'Selskapet har en dobbel fordel; driftsmarginen er {{driftsmargin.egen}}.'],
+    ['«trefjerdedeler», a compound', 'Trefjerdedeler av gruppen ligger over {{driftsmargin.median}}.'],
+    ['«dusin»', 'Et dusin selskaper ligger over {{driftsmargin.median}}.'],
+    ['«kvart»', 'Gapet er et kvart prosentpoeng under {{driftsmargin.median}}.'],
+    ['«hundrevis»', 'Hundrevis av selskaper ligger over {{driftsmargin.median}}.'],
+    ['«tusenvis»', 'Tusenvis av kroner skiller driftsmarginen på {{driftsmargin.egen}}.'],
+  ])('number words of PR #93: %s is refused', (_label, template) => {
+    expect(check(template)).toEqual(fails('number_word'));
+  });
+
+  // Review R18: inflections that passed before they were listed.
+  it.each([
+    ['«tredjedels»', 'En tredjedels andel av gruppen ligger over {{driftsmargin.median}}.'],
+    ['«fjerdedels»', 'Selskapet har en fjerdedels margin av {{driftsmargin.beste}}.'],
+    ['«halvdelen»', 'Halvdelen av gruppen ligger over {{driftsmargin.median}}.'],
+    ['«trippel»', 'Gapet er en trippel av {{lgd.gap}}.'],
+    ['«dusinet»', 'Dusinet av selskaper ligger over {{driftsmargin.median}}.'],
+  ])('number words of review R18: %s is refused', (_label, template) => {
+    expect(check(template)).toEqual(fails('number_word'));
+  });
+
+  // «tredel» and «tredeler» are also refused through the suffix rule (tre + del, tre + deler), so their cases above
+  // pass without the entries; the decision lists them as words, and this holds them in the list.
+  it('number words of PR #93: the nine new words are listed', () => {
+    for (const word of ['dobbel', 'tredel', 'tredeler', 'fjerdedeler', 'tredjedeler', 'dusin', 'kvart', 'hundrevis', 'tusenvis']) {
+      expect(NUMBER_WORDS).toContain(word);
+    }
+  });
+
+  it('number words of PR #93: a suffix outside the closed list, or no number word before it, passes', () => {
+    expect(numberWordsIn('todelt fordel andel avdeling kvartil årig del')).toEqual([]);
+  });
+
   it('«totalkapitalrentabilitet», which begins with «to», passes', () => {
     expect(numberWordsIn('totalkapitalrentabilitet')).toEqual([]);
     expect(check('Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}.')).toEqual(PASS);

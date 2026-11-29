@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import {
   analysisDigest,
   defaultAnalysis,
+  explanationAnalysis,
   type AnalysisWire,
   type DefaultAnalysis,
   type DefaultCandidate,
@@ -21,6 +22,8 @@ import {
 import { DEMO_COMPANIES } from '../../src/demo-companies.ts';
 import { Decimal } from '../../src/engine/decimal.ts';
 import { DOCUMENT_KEY_FIGURE_KEYS } from '../../src/engine/document-absence.ts';
+import type { DocumentBasis } from '../../src/engine/document-inputs.ts';
+import { TEXT_MATCHERS } from '../../src/explanation/phrase-test.ts';
 import type { Fingerprint } from '../../src/engine/fingerprint.ts';
 import { fromWire, toWire } from '../../src/engine/wire.ts';
 import { narrow } from '../narrow.ts';
@@ -60,8 +63,8 @@ describe('the payload', () => {
     ]);
     expect(['arbeidskapital.rang', 'kfd.rang', 'lgd.rang'].map((id) => slot(analysis, id)?.text)).toEqual([
       'det største kapitalgapet',
-      'nest største kapitalgapet',
-      'tredje største kapitalgapet',
+      'det nest største kapitalgapet',
+      'det tredje største kapitalgapet',
     ]);
     // Største styrke "Varekostnadsandel", then the other two.
     expect(names(payload.strengths)).toEqual([
@@ -100,6 +103,45 @@ describe('the payload', () => {
     expect(analysis.payload.notes).toEqual([
       { id: 'mangler.dokument', text: 'Regnskapstallene for dette selskapet er ikke lastet inn i demoversjonen.' },
     ]);
+  });
+
+  // Story 4.3a, P1: each rank word reads as a whole noun phrase, so the model never supplies «det».
+  it('the rank words each begin with «det»', () => {
+    const analysis = explained(A.orgnr);
+    expect(analysis.payload.capital_gaps_one_off).toHaveLength(3);
+    const ranks = analysis.payload.capital_gaps_one_off.map((item) => item.slots.find((entry) => entry.id.endsWith('.rang'))?.text);
+    expect(ranks).toEqual(['det største kapitalgapet', 'det nest største kapitalgapet', 'det tredje største kapitalgapet']);
+  });
+
+  // Story 4.3a, R15: every basis but read names the absent document figures, in its state's words, with no digit and
+  // no year. A Record over every basis kind: a new kind without an expected note fails to compile here.
+  it('every document state but read has its note', () => {
+    const FAILED = 'Selskapets årsregnskap kunne ikke leses sikkert, og nøkkeltallene fra årsregnskapet er ikke med i analysen.';
+    const EXPECTED: Readonly<Record<DocumentBasis['kind'], string | null>> = {
+      read: null,
+      not_in_dataset: 'Regnskapstallene for dette selskapet er ikke lastet inn i demoversjonen.',
+      failed_reconciliation: FAILED,
+      not_reconciled: FAILED,
+      refused: FAILED,
+      document_missing: 'Selskapets årsregnskap er ikke lest inn, og nøkkeltallene fra årsregnskapet er ikke med i analysen.',
+      not_read_in_v1: 'Selskapets årsregnskap er ikke lest i denne versjonen, og nøkkeltallene fra årsregnskapet er ikke med i analysen.',
+    };
+    const { shown } = narrow(analysisOf(seedInput(A.orgnr)), 'analysis');
+    const notes = (Object.keys(EXPECTED) as DocumentBasis['kind'][]).map((kind) => {
+      const analysis = explanationAnalysis(A.orgnr, shown, kind);
+      return [kind, analysis.payload.notes, slot(analysis, MISSING_DOCUMENT_SLOT)] as const;
+    });
+    expect(notes).toEqual(
+      Object.entries(EXPECTED).map(([kind, text]) =>
+        text === null
+          ? [kind, [], undefined]
+          : [kind, [{ id: MISSING_DOCUMENT_SLOT, text }], { id: MISSING_DOCUMENT_SLOT, text, value: null }],
+      ),
+    );
+    // No digit and no year in any note: the slot is a word, and the figure test reads it as one.
+    const texts = notes.flatMap(([, payloadNotes]) => payloadNotes.map((note) => note.text));
+    expect(texts).toHaveLength(6);
+    expect(texts.filter((text) => /\p{N}/u.test(text))).toEqual([]);
   });
 
   describe('holds no identity, fingerprint or classification', () => {
@@ -185,15 +227,28 @@ describe('the meaning of the slot fields', () => {
     expect(JSON.stringify(payload).split('"slot_fields"')).toHaveLength(2);
   });
 
+  // Story 4.3a, decision 3: the legend is sent with every payload, so it holds nothing the phrase test refuses as advice.
+  it('the legend holds no recommending phrase', () => {
+    const { payload } = explained(A.orgnr);
+    expect(payload.slot_fields).toHaveLength(FIELDS.length);
+    const hits = payload.slot_fields.flatMap((entry) =>
+      TEXT_MATCHERS.recommending_phrase(entry.meaning.normalize().toLowerCase()).map((match) => [entry.field, match]),
+    );
+    expect(hits).toEqual([]);
+  });
+
   it("says, in the page's own words, beste is the boundary of beste fjerdedel, gap is to it, and the slot words are not repeated", () => {
     const { payload } = explained(A.orgnr);
     const meaning = (field: string) => payload.slot_fields.find((entry) => entry.field === field)?.meaning;
     expect(meaning('beste')).toMatch(/Grensen for beste fjerdedel/);
     expect(meaning('beste')).toMatch(/aldri ett selskap/);
-    expect(meaning('beste')).toMatch(/kostnadsandel, er lavere bedre, og grensen kan ligge under selskapets egen verdi/);
+    expect(meaning('beste')).toMatch(/kostnadsandel, er lavere bedre\. Sammenlign aldri selskapets egen verdi med grensen i egne ord\./);
     expect(meaning('gap')).toMatch(/aldri mot medianen/);
     expect(meaning('retning')).toMatch(/skriv aldri «medianen» rett etter sloten/);
     expect(meaning('plassering')).toMatch(/Skriv alltid «bedre enn» rett foran sloten, i samme setning/);
+    // Meinich, 2026-11-28, after sample run 250: the rank ranks the capital gaps, never the company, right after its own gap.
+    expect(meaning('rang')).toMatch(/^Kapitalgapets plass blant engangsgapene i kapital, aldri selskapets plass blant de sammenlignbare selskapene\./);
+    expect(meaning('rang')).toMatch(/rett etter dets «gap» i samme setning/);
     // «kvartil» only where the legend forbids it.
     expect(payload.slot_fields.filter((entry) => /kvartil/i.test(entry.meaning.replace('aldri «kvartil»', '')))).toEqual([]);
   });
@@ -205,7 +260,8 @@ describe('the meaning of the slot fields', () => {
     for (const entry of placements) expect(entry.text, entry.id).toMatch(new RegExp(`^[0-9]+${NBSP}%$`));
   });
 
-  it("writes antall as the page's own phrase for one comparable: analysis.peerCountOne", () => {
+  // Story 4.3a, P2: antall carries its noun, so the model never writes or inflects «selskap» itself.
+  it('writes antall with its noun: 1 peer, «1 sammenlignbart selskap»', () => {
     // A hand-made group of one: demo A against only the first peer of its default group, in byte order.
     const input = seedInput(A.orgnr);
     const shown = narrow(analysisOf(input), 'analysis').shown;
@@ -213,11 +269,11 @@ describe('the meaning of the slot fields', () => {
     const one = input.candidates.filter((candidate) => candidate.orgnr === first);
     expect(one).toHaveLength(1);
     const analysis = narrow(analysisOf({ ...input, candidates: one }), 'analysis').analysis;
-    expect(slot(analysis, 'antall')?.text).toBe('1 sammenlignbart');
-    expect(analysis.payload.peer_count.text).toBe('1 sammenlignbart');
+    expect(slot(analysis, 'antall')?.text).toBe('1 sammenlignbart selskap');
+    expect(analysis.payload.peer_count.text).toBe('1 sammenlignbart selskap');
   });
 
-  it('writes antall with its thousands grouped by U+00A0: 1 036 peers (Story 4.2, decision 1)', () => {
+  it('writes antall with its noun: 1 036 peers, its thousands grouped by U+00A0 (Story 4.2, decision 1)', () => {
     // A hand-made group of 1 036: one peer of demo A's default group, copied under invented ids made here.
     const input = seedInput(A.orgnr);
     const shown = narrow(analysisOf(input), 'analysis').shown;
@@ -226,15 +282,15 @@ describe('the meaning of the slot fields', () => {
     const copies = Array.from({ length: 1036 }, (_, i) => ({ ...first, orgnr: `8${String(i).padStart(8, '0')}` }));
     const many = narrow(analysisOf({ ...input, candidates: copies }), 'analysis');
     expect(many.shown.analysisCount).toBe(1036);
-    expect(slot(many.analysis, 'antall')?.text).toBe(`1${NBSP}036 sammenlignbare`);
-    expect(slot(many.analysis, 'antall')?.text).not.toBe('1036 sammenlignbare');
+    expect(slot(many.analysis, 'antall')?.text).toBe(`1${NBSP}036 sammenlignbare selskaper`);
+    expect(slot(many.analysis, 'antall')?.text).not.toBe('1036 sammenlignbare selskaper');
   });
 
-  it("writes antall as the page's own phrase", () => {
+  it('writes antall with its noun', () => {
     const analysis = explained(A.orgnr);
     const shown = narrow(analysisOf(seedInput(A.orgnr)), 'analysis').shown;
     expect(shown.analysisCount).toBeGreaterThan(1);
-    expect(slot(analysis, 'antall')?.text).toBe(`${String(shown.analysisCount)} sammenlignbare`);
+    expect(slot(analysis, 'antall')?.text).toBe(`${String(shown.analysisCount)} sammenlignbare selskaper`);
   });
 
   it("names each figure's better direction, and none for the working-capital total", () => {

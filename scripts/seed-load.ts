@@ -20,8 +20,9 @@
 //      transaction, against the company's default analysis computed from
 //      the rows just loaded (scripts/explain-compute.ts, on the
 //      transaction), with the figure test (src/explanation/figure-test.ts),
-//      which covers the dataset, the digest and the year. Only the rows that
-//      pass are inserted; the loader holds no DELETE on the table, and
+//      which covers the dataset, the digest and the year, and then, on the
+//      same row and analysis, the phrase test (src/explanation/phrase-test.ts,
+//      Story 4.3a). Only the rows that pass both are inserted; the loader holds no DELETE on the table, and
 //      deletes nothing. Each withheld row is reported on stderr with its
 //      orgnr and reason, never its text.
 //    Any failure rolls the whole transaction back.
@@ -51,6 +52,7 @@ import {
 } from './seed-format.ts';
 import type { ExplanationAnalysis } from '../src/analysis/explanation-payload.ts';
 import type { FigureTestReason, FigureTestResult, StoredTemplate } from '../src/explanation/figure-test.ts';
+import type { PhraseTestReason, PhraseTestResult } from '../src/explanation/phrase-test.ts';
 import type { AnalysisSql } from '../src/server/analysis.ts';
 
 const quoteIdent = (name: string): string => `"${name.replaceAll('"', '""')}"`;
@@ -133,8 +135,8 @@ export async function copyIn(tx: postgres.TransactionSql, table: string, columns
 
 /**
  * What the explanation check needs, loaded only when explanation.csv holds
- * a row: the default analysis on a given client (scripts/explain-compute.ts)
- * and the figure test. The CLI reaches both through Vite's module runner,
+ * a row: the default analysis on a given client (scripts/explain-compute.ts),
+ * the figure test and the phrase test. The CLI reaches all three through Vite's module runner,
  * because src/ imports JSON without an import attribute; the tests import
  * them directly.
  */
@@ -144,10 +146,11 @@ export type ExplanationCheck = () => Promise<{
     sql: AnalysisSql,
   ) => Promise<{ readonly kind: 'no_peer_group' } | { readonly kind: 'empty' } | { readonly kind: 'analysis'; readonly analysis: ExplanationAnalysis }>;
   readonly figureTest: (row: StoredTemplate, analysis: ExplanationAnalysis | null, dataset: 'demo' | 'full') => FigureTestResult;
+  readonly phraseTest: (row: StoredTemplate, analysis: ExplanationAnalysis) => PhraseTestResult;
 }>;
 
 /** An explanation row the loader did not insert, and why. Never its text. */
-export type Withheld = { readonly orgnr: string; readonly reason: FigureTestReason };
+export type Withheld = { readonly orgnr: string; readonly reason: FigureTestReason | PhraseTestReason };
 
 /** The stderr line for a withheld explanation: orgnr and reason only, never its text (decision 8). */
 export const withheldLine = (entry: Withheld): string => `seed: explanation withheld, not loaded: ${entry.orgnr} (${entry.reason})`;
@@ -160,7 +163,8 @@ const STATUSES: readonly string[] = ['explained', 'failed', 'pending'];
 
 /**
  * Checks each row of explanation.csv against the analysis computed on `tx`
- * and inserts only those the figure test passes (decision 8). A row's empty
+ * and inserts only those the figure test and then the phrase test pass
+ * (decision 8; Story 4.3a). A row's empty
  * field is NULL, as COPY csv writes it.
  */
 async function loadExplanations(
@@ -174,7 +178,7 @@ async function loadExplanations(
   const rows = parseCsv(bytes.toString('utf8')).slice(1);
   if (rows.length === 0) return { explanationsLoaded: 0, withheld: [] };
   if (check === undefined) throw new SeedRefusal(`${file}: ${rows.length} rows and no figure test to check them; load through pnpm seed`);
-  const { subjectAnalysis, figureTest } = await check();
+  const { subjectAnalysis, figureTest, phraseTest } = await check();
   const dataset = plan.manifest.dataset;
   if (dataset !== 'demo' && dataset !== 'full') throw new SeedRefusal(`${MANIFEST_FILE}: dataset ${JSON.stringify(dataset)} is not demo or full`);
   const withheld: Withheld[] = [];
@@ -204,9 +208,18 @@ async function loadExplanations(
       dataset: (record.dataset ?? '') as StoredTemplate['dataset'],
     };
     const computed = await subjectAnalysis(orgnr, tx);
-    const result = figureTest(row, computed.kind === 'analysis' ? computed.analysis : null, dataset);
-    if (result.kind === 'fail') {
-      withheld.push({ orgnr, reason: result.reason });
+    const analysis = computed.kind === 'analysis' ? computed.analysis : null;
+    const figures = figureTest(row, analysis, dataset);
+    if (figures.kind === 'fail') {
+      withheld.push({ orgnr, reason: figures.reason });
+      continue;
+    }
+    // The figure test passes only a row with an analysis (no_analysis otherwise); a null here is a defect, never a pass.
+    if (analysis === null) throw new SeedRefusal(`${file} row ${at + 1}: the figure test passed a row without an analysis`);
+    // Then the phrase test (Story 4.3a), on the same row and analysis.
+    const phrases = phraseTest(row, analysis);
+    if (phrases.kind === 'fail') {
+      withheld.push({ orgnr, reason: phrases.reason });
       continue;
     }
     await tx`
@@ -271,8 +284,8 @@ export async function loadSeed(tx: postgres.TransactionSql, plan: SeedPlan, chec
 }
 
 /**
- * The explanation check for the CLI: explain-compute and the figure test
- * through Vite's module runner, as scripts/explain.ts loads explain-compute,
+ * The explanation check for the CLI: explain-compute, the figure test and
+ * the phrase test through Vite's module runner, as scripts/explain.ts loads explain-compute,
  * imported only when a row needs them.
  */
 export function moduleRunnerCheck(root: string): ExplanationCheck {
@@ -292,7 +305,11 @@ export function moduleRunnerCheck(root: string): ExplanationCheck {
       path.join(root, 'src', 'explanation', 'figure-test.ts'),
       config,
     );
-    return { subjectAnalysis: compute.module.subjectAnalysis, figureTest: figures.module.figureTest };
+    const phrases = await runnerImport<{ phraseTest: Awaited<ReturnType<ExplanationCheck>>['phraseTest'] }>(
+      path.join(root, 'src', 'explanation', 'phrase-test.ts'),
+      config,
+    );
+    return { subjectAnalysis: compute.module.subjectAnalysis, figureTest: figures.module.figureTest, phraseTest: phrases.module.phraseTest };
   };
 }
 

@@ -26,14 +26,18 @@ import { SLOT_FIELD_MEANINGS, defaultAnalysis, type ExplanationAnalysis, type Ex
 import { DEMO_COMPANIES } from '../../src/demo-companies.ts';
 import { Decimal } from '../../src/engine/decimal.ts';
 import { digest } from '../../src/engine/digest.ts';
+import { figureTest } from '../../src/explanation/figure-test.ts';
+import { phraseTest } from '../../src/explanation/phrase-test.ts';
 import { narrow } from '../narrow.ts';
-import { costPlan } from '../../scripts/explain/plan.ts';
+import { costPlan, sampleOrder } from '../../scripts/explain/plan.ts';
 import { seedInput } from './seed-analysis.ts';
 
 const AT = new Date('2026-11-27T12:00:00Z');
 const [GOOD, DIGIT, UNKNOWN, TRUNCATED] = ['100000001', '100000002', '100000003', '100000004'] as const;
 // Story 4.2: RETRIED's stored responses are refused, refused, good; WORD's is a number word on every send.
 const [RETRIED, WORD] = ['100000009', '100000010'] as const;
+// Story 4.3a: PHRASED's stored responses are a «bør» the figure test passes, then good; ALWAYS_PHRASED's is that «bør» on every send.
+const [PHRASED, ALWAYS_PHRASED] = ['100000012', '100000013'] as const;
 const RESPONSES: unknown[] = JSON.parse(readFileSync(path.join(import.meta.dirname, '../fixtures/explain/responses.json'), 'utf8'));
 const CAP = new Decimal(10);
 const MARKER = 'sk-ant-test-marker-never-printed';
@@ -60,6 +64,14 @@ function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo'
     stored: () => Promise.resolve([...rows.values()] as StoredExplanation[]),
     write: (written) => {
       for (const row of written) rows.set(row.orgnr, row);
+      return Promise.resolve();
+    },
+    markFailed: (orgnrs, at) => {
+      for (const orgnr of orgnrs) {
+        const row = rows.get(orgnr);
+        if (row === undefined || (row.status !== 'explained' && row.status !== 'pending')) continue;
+        rows.set(orgnr, { ...row, status: 'failed', template: null, slot_ids: null, batch_id: null, generated_at: at });
+      }
       return Promise.resolve();
     },
     startRun: () => {
@@ -144,8 +156,12 @@ describe('a run', () => {
       'driftsmargin.retning',
       'driftsmargin.median',
       'driftsmargin.gap',
-      'arbeidskapital.rang',
       'arbeidskapital.gap',
+      'arbeidskapital.rang',
+      'kfd.gap',
+      'kfd.rang',
+      'lgd.gap',
+      'lgd.rang',
       'vare.egen',
       'vare.plassering',
     ]);
@@ -379,7 +395,7 @@ describe('the plan', () => {
     const { store } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining() });
     const lines = await planLines(store, ALL, () => AT);
     expect(lines).toContain('  direction words: «over medianen» 6, «under medianen» 6, «lik medianen» 0');
-    expect(lines).toContain('  rank words: «det største kapitalgapet» 2, «nest største kapitalgapet» 2, «tredje største kapitalgapet» 2');
+    expect(lines).toContain('  rank words: «det største kapitalgapet» 2, «det nest største kapitalgapet» 2, «det tredje største kapitalgapet» 2');
   });
 
   it('names no company', async () => {
@@ -421,6 +437,25 @@ describe('the key', () => {
     expect(() => parseArgs(['--sample', '20'])).toThrow(/--max-usd/);
     expect(parseArgs(['--plan', '--sample', '20'])).toMatchObject({ plan: true, selection: { kind: 'sample', size: 20 } });
     expect(() => parseArgs(['--plan'])).toThrow(/exactly one/);
+  });
+
+  // Story 4.3a, decision 9: a third selection.
+  it('takes exactly one of --sample, --sample-capital and --all', () => {
+    expect(parseArgs(['--plan', '--sample-capital', '20'])).toEqual({ plan: true, selection: { kind: 'sample_capital', size: 20 }, maxUsd: null });
+    expect(parseArgs(['--sample-capital', '20', '--max-usd', '0.05'])).toMatchObject({ plan: false, selection: { kind: 'sample_capital', size: 20 } });
+    expect(parseArgs(['--plan', '--all'])).toMatchObject({ selection: { kind: 'all' } });
+    expect(() => parseArgs(['--sample-capital', '20'])).toThrow(/--max-usd/);
+    expect(() => parseArgs(['--plan', '--sample-capital', '0'])).toThrow(/--sample-capital needs a positive whole number/);
+    expect(() => parseArgs(['--plan', '--sample-capital'])).toThrow(/--sample-capital needs a positive whole number/);
+    for (const both of [
+      ['--sample', '20', '--sample-capital', '20'],
+      ['--sample-capital', '20', '--all'],
+      ['--sample', '20', '--all'],
+      ['--sample-capital', '20', '--sample-capital', '5'],
+      ['--all', '--all'],
+    ]) {
+      expect(() => parseArgs(['--plan', ...both])).toThrow(/exactly one of --sample <n>, --sample-capital <n> and --all/);
+    }
   });
 });
 
@@ -551,6 +586,35 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     expect(runs[0]?.counts?.attempts).toEqual([1, 1, 1]);
   });
 
+  it('a phrase refusal is sent again, stored at attempt 2; refused at every attempt, failed with its phrase reason', async () => {
+    const texts = (orgnr: string) =>
+      (RESPONSES as { custom_id: string; result: { message: { content: { type: string; text: string }[] } } }[])
+        .filter((entry) => entry.custom_id === orgnr)
+        .map((entry) => entry.result.message.content.find((part) => part.type === 'text')?.text ?? '');
+    const [refusedText = ''] = texts(ALWAYS_PHRASED);
+    expect(texts(PHRASED)).toEqual([refusedText, expect.any(String)]);
+    // The refused text passes parseTemplate and the figure test: only the phrase test refuses it.
+    const parsed = narrow(parseTemplate(refusedText, demoA.slots), 'template');
+    const row = { ...storedRow(ALWAYS_PHRASED, 'explained'), template: parsed.template, slot_ids: parsed.slotIds };
+    expect(figureTest(row, demoA, 'demo')).toEqual({ kind: 'pass' });
+    expect(phraseTest(row, demoA)).toEqual({ kind: 'fail', reason: 'recommending_phrase' });
+
+    const { store, rows, runs } = fakeStore({ [PHRASED]: explaining(), [ALWAYS_PHRASED]: explaining() });
+    const model = storedResponses(RESPONSES);
+    const lines: string[] = [];
+    const sample: Options = { selection: { kind: 'sample', size: 2 }, labelled: () => new Set() };
+    expect(await runExplain(deps(store, () => model, (line) => lines.push(line)), sample, CAP)).toBe(1);
+    const batches = model.submitted.map((batch) => batch.map((request) => request.orgnr).sort());
+    expect(batches).toEqual([[PHRASED, ALWAYS_PHRASED], [PHRASED, ALWAYS_PHRASED], [ALWAYS_PHRASED]]);
+    expect(rows.get(PHRASED)).toMatchObject({ status: 'explained', template: texts(PHRASED)[1] });
+    expect(rows.get(ALWAYS_PHRASED)).toMatchObject({ status: 'failed', template: null, slot_ids: null });
+    expect(runs[0]?.failures).toEqual([{ orgnr: ALWAYS_PHRASED, reason: 'recommending_phrase' }]);
+    expect(runs[0]?.counts).toMatchObject({ attempts: [2, 2, 1], explained: 1, failed: 1, failure_reasons: { recommending_phrase: 1 } });
+    // The sample prints the finally refused text with its reason, and no orgnr.
+    expect(lines.filter((line) => line.startsWith('explain: refused'))).toEqual([`explain: refused (recommending_phrase): ${JSON.stringify(refusedText)}`]);
+    expect(lines.filter((line) => line.includes(PHRASED) || line.includes(ALWAYS_PHRASED))).toEqual([]);
+  });
+
   it('a missing result is not sent again', async () => {
     const MISSING = '100000011';
     const { store, rows, runs } = fakeStore({ [MISSING]: explaining() });
@@ -621,6 +685,73 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
   });
 });
 
+describe('the capital sample (Story 4.3a, decision 9)', () => {
+  const withoutCapital: ExplanationAnalysis = { ...demoA, payload: { ...demoA.payload, capital_gaps_one_off: [] } };
+  // Twenty invented subjects: every third has no capital gap, two with one are labelled, one is an empty group.
+  const orgnrs = Array.from({ length: 20 }, (_, i) => `1000000${40 + i}`);
+  const capital = new Set(orgnrs.filter((_, i) => i % 3 !== 0 && i !== 19));
+  const labelled = new Set([...capital].slice(0, 2));
+  const computed: Record<string, Computed> = Object.fromEntries(
+    orgnrs.map((orgnr, i): [string, Computed] => [
+      orgnr,
+      i === 19 ? { kind: 'empty', reason: 'subject_no_revenue' } : explaining(capital.has(orgnr) ? demoA : withoutCapital),
+    ]),
+  );
+  const SIZE = 4;
+  const order = sampleOrder(orgnrs, labelled);
+  const expected = order.filter((orgnr) => capital.has(orgnr)).slice(0, SIZE);
+  const capitalSample: Options = { selection: { kind: 'sample_capital', size: SIZE }, labelled: () => labelled };
+
+  it('a capital sample draws only subjects with a capital gap, in sampleOrder', async () => {
+    expect(withoutCapital.payload.capital_gaps_one_off).toHaveLength(0);
+    expect(demoA.payload.capital_gaps_one_off).not.toHaveLength(0);
+    expect(expected).toHaveLength(SIZE);
+    // The rule matters here: a plain sample's first SIZE of the order would hold a subject with no capital gap.
+    const plainPrefix = order.filter((orgnr) => computed[orgnr]?.kind === 'analysis').slice(0, SIZE);
+    expect(plainPrefix.filter((orgnr) => !capital.has(orgnr))).not.toHaveLength(0);
+    // Up to the last one drawn, every subject of the order is computed; the passed-over ones are counted.
+    const drawnUpTo = order.slice(0, order.indexOf(expected[SIZE - 1] ?? '') + 1);
+    const passedOver = drawnUpTo.filter((orgnr) => computed[orgnr]?.kind === 'analysis' && !capital.has(orgnr));
+    expect(passedOver).not.toHaveLength(0);
+
+    const { store, rows, runs } = fakeStore(computed);
+    const model = storedResponses([]);
+    await runExplain(deps(store, () => model), capitalSample, CAP);
+    expect(model.submitted.flat().map((request) => request.orgnr)).toEqual(expected);
+    expect(expected.filter((orgnr) => labelled.has(orgnr))).toEqual([]);
+    expect([...rows.values()].map((row) => [row.orgnr, row.sample])).toEqual(expected.map((orgnr) => [orgnr, true]));
+    expect(runs[0]?.counts).toMatchObject({ subjects: drawnUpTo.length, without_capital_gap: passedOver.length });
+  });
+
+  it('--plan works with a capital sample and says how many it passed over', async () => {
+    const { store, rows, runs } = fakeStore(computed);
+    const lines = await planLines(store, capitalSample, () => AT);
+    expect(lines[0]).toMatch(/^explain plan \(capital sample of 4, drawn outside the labelled set, each with a capital gap\), nothing sent/);
+    expect(lines).toContain(`  would send ${SIZE}; unchanged 0; pending 0`);
+    const passed = runs[0]?.counts?.without_capital_gap ?? 0;
+    expect(passed).toBeGreaterThan(0);
+    expect(lines).toContain(`  passed over, a peer group but no capital gap: ${passed}`);
+    expect(rows.size).toBe(0);
+  });
+
+  it("a capital sample leaves a sample's explained row under the same digest, model and prompt unchanged", async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
+    rows.set(GOOD, storedRow(GOOD, 'explained', { sample: true }));
+    const options: Options = { selection: { kind: 'sample_capital', size: 1 }, labelled: () => new Set() };
+    expect(await runExplain(deps(store, noModel), options, CAP)).toBe(0);
+    expect(runs[0]?.counts).toMatchObject({ sent: 0, unchanged: 1 });
+  });
+
+  it('a capital sample prints its finally refused texts, as a sample does', async () => {
+    const { store } = fakeStore({ [DIGIT]: explaining() });
+    const lines: string[] = [];
+    const options: Options = { selection: { kind: 'sample_capital', size: 1 }, labelled: () => new Set() };
+    expect(await runExplain(deps(store, () => storedResponses(RESPONSES), (line) => lines.push(line)), options, CAP)).toBe(1);
+    expect(lines.filter((line) => line.startsWith('explain: refused (digit_outside_slot): '))).toHaveLength(1);
+    expect(lines.filter((line) => line.includes(DIGIT))).toEqual([]);
+  });
+});
+
 describe('a retried sample company keeps its sample flag (review R3)', () => {
   it('the pending rows of attempts 2 and 3 and the final row are sample rows', async () => {
     const { store, rows } = fakeStore({ [RETRIED]: explaining() });
@@ -633,5 +764,180 @@ describe('a retried sample company keeps its sample flag (review R3)', () => {
     // One pending write before each attempt's batch is read: attempts 1, 2 and 3.
     expect(flags).toEqual([true, true, true]);
     expect(rows.get(RETRIED)).toMatchObject({ status: 'explained', sample: true });
+  });
+});
+
+describe('nothing to explain (Meinich, 2026-11-28, rules before model)', () => {
+  // A payload with no profit gap, no capital gap and no strength: demo A's analysis with its items taken out.
+  const nothing: ExplanationAnalysis = {
+    ...demoA,
+    payload: { ...demoA.payload, profit_gaps_per_year: [], capital_gaps_one_off: [], strengths: [] },
+  };
+  const NOTHING = '100000020';
+
+  it('sends nothing for a payload with no gap and no strength, writes no row, and counts it', async () => {
+    expect(demoA.payload.profit_gaps_per_year).not.toHaveLength(0);
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining(), [NOTHING]: explaining(nothing) });
+    const model = storedResponses(RESPONSES);
+    await runExplain(deps(store, () => model), ALL, CAP);
+    expect(model.submitted.flat().map((request) => request.orgnr)).toEqual([GOOD]);
+    expect(rows.has(NOTHING)).toBe(false);
+    expect(runs[0]?.counts).toMatchObject({ with_peer_group: 2, nothing_to_explain: 1 });
+  });
+
+  it('a sample draws a company with nothing to explain and counts it, so the same draw stays the same companies', async () => {
+    const order = sampleOrder([GOOD, NOTHING, '100000021'], new Set());
+    expect(order).toHaveLength(3);
+    // The first of the order has nothing to explain: a draw of two takes it and the second, never the third.
+    const [empty = '', second = '', third = ''] = order;
+    const computed: Record<string, Computed> = { [empty]: explaining(nothing), [second]: explaining(), [third]: explaining() };
+    const { store, runs } = fakeStore(computed);
+    const model = storedResponses([]);
+    const sample: Options = { selection: { kind: 'sample', size: 2 }, labelled: () => new Set() };
+    await runExplain(deps(store, () => model), sample, CAP);
+    expect(model.submitted.flat().map((request) => request.orgnr)).toEqual([second]);
+    expect(runs[0]?.counts).toMatchObject({ with_peer_group: 2, nothing_to_explain: 1 });
+  });
+
+  it('--plan says how many have nothing to explain', async () => {
+    const { store } = fakeStore({ [GOOD]: explaining(), [NOTHING]: explaining(nothing) });
+    const lines = await planLines(store, ALL, () => AT);
+    expect(lines).toContain('  nothing to explain (no gap and no strength), no call: 1');
+    expect(lines).toContain('  would send 1; unchanged 0; pending 0');
+  });
+});
+
+describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, after run 237)', () => {
+  const nothing: ExplanationAnalysis = {
+    ...demoA,
+    payload: { ...demoA.payload, profit_gaps_per_year: [], capital_gaps_one_off: [], strengths: [] },
+  };
+  const NOTHING = '100000020';
+  const EMPTY = '100000022';
+  const NONE = '100000023';
+
+  it('sets an explained row of a company with nothing to explain to failed, with its reason, and reaches no model', async () => {
+    const { store, rows, runs } = fakeStore({ [NOTHING]: explaining(nothing) });
+    rows.set(NOTHING, storedRow(NOTHING, 'explained', { sample: true, template: '{{mangler.dokument}}', slot_ids: ['mangler.dokument'] }));
+    expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
+    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', template: null, slot_ids: null, batch_id: null, sample: true });
+    expect(runs[0]?.failures).toEqual([{ orgnr: NOTHING, reason: 'nothing_to_explain' }]);
+    expect(runs[0]?.counts).toMatchObject({ nothing_to_explain: 1, stale_failed: { nothing_to_explain: 1 }, sent: 0 });
+  });
+
+  it('does the same for an empty group and for a company with no peer group', async () => {
+    const { store, rows, runs } = fakeStore({
+      [EMPTY]: { kind: 'empty', reason: 'subject_no_revenue' },
+      [NONE]: { kind: 'no_peer_group' },
+    });
+    rows.set(EMPTY, storedRow(EMPTY, 'explained'));
+    rows.set(NONE, storedRow(NONE, 'explained'));
+    expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
+    expect([rows.get(EMPTY)?.status, rows.get(NONE)?.status]).toEqual(['failed', 'failed']);
+    expect(runs[0]?.failures).toEqual([
+      { orgnr: EMPTY, reason: 'empty_group' },
+      { orgnr: NONE, reason: 'no_peer_group' },
+    ]);
+    expect(runs[0]?.counts?.stale_failed).toEqual({ empty_group: 1, no_peer_group: 1 });
+  });
+
+  it('leaves a failed row as it is, and counts nothing', async () => {
+    const { store, rows, runs } = fakeStore({ [NOTHING]: explaining(nothing) });
+    const failed = storedRow(NOTHING, 'failed');
+    rows.set(NOTHING, failed);
+    await runExplain(deps(store, noModel), ALL, CAP);
+    expect(rows.get(NOTHING)).toEqual(failed);
+    expect(runs[0]?.counts?.stale_failed).toEqual({});
+  });
+
+  it('a stale pending row is failed, not resumed: its batch is never read', async () => {
+    const { store, rows } = fakeStore({ [NOTHING]: explaining(nothing) });
+    rows.set(NOTHING, storedRow(NOTHING, 'pending'));
+    expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
+    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', batch_id: null });
+  });
+
+  it('a resumed batch holding a stale and a live company: the live one is stored, the stale one stays failed, its tokens counted (review R2)', async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining(), [NOTHING]: explaining(nothing) });
+    rows.set(GOOD, storedRow(GOOD, 'pending'));
+    rows.set(NOTHING, storedRow(NOTHING, 'pending'));
+    const good = RESPONSES.filter((entry) => (entry as { custom_id: string }).custom_id === GOOD);
+    expect(good).toHaveLength(1);
+    const goodResult = toBatchResult(good[0] as Parameters<typeof toBatchResult>[0]);
+    const goodTokens = narrow(goodResult.outcome, 'text');
+    const model: ModelClient<ExplanationPayload> = {
+      ...storedResponses(RESPONSES),
+      async *results(batchId: string) {
+        expect(batchId).toBe('left-batch');
+        await Promise.resolve();
+        yield goodResult;
+        yield { orgnr: NOTHING, outcome: { kind: 'text', text: 'Driftsmarginen er {{driftsmargin.egen}}.', inputTokens: 7, outputTokens: 11 } };
+      },
+    };
+    expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(0);
+    expect(rows.get(GOOD)).toMatchObject({ status: 'explained', batch_id: null });
+    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', template: null, batch_id: null });
+    expect(runs[0]?.error).toBeNull();
+    expect(runs[0]?.failures).toEqual([{ orgnr: NOTHING, reason: 'nothing_to_explain' }]);
+    expect(runs[0]?.counts).toMatchObject({
+      explained: 1,
+      failed: 0,
+      input_tokens: goodTokens.inputTokens + 7,
+      output_tokens: goodTokens.outputTokens + 11,
+    });
+  });
+
+  // A company with stored rows that is no longer a covered AS: not among the store's subjects (review R7).
+  const GONE = '100000024';
+
+  it.each(['explained', 'pending'] as const)('an --all run sets the %s row of a company no longer covered to failed, as not_covered (review R7)', async (status) => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
+    rows.set(GOOD, storedRow(GOOD, 'explained'));
+    rows.set(GONE, storedRow(GONE, status));
+    expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
+    expect(rows.get(GONE)).toMatchObject({ status: 'failed', template: null, batch_id: null });
+    expect(rows.get(GOOD)?.status).toBe('explained');
+    expect(runs[0]?.failures).toEqual([{ orgnr: GONE, reason: 'not_covered' }]);
+    expect(runs[0]?.counts?.stale_failed).toEqual({ not_covered: 1 });
+  });
+
+  it('a sample run leaves the row of a company no longer covered (review R7)', async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
+    const row = storedRow(GONE, 'explained', { sample: true });
+    rows.set(GONE, row);
+    const model = storedResponses(RESPONSES);
+    await runExplain(deps(store, () => model), { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() }, CAP);
+    expect(rows.get(GONE)).toEqual(row);
+    expect(runs[0]?.counts?.stale_failed).toEqual({});
+  });
+
+  it('--plan counts the row of a company no longer covered and writes nothing (review R7)', async () => {
+    const { store, rows } = fakeStore({ [GOOD]: explaining() });
+    const row = storedRow(GONE, 'explained');
+    rows.set(GONE, row);
+    const lines = await planLines(store, ALL, () => AT);
+    expect(lines).toContain('  stale rows a run would set to failed: not_covered 1');
+    expect(rows.get(GONE)).toEqual(row);
+  });
+
+  it('a run refused for its ceiling still sets a stale row to failed and records it (review R1)', async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining(), [NOTHING]: explaining(nothing) });
+    rows.set(NOTHING, storedRow(NOTHING, 'explained'));
+    const model = storedResponses(RESPONSES);
+    await expect(runExplain(deps(store, () => model), ALL, new Decimal('0.000001'))).rejects.toBeInstanceOf(Refusal);
+    expect(model.submitted).toEqual([]);
+    expect(rows.get(NOTHING)).toMatchObject({ status: 'failed', template: null });
+    expect(runs[0]?.error).toMatch(/above --max-usd/);
+    expect(runs[0]?.failures).toEqual([{ orgnr: NOTHING, reason: 'nothing_to_explain' }]);
+    expect(runs[0]?.counts?.stale_failed).toEqual({ nothing_to_explain: 1 });
+  });
+
+  it('--plan counts the stale rows and writes nothing', async () => {
+    const { store, rows } = fakeStore({ [NOTHING]: explaining(nothing) });
+    const row = storedRow(NOTHING, 'explained');
+    rows.set(NOTHING, row);
+    const lines = await planLines(store, ALL, () => AT);
+    expect(lines).toContain('  stale rows a run would set to failed: nothing_to_explain 1');
+    expect(rows.get(NOTHING)).toEqual(row);
   });
 });

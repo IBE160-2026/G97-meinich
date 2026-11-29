@@ -45,6 +45,7 @@ context:
    - The capital sample: at least 19 of 20 stored.
    - The first attempt is reported, not required.
    - Both thresholds are counted from that run's own record in `run.step2` (`explained` and `failure_reasons`), never from the rows in `register.explanation`: a company that fails now leaves its 4.3a row standing as explained under the old prompt hash, so the table would show more than the run gave (Meinich, 2026-11-29).
+   - The capital sample's 20 are counted as that run's `explained` + `unchanged` against 20: an unchanged company was stored with the same digest, model and prompt in an earlier confirmation run (in run 461's plan, one company of the same 20; Meinich, 2026-11-29).
    - Every stored text of both samples is read by the BMAD session.
 4. **Table (A), one migration:**
    - `register.explanation` is keyed `(orgnr, sample)`, its status is `explained | failed` (no `pending`), and every row written from a batch keeps its `batch_id`.
@@ -269,6 +270,8 @@ context:
   - **The thresholds are counted from the run's own record** (`explained` and `failure_reasons` in `run.step2`), never from `register.explanation`, for both samples (decision 3).
   - **R13: option A.** The write rule stays. The case goes to `deferred-work.md`, owner Story 5.5, with the seed loader's handling: it withholds a row with another digest and writes the reason to stderr.
   - **Deleting rows:** document rows leave and return only through `pnpm seed` and `pnpm restore:documents`, as verification steps 3 and 7 say. Anything else that deletes rows in the database is asked first. The implementation subagent's deletion of the dump's document rows before the seed export is recorded in the session file.
+
+- **2026-11-29, Meinich (yes to the capital sample's ceiling, $0.0724, run.step2 id 461):** the capital threshold counts `explained` + `unchanged` against 20 (decision 3). The high estimate's output is never below the measured central per payload kind, with a test, in its own commit after the capital sample and before `--plan --all`. «bedre enn 100 % av …» goes to `deferred-work.md`, owner 5.5.
 
 ## Review Triage Log
 

@@ -164,8 +164,8 @@ context:
 - [x] Code review (bmad-build step 4), with fixes in their own commits.
 - [x] The same 20, then the capital sample: `--plan`, Meinich's yes, the run, the report. A fix is its own commit.
 - [x] The full run: `--plan --all`, Meinich's yes, the run, the coverage sum, the R5/R6 count, the report.
-- [ ] Full verification.
-- [ ] Docs:
+- [x] Full verification.
+- [x] Docs:
   - AGENTS.md;
   - the technical note;
   - the PRD and `.memlog.md` if AD-7, FR-52 or FR-54 change;
@@ -308,6 +308,7 @@ context:
   - **The 316 failed rows stay failed;** no `--retry-failed` run. 4 257 of 4 573 sent (93 %) after three attempts is 4.3b's measured result. The full run has no threshold of its own (decision 3 set those of the two confirmation runs).
   - **The note to Story 4.4:** 239 of the 316 failed only on `required_slot_missing` for `{{mangler.dokument}}`. The note is fixed text, so the card may place it itself and R14 stop requiring it; 4.4 decides, and 5.5 then runs the text again (`deferred-work.md`).
   - **The rows around full verification:** right before step 3, `register.explanation` and `run.explain_batch` are dumped to `.local/explanation-run-4.3b/` (never deleted) with a count and an md5 over the rows; after step 7 the rows go back as `derive` with INSERT, the count and md5 are compared, and `pnpm explain --plan --all` must give unchanged 4 257, `failed_unchanged` 316 and would send 0.
+  - **Upstream:** AD-7's "Coverage" said every 62.100 company has a stored explanation. With the 316 kept failed it says a company has a stored text, a recorded failure or a counted reason (the technical note, `epics.md`'s AD-7 line); FR-52 gains the consequence that a text refused at its last attempt is not stored, with a `(change)` line in the PRD's `.memlog.md`.
 
 ## Review Triage Log
 
@@ -370,3 +371,14 @@ Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG)
 ## Verification
 
 Full verification in the order of AGENTS.md "Testing".
+
+**Run on 2026-11-29, after the full run, at `b6de4ba`** (logs in `.local/scratch-4.3b/verify-*.log`):
+1. `pnpm check:pins`, `pnpm check:env`, `pnpm lint`, `pnpm typecheck`: pass.
+2. `pnpm test --maxWorkers=2`: 117 files, 2 721 tests passed.
+3. Right before it, `register.explanation` (4 612 rows: 4 573 of the full run, 39 sample) and `run.explain_batch` (8 batches) were dumped to `.local/explanation-run-4.3b/` with a count and an md5 over the rows (`explanation` ordered by `(orgnr, sample)`, `explain_batch` by `batch_id`, which has no orgnr). `pnpm seed` twice and `pnpm seed:export`: `git status seed/` shows nothing changed. The seed emptied `register.explanation`; `run.explain_batch` was untouched (schema `run` is never seeded), its count and md5 unchanged.
+4. `pnpm test:db`: 24 files, 249 tests passed. `pnpm test:ingest`: 392 passed.
+5. `pnpm build`, `pnpm check:routes`: pass (7 app entries, no server action).
+6. E2e, one worker: chromium 209 passed, db-down 7 passed, synthetic (`--no-deps`) 31 passed.
+7. `pnpm restore:documents`: 2 785 documents, 5 556 columns, 2 537 fingerprints, 10 371 classification rows.
+
+After step 7 the 4 612 explanation rows went back as `derive` with INSERT, in one transaction refusing a non-empty table (`.local/scratch-4.3b/explanation-run-insert.mts`). The count and md5 of both tables match the dump. `pnpm explain --plan --all` (run.step2 id 486) sent nothing: would send 0, unchanged 4 257, `failed_unchanged` 316, stale rows none.

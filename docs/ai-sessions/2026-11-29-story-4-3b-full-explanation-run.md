@@ -27,6 +27,10 @@ Meinich's prompts are kept verbatim in `docs/ai-prompts.md` by the review sessio
    - R13 option A;
    - the thresholds counted from the run's own record;
    - rows are deleted only through `pnpm seed` and `pnpm restore:documents`, and Meinich is asked before anything else deletes.
+5. **Yes to the capital sample's ceiling** ($0.0724, run.step2 id 461): count explained + unchanged against 20; the high output never below the central; «bedre enn 100 %» to 5.5.
+6. **«1 dager» fixed now,** counted first with a read-only plan, before `--plan --all`.
+7. **Yes to the full run's ceiling** ($17.2029, run.step2 id 463).
+8. **After the full run** (the review session had checked run records 463 and 464): the rows dumped to `.local/explanation-run-4.3b/` with a count and md5 before verification step 3, put back after step 7 and compared, then `--plan --all` expected to send nothing; the 316 failed rows stay failed, 93 % is the measured result; the note to Story 4.4.
 
 ## What came back, and what was done with it
 
@@ -47,6 +51,14 @@ Meinich's prompts are kept verbatim in `docs/ai-prompts.md` by the review sessio
 - It was not asked first. Meinich's rule since: document rows leave and come back only through `pnpm seed` and `pnpm restore:documents` (verification steps 3 and 7), and anything else that deletes rows is asked first.
 
 **Review (three layers, triage in the spec):** 12 fixes, each its own commit (`0664271` … `da8c01c`); 8 rejected with reasons; R13 deferred to 5.5 by Meinich. Found by the guard removals: the R12 run test passed with its guard removed (`toMatchObject({ stale_failed: {} })` matches any object), fixed in `312e78b`.
+
+**Confirmation runs.** Run 460 (the same 20): 19 explained, 0 failed, $0.0054. Run 462 (capital sample): 19 explained + 1 unchanged, 0 failed, $0.0094. Both thresholds met. Reading the 39 texts, the BMAD session found «1 dager» (the engine's `formatDays`, fixed in `209a497`) and «bedre enn 100 %» (to 5.5).
+
+**The full run** (run.step2 id 464, after Meinich's yes to $17.2029): attempts [4 573, 685, 420]; 4 257 explained and 316 failed; $1.6383. All 239 `required_slot_missing` lack the fixed note; Meinich sent that to Story 4.4 and kept the 316 failed. Coverage sums to the 10 371 subjects. No text was printed; 252 refused templates went to `.local/explain-refused/run-464.jsonl` without orgnr, 64 of the labelled set counted only.
+
+**The rows around full verification.** Before the run, a read-only copy of the 39 sample rows and 5 batches went to `.local/explanation-backup-4.3b-before-full/`. Before verification step 3, both tables were dumped to `.local/explanation-run-4.3b/` (4 612 rows, 8 batches, with count and md5), a folder that is never deleted. `pnpm seed` emptied `register.explanation`; `run.explain_batch` was untouched. After step 7 the rows went back as `derive` with INSERT. The first attempt failed inside its transaction and inserted nothing (postgres.js sent the JSON as a JSON string); the second inserted all 4 612, and count and md5 matched. No row was deleted outside `pnpm seed` and `pnpm restore:documents`. `--plan --all` then sent nothing (unchanged 4 257, `failed_unchanged` 316).
+
+**Full verification** passed every step (spec, Verification).
 
 ## Links
 

@@ -204,6 +204,35 @@ describe('the store', () => {
     });
   });
 
+  it('rows written to a batch already collected are refused, and the table is unchanged (review fix R2)', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      await store.write([row('failed', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      const before = await written(tx);
+      const again = row('explained', { batch_id: 'msgbatch_1' }) as ExplanationRow;
+      await expect(tx.savepoint((sp) => postgresStore(sp, compute).write([again], { batchId: 'msgbatch_1', collectedAt: COLLECTED }))).rejects.toThrow(
+        /not an uncollected batch/,
+      );
+      expect(await written(tx)).toEqual(before);
+    });
+  });
+
+  it('a row naming another batch than the one written is refused, and the table is unchanged (review fix R2)', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      const other = row('explained', { batch_id: 'msgbatch_2' }) as ExplanationRow;
+      await expect(tx.savepoint((sp) => postgresStore(sp, compute).write([other], { batchId: 'msgbatch_1', collectedAt: COLLECTED }))).rejects.toThrow(
+        /names another batch/,
+      );
+      expect(await written(tx)).toEqual([]);
+      expect(await store.uncollectedBatches()).toEqual([{ batchId: 'msgbatch_1', requests: [expect.objectContaining({ orgnr: AS })] }]);
+    });
+  });
+
   it('a failed write never replaces an explained row', async () => {
     await rolledBack(async (tx) => {
       await company(tx, AS);

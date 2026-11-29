@@ -136,6 +136,8 @@ const CASES: Readonly<Record<NumberText, readonly (readonly [output: string, exp
     [format.formatDays('-3.5'), [['-4', 'dager']]],
     [format.formatDays('0'), [['0', 'dager']]],
     [format.formatDays('1234.4'), [['1234', 'dager']]],
+    [format.formatDays('1'), [['1', 'dager']]],
+    [format.formatDays('-0.6'), [['-1', 'dager']]],
   ],
   formatDaysNumber: [
     [format.formatDaysNumber('48'), [['48', null]]],
@@ -222,7 +224,7 @@ describe('format.ts is the parser’s oracle (action 11)', () => {
 /** What writes each kind of slot number on the page, and exact values to write: ties and negatives included. */
 const WRITERS: Readonly<Record<SlotNumberKind, { readonly write: (value: string) => string; readonly values: readonly string[] }>> = {
   percent: { write: format.formatPercent, values: ['0.134', '0.0015', '-0.0015', '0.00049', '0', '12.3456'] },
-  days: { write: format.formatDays, values: ['48.5', '-48.5', '0.4', '0', '1234.4'] },
+  days: { write: format.formatDays, values: ['48.5', '-48.5', '0.4', '0', '1234.4', '1', '0.6', '-1.4'] },
   turnover: { write: format.formatTurnover, values: ['2.845', '-2.845', '2.8449', '0', '1234.005'] },
   kroner: { write: format.formatKronerExact, values: ['150', '-150', '149.9', '0', '212509612.3', '-99950.5'] },
   placement: { write: format.formatWholePercent, values: ['61.5', '0.5', '66.4', '0', '100'] },
@@ -237,7 +239,7 @@ describe('decision 12: the precision table', () => {
 
   const rows = (Object.keys(WRITERS) as SlotNumberKind[]).flatMap((kind) => WRITERS[kind].values.map((value) => [kind, value] as const));
   it('the precision table matches format.ts: the rows are there', () => {
-    expect(rows).toHaveLength(31);
+    expect(rows).toHaveLength(34);
   });
   it.each(rows)('the precision table matches format.ts: %s %s', (kind, value) => {
     const written = WRITERS[kind].write(value);

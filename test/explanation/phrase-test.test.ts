@@ -543,6 +543,7 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['«i prosent»', PASS],
     ['«én», a missing-document note and a direction slot', PASS],
     ['a text with no slot and no number', fails('absence_claim')],
+    ['one day in the singular (Story 4.3b: format.ts writes «1 dag»)', PASS],
   ];
 
   it('the phrase lists refuse only the listed words of nb.json, the legend and the good texts', () => {
@@ -558,7 +559,7 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     expect(hits).toEqual(EXPECTED_TEXT_HITS);
 
     const good = readFixture<{ readonly cases: readonly KnownGood[] }>('known-good.json').cases;
-    expect(good).toHaveLength(10);
+    expect(good).toHaveLength(11);
     expect(good.map((entry) => [entry.name, check(entry.template)] as const)).toEqual(EXPECTED_GOOD_TEXT_RESULTS);
   });
 });

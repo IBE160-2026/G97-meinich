@@ -13,7 +13,7 @@
 //   - U+2212, hyphen-minus or an en dash as minus, and "+" or "±", right
 //     before the digits; a sign right after a digit is a range, never a
 //     minus ("18-49" and "18–49" are 18 and 49);
-//   - "kr" before or after, and the units "%", "pp", "dager" and
+//   - "kr" before or after, and the units "%", "pp", "dager" ("dag" for one) and
 //     "mill. kr" after, each optionally after one space; also the magnitudes
 //     and currency words a model might write ("mill", "mrd", "mrd. kr",
 //     "NOK", "MNOK", "kroner", "‰", "promille"), so a slot followed by one
@@ -86,6 +86,8 @@ const WORD_UNITS: readonly (readonly [string, NumberUnit])[] = [
   ['promille', '‰'],
   ['kroner', 'kroner'],
   ['dager', 'dager'],
+  // format.ts writes the singular for one day: «1 dag», «−1 dag» (Story 4.3b).
+  ['dag', 'dager'],
   ['mnok', 'MNOK'],
   ['nok', 'NOK'],
   ['mill.', 'mill'],

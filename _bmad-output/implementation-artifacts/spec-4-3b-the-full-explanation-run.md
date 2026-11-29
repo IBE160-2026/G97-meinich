@@ -255,6 +255,17 @@ context:
 - Reading: the BMAD session read all 19 stored texts. They run from 2 to 6 sentences, median 3. None recommends, sums, ranks profit against capital, or speaks of other years. Each follows the worked pattern; the later key figures are written without `{{antall}}`/`{{aar}}`.
 - Found in reading: one text reads «bedre enn 100 % av 227 sammenlignbare selskaper», because the placement slot says 100 %. Wording around the capital slots: «kapitalen ville frigjøre … om omløpshastigheten nådde den».
 
+**Confirmation run 2, the capital sample** (run.step2 id 462; Meinich's yes to $0.0724 after `--plan`, id 461):
+- Attempts: [19, 3, 1]; 1 unchanged (stored in run 460 under the same digest, model and prompt).
+- First attempt: 16 of the 19 sent passed. The 3 refused were `causal_phrase` («, så dette er …»), `absence_claim` («Det er ingen gap i driftsresultatet …») and `wrong_figure_name` (the working capital's parts named outside an aside before `{{arbeidskapital.gap}}`; readable, a refusal that errs towards refusing, as in 4.3a). All three were counted again over the first batch's results, with no model call.
+- Result: 19 explained + 1 unchanged = 20 of 20, 0 failed, `failure_reasons` {}. The threshold (at least 19 of 20) is met.
+- Cost: 90 591 tokens in and 19 624 out, $0.0094. The largest answer was 2 578 output tokens; none was cut at `max_tokens`.
+- Reading: the BMAD session read all 20 capital texts. They run from 2 to 11 sentences. Each names every capital gap with its rank right after its gap, names at most two strengths, never adds or ranks profit against capital, and says nothing of other years.
+- Found in reading:
+  - «Kundefordringsdagene er 1 dager»: the slot's unit is not singular for 1, from the engine's text, not the model's;
+  - «bedre enn 100 %» again, for a cost share;
+  - awkward but correct capital wordings («kapitalen ville frigjøres med … kr», «har et kapitalgap på … kr én gang»).
+
 ## Spec Change Log
 
 - **2026-11-29, Meinich (checkpoint 1):**

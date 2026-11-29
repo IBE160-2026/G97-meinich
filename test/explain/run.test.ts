@@ -509,6 +509,26 @@ describe('a run', () => {
     expect(runs[0]?.counts).toMatchObject({ explained: 1, failed: 0, attempts: [1] });
   });
 
+  it.each([
+    ["a sample run leaves a full run's uncollected batch", false, { kind: 'sample', size: 1 }],
+    ["a full run leaves a sample's uncollected batch", true, { kind: 'all' }],
+  ] as const)('%s: uncollected, outside its ceiling, its company sent new (R12)', async (_label, batchSample, selection) => {
+    const { store, rows, sampleRows, batches, runs } = fakeStore({ [GOOD]: explaining() });
+    leftBatch(batches, [request(GOOD, { sample: batchSample })]);
+    const options: Options = { selection, labelled: () => new Set() };
+    const plan = await planLines(store, options, () => AT);
+    expect(plan).toContain('  would send 1; unchanged 0; pending 0');
+    expect(plan.filter((line) => line.startsWith(`  ceiling over all 3 attempts, checked against --max-usd: $${costPlan([demoA]).ceiling.usd.mul(MAX_ATTEMPTS).toFixed(4)};`))).toHaveLength(1);
+    const model = resuming([GOOD]);
+    expect(await runExplain(deps(store, () => model), options, CAP)).toBe(0);
+    expect(batches.get('left-batch')).toMatchObject({ collectedAt: null, lostReason: null });
+    expect(model.submitted.flat().map((item) => [item.orgnr])).toEqual([[GOOD]]);
+    // Its row is the run's own kind; the other kind has none.
+    expect((batchSample ? rows : sampleRows).get(GOOD)).toMatchObject({ status: 'explained', batch_id: 'stored-batch-1' });
+    expect((batchSample ? sampleRows : rows).has(GOOD)).toBe(false);
+    expect(runs[1]?.counts).toMatchObject({ pending: 0, attempts: [1] });
+  });
+
   it('an uncollected request whose analysis changed is failed as analysis_changed', async () => {
     const { store, rows, batches, runs } = fakeStore({ [GOOD]: explaining() });
     leftBatch(batches, [request(GOOD, { analysis_digest: '0'.repeat(64) })]);

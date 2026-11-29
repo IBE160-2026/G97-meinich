@@ -302,14 +302,10 @@ async function workOf(store: Store, options: Options, counts: Counts) {
   for (const entry of stale) counts.stale_failed[entry.reason] = (counts.stale_failed[entry.reason] ?? 0) + 1;
   // A stale company's request in an uncollected batch is skipped, not resumed: its company gets no text.
   const noTextOrgnrs = new Set(noText.map((entry) => entry.orgnr));
-  const pending = await pendingBatches(
-    store,
-    (request) => request.sample === sample && (noTextOrgnrs.has(request.orgnr) || (!sample && !covered.has(request.orgnr))),
-  );
-  // A company in an uncollected batch of this run's `sample` value is resumed, never also sent new (decision 5).
-  const resumedOrgnrs = new Set(
-    [...pending.values()].flatMap((batch) => [...batch.items].filter(([, item]) => item.sample === sample).map(([orgnr]) => orgnr)),
-  );
+  // Only uncollected batches of this run's own `sample` value: a sample run never collects a full run's, nor a full run a sample's (R12).
+  const pending = await pendingBatches(store, sample, (request) => noTextOrgnrs.has(request.orgnr) || (!sample && !covered.has(request.orgnr)));
+  // A company in one of them is resumed, never also sent new (decision 5).
+  const resumedOrgnrs = new Set([...pending.values()].flatMap((batch) => [...batch.items.keys()]));
   const work = decideWork(items, own, resumedOrgnrs, { ...PROMPT, retryFailed: options.retryFailed === true });
   counts.unchanged = work.unchanged;
   counts.failed_unchanged = work.failedUnchanged;
@@ -610,9 +606,15 @@ async function lost(
  * request checked against the analysis as it is now. A request `skip` names
  * (its company now gets no text) is kept apart: its result is skipped.
  */
-async function pendingBatches(store: Store, skip: (request: BatchRequestRecord) => boolean): Promise<Map<string, PendingBatch>> {
+async function pendingBatches(
+  store: Store,
+  sample: boolean,
+  skip: (request: BatchRequestRecord) => boolean,
+): Promise<Map<string, PendingBatch>> {
   const byBatch = new Map<string, PendingBatch>();
   for (const batch of await store.uncollectedBatches()) {
+    // A batch of the other `sample` value is left untouched, uncollected, for a run of its own kind (R12).
+    if (!batch.requests.every((request) => request.sample === sample)) continue;
     const items = new Map<string, Pending>();
     const stale = new Set<string>();
     for (const request of batch.requests) {

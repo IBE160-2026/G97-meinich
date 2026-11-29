@@ -214,6 +214,16 @@ describe('slots used twice, and names (decision 4)', () => {
     }
   });
 
+  // Story 4.3b, decision 6 (P3): three inflections the model wrote that misspelled_figure_name refused.
+  it.each([
+    ['omløpshastigheter', 'oml'],
+    ['egenkapitalandelene', 'egenkapitalandel'],
+    ['kontantandelene', 'kontant'],
+  ] as const)('the inflection «%s» is a form of %s and passes', (form, figure) => {
+    expect(FIGURE_NAMES[figure]).toContain(form);
+    expect(check(`${capitalised(form)} er {{${figure}.egen}}.`)).toEqual(PASS);
+  });
+
   it('no form is listed for two figures', () => {
     const forms = Object.values(FIGURE_NAMES).flat();
     expect(new Set(forms).size).toBe(forms.length);

@@ -349,7 +349,7 @@ export function phraseTest(row: StoredTemplate, analysis: ExplanationAnalysis): 
 
   if (hits(REASON.recommending_phrase)) return fail(REASON.recommending_phrase);
 
-  // R14: the profit gap, the largest capital gap, a slot of the first strength, and the note, when the payload has them.
+  // R14: the profit gap, every capital gap with its gap and rank slots, a slot of the first strength, and the note, when the payload has them.
   const { payload } = analysis;
   const gapOf = (item: PayloadItem | undefined) => item?.slots.find((slot) => fieldOfSlot(slot.id) === GAP_FIELD)?.id;
   // Every capital gap with its rank (Meinich, 2026-11-28, after sample run 250: the working capital's parts left out).

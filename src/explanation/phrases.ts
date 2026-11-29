@@ -179,6 +179,8 @@ export const FIGURE_NAMES: Readonly<Record<NamedFigure, readonly string[]>> = {
     'omløpshastigheten',
     'omløpshastighetens',
     'omløpshastighet',
+    // Story 4.3b, P3: the plural, which the model wrote before an oml slot.
+    'omløpshastigheter',
     'omløpshastigheten på driftseiendelene',
     'omløpshastigheten på driftseiendeler',
     'omløpshastigheten for driftseiendelene',
@@ -193,8 +195,9 @@ export const FIGURE_NAMES: Readonly<Record<NamedFigure, readonly string[]>> = {
     'totalkapitalrentabilitetens',
     'rentabiliteten på totalkapitalen',
   ],
-  egenkapitalandel: ['egenkapitalandel', 'egenkapitalandelen', 'egenkapitalandelens', 'egenkapitalandeler'],
-  kontant: ['kontantandel', 'kontantandelen', 'kontantandelens', 'kontantandeler'],
+  // Story 4.3b, P3: «egenkapitalandelene» and «kontantandelene», the definite plurals.
+  egenkapitalandel: ['egenkapitalandel', 'egenkapitalandelen', 'egenkapitalandelens', 'egenkapitalandeler', 'egenkapitalandelene'],
+  kontant: ['kontantandel', 'kontantandelen', 'kontantandelens', 'kontantandeler', 'kontantandelene'],
   vekst: ['omsetningsvekst', 'omsetningsveksten', 'omsetningsvekstens', 'veksten i omsetningen'],
   arbeidskapital: [
     'arbeidskapital (kundefordringsdager og leverandørgjeldsdager)',

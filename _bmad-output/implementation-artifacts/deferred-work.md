@@ -455,3 +455,8 @@
   owner: Story 5.5, in its reading of 30 stored explanations (Meinich, 2026-11-29, after confirmation run 460).
   summary: When the company is best in its group, the placement slot says 100 %, and the text reads «bedre enn 100 % av 227 sammenlignbare selskaper». The engine computes it correctly, but the wording reads oddly for the top company. 5.5's reading decides whether the slot text, the prompt or the page's wording changes, under the figure test's and the phrase test's guards.
   evidence: Confirmation run 460 (run.step2 id 460, local database, 2026-11-29): one of the 19 stored texts of the same 20. The texts are in `.local/` only. Totals only.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3b-the-full-explanation-run.md`
+  owner: Story 4.4, and Story 5.5 if 4.4 changes the rule (Meinich, 2026-11-29, after the full run).
+  summary: The note is written by the model although it is fixed text. 239 of the full run's 316 failed rows failed only on `required_slot_missing` for `{{mangler.dokument}}`, the note: each a payload with a note and no capital gap, the note left out at all three attempts. The note is a fixed text, so by "rules before model" the card can place it itself, deterministically, and R14 can stop requiring it in the template. 4.4 decides this; if it does, 5.5 runs the text again with the new prompt.
+  evidence: Full run, run.step2 id 464 (local database, 2026-11-29): `failure_reasons.required_slot_missing` 239, every one lacking the note, counted over the third batch's results with no model call; 3 951 of the 4 257 explained rows use the note. R14 in `phraseTest` (`src/explanation/phrase-test.ts`). Totals only.

@@ -304,6 +304,11 @@ context:
   - **Guards removed once:** without «dag» in the parser, 7 tests fail; without the singular in `formatDays`, 2 fail.
   - **Tests run:** the unit tests (2 721), and the chromium e2e specs that touch days (`demo-payload`, `demo-waterfall`, `key-figures`, `provenance`: 37 passed).
 
+- **2026-11-29, Meinich (after the full run, run.step2 id 464):**
+  - **The 316 failed rows stay failed;** no `--retry-failed` run. 4 257 of 4 573 sent (93 %) after three attempts is 4.3b's measured result. The full run has no threshold of its own (decision 3 set those of the two confirmation runs).
+  - **The note to Story 4.4:** 239 of the 316 failed only on `required_slot_missing` for `{{mangler.dokument}}`. The note is fixed text, so the card may place it itself and R14 stop requiring it; 4.4 decides, and 5.5 then runs the text again (`deferred-work.md`).
+  - **The rows around full verification:** right before step 3, `register.explanation` and `run.explain_batch` are dumped to `.local/explanation-run-4.3b/` (never deleted) with a count and an md5 over the rows; after step 7 the rows go back as `derive` with INSERT, the count and md5 are compared, and `pnpm explain --plan --all` must give unchanged 4 257, `failed_unchanged` 316 and would send 0.
+
 ## Review Triage Log
 
 ### Review of the diff from `a128be7` (2026-11-29)

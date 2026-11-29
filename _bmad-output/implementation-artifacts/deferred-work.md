@@ -425,3 +425,23 @@
   owner: Story 4.3b (issue #95), with R13's write rule (review of Story 4.3a, Review Triage Log R12).
   summary: The stale-row rule (`markFailed`, Story 4.3a) turns an explained row failed on purpose, and does so in a sample run too, without checking `sample`, so a sample run could fail a full-run row of a drawn company. 4.3b's write rule («a failed or pending row never overwrites an explained one, and a sample row never overwrites a full-run row») must name the stale-row exception and keep a sample run off full-run rows, with a test.
   evidence: Review of Story 4.3a's diff (Blind Hunter), checked against `workOf` in `scripts/explain/run.ts` and `markFailed` in `scripts/explain.ts`; no full-run row exists in 4.3a.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
+  owner: Story 4.3b (issue #95) (review of PR #96, Review Triage Log P2; Meinich merged with no change, 2026-11-29).
+  summary: The worked pattern in `SYSTEM_PROMPT` (`scripts/explain/request.ts`, «A pattern that holds every rule, for driftsmargin: «…»») passes `parseTemplate` and `phraseTest` today, but no test holds it so: a later change to `src/explanation/phrases.ts` could make the prompt teach a refused text without any test failing. Add a test that takes the pattern out of `SYSTEM_PROMPT` and runs it through `parseTemplate` and `phraseTest` with the fixture analysis (`MINIMAL` in `test/explanation/phrase-fixture.ts`), kept in step with whatever 4.3b decides about the pattern, the length and `{antall}`/`{aar}`.
+  evidence: `phraseTest` on the pattern with `MINIMAL`, run on `f62ab4e` with a temporary Vitest file, 2026-11-29: pass; PR #96 review, https://github.com/IBE160-2026/G97-meinich/pull/96#pullrequestreview-6103220748.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
+  owner: Story 4.3b (issue #95) (review of PR #96, Review Triage Log P3).
+  summary: `misspelled_figure_name` (`misspelledNames` in `src/explanation/phrase-test.ts`) refuses correct inflections that `FIGURE_NAMES` in `src/explanation/phrases.ts` does not list: «omløpshastigheter» (near «omløpshastigheten»), «egenkapitalandelene» (near «egenkapitalandelen») and «kontantandelene» (near «kontantandelen»). «driftsmarginene» and «lønnskostnadsandelene» pass because they are listed. A false refusal costs an attempt and lets no wrong text through. If 4.3b's runs show them among the refusals, the forms are added to `FIGURE_NAMES` under the false-refusal guard.
+  evidence: `TEXT_MATCHERS.misspelled_figure_name` run on `f62ab4e` with a temporary Vitest file, 2026-11-29; PR #96 review, https://github.com/IBE160-2026/G97-meinich/pull/96#pullrequestreview-6103220748.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
+  owner: Story 4.3b (issue #95) (review of PR #96, Review Triage Log P4).
+  summary: The comment above R14's check in `phraseTest` (`src/explanation/phrase-test.ts`, «R14: the profit gap, the largest capital gap, …») is stale: since sample run 250 the code requires every capital gap with its gap and rank slot. Reword it, for example «every capital gap with its gap and rank slot».
+  evidence: `src/explanation/phrase-test.ts:352` on `f62ab4e`; PR #96 review, https://github.com/IBE160-2026/G97-meinich/pull/96#pullrequestreview-6103220748.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
+  owner: Story 5.5's reading of 30 texts (review of PR #96, Review Triage Log P6).
+  summary: Since 4.3a the rank slots' texts carry the article (`explanation.rank.1`–`3` in `src/messages/nb.json`: «det nest største kapitalgapet»), and the prompt's rule writes the rank right before «blant engangsgapene i kapital». The text then reads «det nest største kapitalgapet blant engangsgapene i kapital», which says the same twice. Not wrong; 5.5's reading decides whether the slot text or the rule changes.
+  evidence: `src/messages/nb.json:394` and the rank rule in `SYSTEM_PROMPT` on `f62ab4e`; PR #96 review, https://github.com/IBE160-2026/G97-meinich/pull/96#pullrequestreview-6103220748.

@@ -2,7 +2,7 @@
 title: 'Story 4.3a: The phrase test (FR-54)'
 type: 'feature'
 created: '2026-11-28'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'ad804bdca913df7cb5b68bb7b23a62f99d24e14a'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -294,6 +294,21 @@ Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG)
 | R21 | BH | the seed loader's order (figure test before phrase test) is untested | low | patch: a row failing both is withheld with the figure test's reason |
 
 **Fixes** (each its own commit, each guard removed once with its test failing; reported by the fix subagent and read by the BMAD session): R1 `10dccbb`, R2 `0f5a587`, R3 `c6f40e7`, R7 `60f361b`, R21 `1bf6f99`, R13 `37a4ea8`, R18 `03c0c5b`; R16 and R17 `a84d4ae`, which also defers R5, R6, R11 and R12 to `deferred-work.md` (R11 and R12 on #95). R13 and R18 were measured before commit over the 224 templates of 4.1 and runs 234–252: no result changes, and none of the 227 texts holds a new number word. After the fixes: check:pins, check:env, lint, typecheck, 2 670 unit tests, and `test/db/seed-explanations.test.ts` with `test/db/explanation.test.ts` (22) pass; the full verification before them is in Implementation Notes.
+
+
+### Review of PR #96 (review session, 2026-11-29)
+
+Posted on `f62ab4e` by Meinich: https://github.com/IBE160-2026/G97-meinich/pull/96#pullrequestreview-6103220748. Seven line comments, each the review session's. P2, P3 and P5 were probed on the branch with a temporary Vitest file, which was deleted afterwards. Meinich merged with no change, so P2, P3, P4 and P6 go to `deferred-work.md`. P1 is already there (the text length, on #95). P5 and P7 need no change.
+
+| # | Finding | Route |
+|---|---|---|
+| P1 | `request.ts:66` still says «Two to four sentences», while R14 requires the profit gap, every capital gap with its rank, the first strength and the note | Story 4.3b (#95), already deferred with the text length |
+| P2 | the prompt's worked pattern (`request.ts:67`) passes `phraseTest` (probed with `MINIMAL`), but no test keeps it so; it also teaches «ville øke», already a 5.5 entry | Story 4.3b (#95): a test that runs the pattern through `parseTemplate` and `phraseTest` (deferred-work.md) |
+| P3 | `misspelled_figure_name` refuses three correct inflections missing from `FIGURE_NAMES`: «omløpshastigheter», «egenkapitalandelene», «kontantandelene» (probed); a false refusal costs an attempt, never a wrong text | Story 4.3b (#95), if they appear among the refusals (deferred-work.md) |
+| P4 | the comment at `phrase-test.ts:352` says «the largest capital gap», while the code requires every capital gap with its gap and rank slot | Story 4.3b (#95), a one-line comment fix (deferred-work.md) |
+| P5 | «ettårig» passes `isNumberWord` while «toårig» is refused, since «ett» is deliberately not listed | acknowledged; no change: an inflected adjective, not an amount |
+| P6 | with the article, the rank slot reads «det nest største kapitalgapet blant engangsgapene i kapital», which says the same twice | Story 5.5's reading of 30 texts (deferred-work.md) |
+| P7 | stale rows are set to failed before the ceiling check and before `deps.model()`, so a refused or keyless run still writes them | acknowledged; correct: it costs nothing and the reason is in `run.step2.failures` (R1) |
 
 ## Verification
 

@@ -88,6 +88,27 @@ Five runs, $0.0616 in all. Run 245 sent nothing (no model call) and set one stal
 - **Credit:** Blind Hunter found the prompt's pattern that repeats `{{antall}}`/`{{aar}}` (R11) and the AI log's wrong run number (R16). Edge Case Hunter found the resumed batch that would throw (R2) and `{{antall}}` after a rank (R3). Verification Gap found the stale rows counted before the ceiling check (R1).
 - **Spec and story:** the spec is `in-review` and the story `review` (`7c64914`). bmad-build's step 5 would set the spec `done`; in this project that waits for the merge.
 
+## Merge
+
+- **CI:** green on `f62ab4e` (run 46258814801). The run on `80c123e` was cancelled when the next push started a new one.
+- **Review:** the review session posted it on `f62ab4e`, with seven line comments: https://github.com/IBE160-2026/G97-meinich/pull/96#pullrequestreview-6103220748. Five are findings:
+  - P1: the prompt's «Two to four sentences» against R14;
+  - P2: the worked pattern passes the phrase test, but no test keeps it so;
+  - P3: three correct inflections refused as misspelled;
+  - P4: a stale comment;
+  - P6: the rank slot's wording.
+
+  P5 («ettårig») and P7 (stale rows before the ceiling check) were acknowledged. P2, P3 and P5 were probed on the branch with a temporary Vitest file. Meinich merged with no change. P1 was already on #95; P2, P3 and P4 go to Story 4.3b and P6 to Story 5.5. They are in the spec's Review Triage Log and in `deferred-work.md`, added by the review session after the merge.
+- **Checked by the review session before merge:**
+  - the order of `PHRASE_TEST_REASONS`, and that `phraseTest` reads only the model's words and takes no switch;
+  - the order of the three checks in `scripts/explain/run.ts` and `scripts/seed-load.ts`;
+  - the stale-row handling (R1, R2, R7);
+  - that the 39 sample rows are back in the database (35 explained, 4 failed);
+  - that `git diff d819bca` touches neither `src/app`, `src/components` nor `e2e`;
+  - every commit hash in the spec, the session file and the PR text;
+  - the "Planning documents:" line.
+- **Merged:** PR #96 by Meinich, 2026-11-29 14:08 UTC, as `196e92d`. Issue #94 is closed. The spec is `done`, and Story 4.3a is `done` in `sprint-status.yaml`. Story 4.3b is issue #95.
+
 ## Links
 
 - PR: #96, https://github.com/IBE160-2026/G97-meinich/pull/96

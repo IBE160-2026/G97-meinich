@@ -340,6 +340,11 @@ export const NOTE_PARAPHRASES: readonly string[] = [
   'datasettet',
   'ikke lastet',
   'uten tall',
+  // The R15 note texts' own wordings (explanation.note.* in nb.json), when the model writes them itself (review R13).
+  'kunne ikke leses sikkert',
+  'er ikke lest inn',
+  'ikke lest i denne versjonen',
+  'er ikke med i analysen',
 ];
 
 /** meta_text: words about the text itself, a self-correction or the template. */

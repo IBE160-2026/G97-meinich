@@ -412,6 +412,15 @@ describe('other wording (decision 6)', () => {
   ])('one test per reason: %s', (reason, template) => {
     expect(check(template)).toEqual(fails(reason));
   });
+
+  it.each([
+    'Driftsmarginen er {{driftsmargin.egen}}, men årsregnskapet kunne ikke leses sikkert.',
+    'Driftsmarginen er {{driftsmargin.egen}}, men årsregnskapet er ikke lest inn.',
+    'Driftsmarginen er {{driftsmargin.egen}}; årsregnskapet er ikke lest i denne versjonen.',
+    'Driftsmarginen er {{driftsmargin.egen}}, men kundefordringsdagene er ikke med i analysen.',
+  ])('the R15 note texts’ wordings in the model’s own words are a note paraphrase (review R13): %s', (template) => {
+    expect(check(template)).toEqual(fails('note_paraphrase'));
+  });
 });
 
 describe('the order of checks is fixed, and the test never throws', () => {
@@ -438,8 +447,13 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
   const EXPECTED_TEXT_HITS: readonly (readonly [string, TextReason, string])[] = [
     ['search.orgnrLength', 'recommending_phrase', 'må'],
     ['analysis.notice.median', 'causal_phrase', ', så'],
+    ['analysis.figures.reason.lineNotReadSafely', 'note_paraphrase', 'kunne ikke leses sikkert'],
     ['analysis.figures.reason.costsNotPositive', 'sum_phrase', 'til sammen'],
     ['analysis.figures.reason.priorRevenueNotPositive', 'other_years', 'fjorårets'],
+    ['analysis.figures.documentMissing', 'note_paraphrase', 'er ikke lest inn'],
+    ['analysis.figures.notReadInV1', 'note_paraphrase', 'ikke lest i denne versjonen'],
+    ['analysis.documentFailed', 'note_paraphrase', 'kunne ikke leses sikkert'],
+    ['analysis.documentNotRead', 'note_paraphrase', 'ikke lest i denne versjonen'],
     ['peers.basis.description_and_accounts', 'meta_text', 'beskrivelse'],
     ['peers.basis.description_only', 'meta_text', 'beskrivelse'],
     ['peers.reason.intangibles.yes', 'rank_word_outside_slot', 'minst'],
@@ -451,6 +465,8 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['waterfall.notLoaded', 'note_paraphrase', 'regnskapstallene'],
     ['waterfall.prov.pooled', 'sum_phrase', 'summen'],
     ['waterfall.prov.pooled', 'sum_phrase', 'summen'],
+    ['waterfall.prov.reason.notReadInV1', 'note_paraphrase', 'ikke lest i denne versjonen'],
+    ['waterfall.prov.reason.notReadSafely', 'note_paraphrase', 'kunne ikke leses sikkert'],
     ['waterfall.prov.rounded', 'causal_phrase', 'slik at'],
     ['waterfall.prov.rounded', 'sum_phrase', 'til sammen'],
     ['waterfall.prov.startShown', 'causal_phrase', 'slik at'],
@@ -477,6 +493,9 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['verdi.median.isBest', 'causal_phrase', ', så'],
     ['verdi.profit.strength', 'compares_with_boundary', 'over'],
     ['verdi.profit.strength', 'causal_phrase', ', så'],
+    ['provenance.quality.notReadInV1', 'note_paraphrase', 'ikke lest i denne versjonen'],
+    ['provenance.quality.documentMissing', 'note_paraphrase', 'er ikke lest inn'],
+    ['provenance.quality.notReadSafely', 'note_paraphrase', 'kunne ikke leses sikkert'],
     ['provenance.largestOf', 'rank_word_outside_slot', 'største'],
     ['explanation.direction.above', 'direction_phrase_outside_slot', 'over medianen'],
     ['explanation.direction.below', 'direction_phrase_outside_slot', 'under medianen'],
@@ -484,6 +503,12 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['explanation.rank.1', 'rank_word_outside_slot', 'største'],
     ['explanation.rank.2', 'rank_word_outside_slot', 'største'],
     ['explanation.rank.3', 'rank_word_outside_slot', 'største'],
+    ['explanation.note.documentFailed', 'note_paraphrase', 'kunne ikke leses sikkert'],
+    ['explanation.note.documentFailed', 'note_paraphrase', 'er ikke med i analysen'],
+    ['explanation.note.documentMissing', 'note_paraphrase', 'er ikke lest inn'],
+    ['explanation.note.documentMissing', 'note_paraphrase', 'er ikke med i analysen'],
+    ['explanation.note.notReadInV1', 'note_paraphrase', 'ikke lest i denne versjonen'],
+    ['explanation.note.notReadInV1', 'note_paraphrase', 'er ikke med i analysen'],
     ['legend: plassering', 'meta_text', 'sloten'],
     ['legend: retning', 'direction_phrase_outside_slot', 'lik medianen'],
     ['legend: retning', 'meta_text', 'teksten'],
@@ -492,6 +517,9 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['legend: aar', 'meta_text', 'teksten'],
     ['legend: antall', 'meta_text', 'sloten'],
     ['legend: antall', 'meta_text', 'teksten'],
+    ['legend: mangler.dokument', 'note_paraphrase', 'er ikke lest inn'],
+    ['legend: mangler.dokument', 'note_paraphrase', 'ikke lest i denne versjonen'],
+    ['legend: mangler.dokument', 'note_paraphrase', 'kunne ikke leses sikkert'],
   ];
 
   const EXPECTED_GOOD_TEXT_RESULTS: readonly (readonly [string, object])[] = [

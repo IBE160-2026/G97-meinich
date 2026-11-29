@@ -2,11 +2,12 @@
 // (Story 4.1), so no test needs a key and none reaches the network. The
 // analyses are demo A's default analysis from the committed seed, stored
 // under invented orgnrs; no labelled-set orgnr appears.
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseArgs } from '../../scripts/explain.ts';
+import { parseArgs, refusedFile } from '../../scripts/explain.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { BatchUnavailable, type ModelClient, NoModelKey, createModelClient, toBatchResult, toBatchUnavailable } from '../../scripts/classify/model-client.ts';
 import { MAX_ATTEMPTS, MODEL_ID, MAX_TOKENS, REQUEST_SETTINGS, SYSTEM_PROMPT, parseTemplate, promptHash, requestParams } from '../../scripts/explain/request.ts';
@@ -149,8 +150,16 @@ function leftBatch(batches: Map<string, BatchRow>, requests: readonly BatchReque
 const explaining = (analysis: ExplanationAnalysis = demoA): Computed => ({ kind: 'analysis', analysis });
 const ALL: Options = { selection: { kind: 'all' }, labelled: () => new Set() };
 
-function deps(store: Store, model: () => ModelClient<ExplanationPayload>, log: (line: string) => void = () => {}) {
-  return { store, model, now: () => AT, sleep: () => Promise.resolve(), log };
+/** The refused files a run wrote, by run id, in memory (scripts/explain.ts writes them under .local/explain-refused/). */
+type RefusedFiles = Map<string, readonly string[]>;
+
+function deps(store: Store, model: () => ModelClient<ExplanationPayload>, log: (line: string) => void = () => {}, refusedFiles: RefusedFiles = new Map()) {
+  const writeRefused = (runId: string, lines: readonly string[]) => {
+    if (refusedFiles.has(runId)) throw new Error(`the refused file of run ${runId} is written twice`);
+    refusedFiles.set(runId, lines);
+    return Promise.resolve();
+  };
+  return { store, model, now: () => AT, sleep: () => Promise.resolve(), log, writeRefused };
 }
 
 /** A stored row as a run would have written it for demo A's analysis. */
@@ -281,6 +290,50 @@ describe('a run', () => {
     // A full run prints no refused text: only a sample explains itself.
     const full = await run(ALL);
     expect(full.lines.filter((line) => line.startsWith('explain: refused'))).toEqual([]);
+  });
+
+  it('a full run prints no text and writes refused templates without orgnr, never a labelled one', async () => {
+    const textOf = (orgnr: string) =>
+      (RESPONSES as { custom_id: string; result: { message?: { content: { type: string; text: string }[] } } }[])
+        .filter((entry) => entry.custom_id === orgnr)
+        .map((entry) => entry.result.message?.content.find((part) => part.type === 'text')?.text ?? '');
+    // DIGIT and UNKNOWN are refused at every attempt; UNKNOWN is in the labelled set; GOOD is explained.
+    const [digitText = ''] = textOf(DIGIT);
+    const [unknownText = ''] = textOf(UNKNOWN);
+    const [goodText = ''] = textOf(GOOD);
+    expect([digitText, unknownText, goodText].filter((text) => text.length > 0)).toHaveLength(3);
+    const { store, runs } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining(), [UNKNOWN]: explaining() });
+    const lines: string[] = [];
+    const files: RefusedFiles = new Map();
+    const options: Options = { selection: { kind: 'all' }, labelled: () => new Set([UNKNOWN]) };
+    expect(await runExplain(deps(store, () => storedResponses(RESPONSES), (line) => lines.push(line), files), options, CAP)).toBe(1);
+    // The file holds DIGIT's refused text, with its reason and attempt and no orgnr; UNKNOWN's is counted only.
+    expect([...files.keys()]).toEqual(['1']);
+    expect(files.get('1')).toEqual([JSON.stringify({ reason: 'digit_outside_slot', attempt: MAX_ATTEMPTS, template: digitText })]);
+    expect(JSON.stringify([...files.values()])).not.toContain(DIGIT);
+    expect(JSON.stringify([...files.values()])).not.toContain(JSON.stringify(unknownText).slice(1, -1));
+    expect(runs[0]?.counts).toMatchObject({ refused_written: 1, refused_labelled: 1, failed: 2, explained: 1 });
+    // The terminal shows no text, no example and no orgnr: the refused file only by its run id and counts.
+    const printed = lines.join('\n');
+    for (const text of [digitText, unknownText, goodText]) expect(printed).not.toContain(text.slice(0, 40));
+    expect(lines.filter((line) => line.startsWith('explain: example') || line.startsWith('explain: refused ('))).toEqual([]);
+    for (const orgnr of [GOOD, DIGIT, UNKNOWN]) expect(printed).not.toContain(orgnr);
+    expect(lines).toContain('explain: texts refused at the last attempt: 1 written to .local/explain-refused/run-1.jsonl, 1 of the labelled set counted only');
+  });
+
+  it('the refused file lies under .local/explain-refused/, which git ignores', () => {
+    const root = path.resolve(import.meta.dirname, '../..');
+    const file = path.relative(root, refusedFile(root, '17'));
+    expect(file.split(path.sep)).toEqual(['.local', 'explain-refused', 'run-17.jsonl']);
+    // --no-index: whether a file at this path would be ignored, whether or not it exists.
+    expect(spawnSync('git', ['check-ignore', '-q', '--no-index', file.split(path.sep).join('/')], { cwd: root }).status).toBe(0);
+  });
+
+  it('a run with no refused text writes no refused file', async () => {
+    const { store } = fakeStore({ [GOOD]: explaining() });
+    const files: RefusedFiles = new Map();
+    expect(await runExplain(deps(store, () => storedResponses(RESPONSES), () => {}, files), ALL, CAP)).toBe(0);
+    expect(files.size).toBe(0);
   });
 
   it('an unknown slot is not stored', async () => {

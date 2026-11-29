@@ -153,9 +153,9 @@ const isSample = (selection: Selection): selection is Exclude<Selection, { reado
 
 export type Options = {
   readonly selection: Selection;
+  /** The labelled set's orgnrs: a sample is drawn outside it, and no text of a company in it is written to the refused file (P3). */
   /** Send again the companies whose row failed under the same digest, model and prompt (Story 4.3b, `--retry-failed`). */
   readonly retryFailed?: boolean;
-  /** The labelled set's orgnrs; read only for a sample, which must not draw blind. */
   readonly labelled: () => ReadonlySet<string>;
 };
 
@@ -188,6 +188,10 @@ export type Counts = {
   failed_unchanged: number;
   /** Companies in an uncollected batch of this run's own `sample` value: resumed, never also sent new (decision 5). */
   pending: number;
+  /** Texts refused at their last attempt written to the refused file, without orgnr (P3). */
+  refused_written: number;
+  /** Texts refused at their last attempt of labelled-set companies: counted only, never written or printed (P3). */
+  refused_labelled: number;
   /** Batches the API no longer knows or holds the results of, recorded lost in run.explain_batch (R16); their companies are sent again. */
   lost_batches: number;
   input_tokens: number;
@@ -215,6 +219,8 @@ const emptyCounts = (plan: boolean): Counts => ({
   unchanged: 0,
   failed_unchanged: 0,
   pending: 0,
+  refused_written: 0,
+  refused_labelled: 0,
   lost_batches: 0,
   input_tokens: 0,
   output_tokens: 0,
@@ -386,6 +392,11 @@ export type Deps = {
   readonly now: () => Date;
   readonly sleep: (ms: number) => Promise<void>;
   readonly log: (line: string) => void;
+  /**
+   * Writes the run's refused file, `.local/explain-refused/run-<id>.jsonl` (gitignored), one JSON line per text
+   * refused at its last attempt: `{reason, attempt, template}`, never an orgnr (P3). Called only with lines.
+   */
+  readonly writeRefused: (runId: string, lines: readonly string[]) => Promise<void>;
 };
 
 const POLL_MS = 60_000;
@@ -410,8 +421,11 @@ type Pending = {
 type PendingBatch = { readonly items: ReadonlyMap<string, Pending>; readonly stale: ReadonlySet<string> };
 
 type Collected = { readonly orgnr: string; readonly filled: string };
-/** A refused template's text and reason: printed by a sample run, never stored, never with its orgnr. */
-type Refused = { readonly reason: string; readonly text: string };
+/**
+ * A text refused at its last attempt: printed by a sample run, written to the refused file by every run, never
+ * stored, and never printed or written with its orgnr, which is kept only to leave out a labelled-set company (P3).
+ */
+type Refused = { readonly orgnr: string; readonly reason: string; readonly attempt: number; readonly text: string };
 
 /** A company to send again: its current analysis and whether its row is a sample's. */
 type Resend = { readonly orgnr: string; readonly analysis: ExplanationAnalysis; readonly sample: boolean };
@@ -492,7 +506,7 @@ async function collect(
       return;
     }
     fail(orgnr, item, reason);
-    if (text !== null) run.refused.push({ reason, text });
+    if (text !== null) run.refused.push({ orgnr, reason, attempt, text });
   };
   const apply = (result: BatchResult) => {
     const item = items.get(result.orgnr);
@@ -683,12 +697,32 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
       `explain: sent ${counts.sent} (per attempt ${counts.attempts.join(', ')}); explained ${counts.explained}; failed ${counts.failed} (${tally(counts.failure_reasons)}); unchanged ${counts.unchanged}; failed, not sent again ${counts.failed_unchanged}`,
     );
     log(`explain: ${counts.input_tokens} tokens in, ${counts.output_tokens} tokens out, thinking included`);
-    // A sample's report shows a few texts as a reader would see them; never its orgnrs.
+    await writeRefused(deps, runId, refused, options.labelled, counts);
+    // A sample's report shows a few texts as a reader would see them; never its orgnrs. A full run prints no text (P3).
     if (sample) for (const example of examples.slice(0, SAMPLE_EXAMPLES)) log(`explain: example: ${example.filled}`);
     // And every finally refused text with its reason, so a sample explains itself; on one line, as the model wrote it.
     if (sample) for (const entry of refused) log(`explain: refused (${entry.reason}): ${JSON.stringify(entry.text)}`);
     return counts.failed > 0 ? 1 : 0;
   });
+}
+
+/**
+ * The refused file (P3): every text refused at its last attempt, as
+ * `{reason, attempt, template}` with no orgnr, of a company outside the
+ * labelled set; a labelled-set company's is counted only. Written once, at
+ * the end of a run that collected any; the counts and the path's run id are
+ * all the terminal shows of it.
+ */
+async function writeRefused(deps: Deps, runId: string, refused: readonly Refused[], labelled: () => ReadonlySet<string>, counts: Counts) {
+  if (refused.length === 0) return;
+  const inSet = labelled();
+  const lines = refused
+    .filter((entry) => !inSet.has(entry.orgnr))
+    .map((entry) => JSON.stringify({ reason: entry.reason, attempt: entry.attempt, template: entry.text }));
+  counts.refused_labelled = refused.length - lines.length;
+  counts.refused_written = lines.length;
+  if (lines.length > 0) await deps.writeRefused(runId, lines);
+  deps.log(`explain: texts refused at the last attempt: ${lines.length} written to .local/explain-refused/run-${runId}.jsonl, ${counts.refused_labelled} of the labelled set counted only`);
 }
 
 /** One attempt: a batch of `companies`, recorded in run.explain_batch before the wait, then collected. Returns those to send again. */

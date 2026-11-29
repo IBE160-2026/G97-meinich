@@ -16,8 +16,11 @@
 // ceiling and one send's. Prints totals only, never a company; a sample run
 // also prints three of its texts with the slots filled in, and each text
 // refused at its last attempt with its reason, for its report (a refused
-// text is never stored). The full run is Story 4.3b's, after
-// the figure and phrase tests guard it.
+// text is never stored). Every run writes the texts refused at their last
+// attempt to `.local/explain-refused/run-<id>.jsonl` (gitignored), without
+// orgnr and never a labelled-set company's (Story 4.3b, P3); --all prints
+// no text.
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import postgres from 'postgres';
@@ -180,6 +183,9 @@ async function loadCompute(root: string): Promise<Compute> {
   return module;
 }
 
+/** The run's refused file under `.local/explain-refused/` (P3). */
+export const refusedFile = (root: string, runId: string): string => path.join(root, '.local', 'explain-refused', `run-${runId}.jsonl`);
+
 export async function main(root: string, argv: readonly string[]): Promise<number> {
   const url = setting(root, 'DERIVE_DATABASE_URL');
   if (url === undefined) {
@@ -204,6 +210,11 @@ export async function main(root: string, argv: readonly string[]): Promise<numbe
         now: () => new Date(),
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         log: (line) => process.stdout.write(`${line}\n`),
+        async writeRefused(runId, lines) {
+          const file = refusedFile(root, runId);
+          await mkdir(path.dirname(file), { recursive: true });
+          await writeFile(file, `${lines.join('\n')}\n`, { flag: 'wx' });
+        },
       },
       options,
       args.maxUsd ?? new Decimal(0),

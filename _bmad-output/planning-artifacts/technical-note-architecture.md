@@ -132,7 +132,7 @@ flowchart LR
 - **Prevents:** a key, a cost or a failure mode in the request path, and text that cites figures the user cannot see.
 - **Rule:**
   - **Model:** in v1 it is called only from batch step 2, with the model id pinned in configuration, and the key exists only there. Each classification and explanation row stores the model id and a prompt hash.
-  - **Coverage:** every 62.100 company has a stored explanation for its default peer group, built against the dataset it ships in. Outside the demo set it is built from the API figures present there.
+  - **Coverage:** every 62.100 company has, for its default peer group, a stored explanation, a failure recorded in step 2's run record after the last attempt, or a count there under its empty-group reason or `nothing_to_explain`; only the first is shown. The text is built against the dataset it ships in, and outside the demo set from the API figures present there. The full run of Story 4.3b stored 4 257 of the 4 573 it sent and recorded 316 failures (run.step2 id 464).
   - **FR-53:** runs at generation and at seed load (AD-16).
   - **FR-54:** explanations explain and never recommend, enforced by test as well as by prompt. A phrase list kept in one reviewable file in the repository (for example `src/explanation/recommending-phrases.ts`) is checked at generation, where a hit means the explanation is regenerated, and at seed load, where a hit means it is withheld and reported, never shown. Before the demo seed is published, 30 random stored explanations are read and the result recorded in `docs/ai-sessions/`; any recommending phrasing the list missed is added to it.
   - **Display:** an explanation is shown only beside its default peer group, and only when its digest matches (AD-13). Otherwise the page shows EXPERIENCE.md's no-stored-explanation state.
@@ -514,7 +514,7 @@ A sensor must be able to run Peerless from a fresh clone without our keys.
 
 Adding an industry later is the pipeline, a measurement and a seed refresh — no app or schema change.
 
-**AI in test mode.** No request calls a model (AD-7). The demo seed carries a stored explanation for every 62.100 company's default peer group, generated against the demo dataset, so without an API key the app shows the same text. The figure-validation test runs against those fixtures and again when a seed is loaded, and the request path shows a text only while its digest matches the current engine output (AD-13).
+**AI in test mode.** No request calls a model (AD-7). The demo seed carries the stored explanation of each 62.100 company that has one for its default peer group (AD-7, Coverage), generated against the demo dataset, so without an API key the app shows the same text. The figure-validation test runs against those fixtures and again when a seed is loaded, and the request path shows a text only while its digest matches the current engine output (AD-13).
 
 **Rate limiting** in a local run is an in-memory per-IP counter that stores nothing (AD-10).
 

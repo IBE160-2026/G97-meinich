@@ -477,7 +477,9 @@ describe('a run', () => {
   it('every subject is in exactly one count, and the counts sum to subjects', async () => {
     const nothing: ExplanationAnalysis = { ...demoA, payload: { ...demoA.payload, profit_gaps_per_year: [], capital_gaps_one_off: [], strengths: [] } };
     const [UNCHANGED, FAILED_UNCHANGED, NOTHING, EMPTY, NONE] = ['100000030', '100000031', '100000032', '100000033', '100000034'];
-    const { store, rows, runs } = fakeStore({
+    // LOST is in a batch the API has lost: it is sent again and explained (review fix R12).
+    const LOST = '100000014';
+    const { store, rows, batches, runs } = fakeStore({
       [GOOD]: explaining(),
       [DIGIT]: explaining(),
       [UNCHANGED]: explaining(),
@@ -485,19 +487,37 @@ describe('a run', () => {
       [NOTHING]: explaining(nothing),
       [EMPTY]: { kind: 'empty', reason: 'subject_no_revenue' },
       [NONE]: { kind: 'no_peer_group' },
+      [LOST]: explaining(),
     });
     rows.set(UNCHANGED, storedRow(UNCHANGED, 'explained'));
     rows.set(FAILED_UNCHANGED, storedRow(FAILED_UNCHANGED, 'failed'));
-    await runExplain(deps(store, () => storedResponses(RESPONSES)), ALL, CAP);
+    // A stale row: NOTHING's explained row is failed, and it is counted under nothing_to_explain only.
+    rows.set(NOTHING, storedRow(NOTHING, 'explained'));
+    leftBatch(batches, [request(LOST)]);
+    await runExplain(deps(store, () => storedResponses(RESPONSES, { 'left-batch': { reason: 'not_found', at: 'ended' } })), ALL, CAP);
     const counts = runs[0]?.counts;
     if (counts === undefined) throw new Error('the run wrote no counts');
-    expect(counts).toMatchObject({ subjects: 7, explained: 1, failed: 1, unchanged: 1, failed_unchanged: 1, nothing_to_explain: 1, no_peer_group: 1 });
+    expect(counts).toMatchObject({
+      subjects: 8,
+      explained: 2,
+      failed: 1,
+      unchanged: 1,
+      failed_unchanged: 1,
+      nothing_to_explain: 1,
+      no_peer_group: 1,
+      stale_failed: { nothing_to_explain: 1 },
+      lost_batches: 1,
+    });
     expect(counts.empty).toEqual({ subject_no_revenue: 1 });
-    const failedOrgnrs = new Set((runs[0]?.failures ?? []).map((failure) => failure.orgnr));
-    expect(failedOrgnrs).toEqual(new Set([DIGIT]));
+    // The failures hold the stale row and the lost batch too; the sum counts a failure once, by counts.failed.
+    expect(runs[0]?.failures).toEqual([
+      { orgnr: NOTHING, reason: 'nothing_to_explain' },
+      { orgnr: null, reason: 'batch_lost_not_found' },
+      { orgnr: DIGIT, reason: 'digit_outside_slot' },
+    ]);
     const empty = Object.values(counts.empty).reduce((sum, n) => sum + n, 0);
     expect(
-      counts.explained + failedOrgnrs.size + counts.unchanged + counts.failed_unchanged + empty + counts.nothing_to_explain + counts.no_peer_group + counts.without_capital_gap,
+      counts.explained + counts.failed + counts.unchanged + counts.failed_unchanged + empty + counts.nothing_to_explain + counts.no_peer_group + counts.without_capital_gap,
     ).toBe(counts.subjects);
   });
 

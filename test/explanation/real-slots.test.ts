@@ -24,7 +24,8 @@ const templateFor = (id: string) => (id.endsWith('.plassering') ? `Selskapet gjÃ
 
 describe('every slot of a real analysis passes the figure test', () => {
   it.each([
-    ['demo A', A.orgnr, 39],
+    // 34 since Story 4.3b: its third strength, andre, is past the payload's cap of two, with its five slots.
+    ['demo A', A.orgnr, 34],
     ['demo B', B.orgnr, 24],
   ])('%s: each of its slots in a template of its own', (_label, orgnr, count) => {
     const analysis = analysisOf(orgnr);

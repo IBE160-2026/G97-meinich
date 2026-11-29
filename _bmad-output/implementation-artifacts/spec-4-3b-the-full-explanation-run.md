@@ -246,6 +246,14 @@ context:
 - **R11** (`da8c01c`): comments only.
 - **R12** (`336deed`): the coverage test sums with `counts.failed` and holds a stale row and a lost batch (8 subjects, `failures` with the stale row's and the lost batch's entries). A test fix, no guard.
 
+
+**Confirmation run 1, the same 20** (run.step2 id 460; Meinich's yes to $0.0714 after `--plan`, id 459):
+- Attempts: [19, 1]. On the first attempt 18 of the 19 sent passed; 1 was refused as `compares_with_boundary` (counted again over the first batch's results, no model call). The company with nothing to explain was not sent.
+- Result: 19 explained, 0 failed, `failure_reasons` {}. The threshold (at least 18 of 19, from the run record) is met.
+- Cost: 70 777 tokens in and 7 614 out, $0.0054.
+- Reading: the BMAD session read all 19 stored texts. They run from 2 to 6 sentences, median 3. None recommends, sums, ranks profit against capital, or speaks of other years. Each follows the worked pattern; the later key figures are written without `{{antall}}`/`{{aar}}`.
+- Found in reading: one text reads «bedre enn 100 % av 227 sammenlignbare selskaper», because the placement slot says 100 %. Wording around the capital slots: «kapitalen ville frigjøre … om omløpshastigheten nådde den».
+
 ## Spec Change Log
 
 - **2026-11-29, Meinich (checkpoint 1):**

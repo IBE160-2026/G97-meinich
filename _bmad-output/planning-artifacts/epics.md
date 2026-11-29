@@ -2428,7 +2428,7 @@ As the owner of Peerless,
 I want explanations that explain and never recommend,
 So that Peerless never tells a company what it should do.
 
-**Implements:** FR-54 · **Invariants:** AD-7, AD-16 · **UX:** – · **Issue / branch / PR:** one issue (#94), branch `story/4.3a-phrase-test`, one PR (AGENTS.md Git workflow). Story 4.3 was split into 4.3a and 4.3b at its checkpoint (Meinich, 2026-11-28), as 3.1a and 3.1b were: 4.3a holds the phrase test, the wording fixes of the payload and prompt, and two approved sample runs that try them; 4.3b holds the run machinery and the full run.
+**Implements:** FR-54, and FR-52 for a company with nothing to explain and a stale stored text · **Invariants:** AD-7, AD-16 · **UX:** – · **Issue / branch / PR:** one issue (#94), branch `story/4.3a-phrase-test`, one PR (AGENTS.md Git workflow). Story 4.3 was split into 4.3a and 4.3b at its checkpoint (Meinich, 2026-11-28), as 3.1a and 3.1b were: 4.3a holds the phrase test, the wording fixes of the payload and prompt, and two approved sample runs that try them; 4.3b holds the run machinery and the full run.
 
 **Acceptance Criteria:**
 

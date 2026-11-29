@@ -410,3 +410,18 @@
   owner: Story 5.5, in its reading of 30 stored explanations, and the Epic 4 retrospective (Meinich, 2026-11-28, after sample run 237).
   summary: Uniform text. After prompt round 1 (`d02bcd8`, a worked pattern for driftsmargin), 15 of the 19 stored texts of sample run 237 are that pattern almost word for word: «Driftsmarginen er … og ligger …. Den er bedre enn … av … i …. Grensen for beste fjerdedel er …, og driftsresultatet ville øke med … per år om driftsmarginen nådde den.» They hold every rule. The question for 5.5's reading and the retrospective: does the model give anything beyond a fixed template, and if not, is a rules-written text (no model) the better design for FR-52 (rules before model)? Not corrected in 4.3a.
   evidence: Sample run 237 (run.step2 id 237, local database, 2026-11-28): 19 explained, 0 failed; the templates are in `.local/` only. Totals only.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
+  owner: Story 4.3b, or Story 5.5's reading of 30 texts (review of Story 4.3a, Review Triage Log R5 and R6).
+  summary: Two comparisons and absences the phrase test misses. `compares_with_boundary` reads only «over» and «under» (Meinich's decision), so «høyere/lavere enn grensen» and «når ikke grensen» pass; `absence_claim` reads «ingen», «ikke noen», «heller ingen» and «ingenting», so «har ikke kapitalgap» and «nøkkeltallene mangler» pass. Either is widened only after measuring it per text over every stored and refused template, as 4.3a measured each rule, with the false-refusal guard exact.
+  evidence: Review of Story 4.3a's diff (Edge Case Hunter), checked against `BOUNDARY_COMPARISONS` and `ABSENCE_WORDS` in `src/explanation/phrases.ts`; none of the 224 templates of runs 181–252 holds these wordings in a stored text.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
+  owner: Story 4.3b (issue #95) (review of Story 4.3a, Review Triage Log R11).
+  summary: The prompt contradicts itself: its worked pattern writes «… bedre enn {{driftsmargin.plassering}} av {{antall}} i {{aar}} …» and ends «Write each key figure the same way», while a rule says «Write each slot at most once in the whole text, {{antall}} and {{aar}} too». A model that follows the pattern repeats both slots for each figure. This is the likely cause of sample run 252's 16 repeated-slot refusals and its 3 failures. 4.3b decides the length and `{{antall}}`/`{{aar}}` with this in view.
+  evidence: Review of Story 4.3a's diff (Blind Hunter), checked against `SYSTEM_PROMPT` in `scripts/explain/request.ts`; run.step2 id 252.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md`
+  owner: Story 4.3b (issue #95), with R13's write rule (review of Story 4.3a, Review Triage Log R12).
+  summary: The stale-row rule (`markFailed`, Story 4.3a) turns an explained row failed on purpose, and does so in a sample run too, without checking `sample`, so a sample run could fail a full-run row of a drawn company. 4.3b's write rule («a failed or pending row never overwrites an explained one, and a sample row never overwrites a full-run row») must name the stale-row exception and keep a sample run off full-run rows, with a test.
+  evidence: Review of Story 4.3a's diff (Blind Hunter), checked against `workOf` in `scripts/explain/run.ts` and `markFailed` in `scripts/explain.ts`; no full-run row exists in 4.3a.

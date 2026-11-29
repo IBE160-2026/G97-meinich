@@ -1139,7 +1139,10 @@ describe('a stale row of a company that now gets no text (Meinich, 2026-11-28, a
     rows.set(NOTHING, full);
     const sample: Options = { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() };
     expect(await runExplain(deps(store, noModel), sample, CAP)).toBe(0);
-    expect(runs[0]?.counts).toMatchObject({ nothing_to_explain: 1, stale_failed: {} });
+    // toEqual, not toMatchObject: an empty object matches any (the guard removal showed it).
+    expect(runs[0]?.counts?.nothing_to_explain).toBe(1);
+    expect(runs[0]?.counts?.stale_failed).toEqual({});
+    expect(runs[0]?.failures).toEqual([]);
     expect(rows.get(NOTHING)).toEqual(full);
     expect(sampleRows.size).toBe(0);
     // Its own sample row is failed.

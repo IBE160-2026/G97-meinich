@@ -2,7 +2,7 @@
 title: 'Story 4.3b: The full explanation run'
 type: 'feature'
 created: '2026-11-29'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: 'a128be70ab37c0686d1114b9d6f8f56c57533c6d'
 route: 'dispatch'
 review_loop_iteration: 0

@@ -78,6 +78,16 @@ Five runs, $0.0616 in all. Run 245 sent nothing (no model call) and set one stal
 - e2e in the foreground: chromium in three shards (82 + 59 + 68), db-down 7, then synthetic 31;
 - `restore:documents`.
 
+## Review (2026-11-29)
+
+- **PRD first** (Meinich): FR-52 and FR-54 follow 4.3a, with a (change) line in `.memlog.md` (`905c9c3`). The BMAD session's first wording named Story 4.4 in the PRD, which keeps no story references, so it was replaced before the commit stood.
+- **Three layers** (Blind Hunter, Edge Case Hunter, Verification Gap) on the diff from `ad804bd` gave 21 findings, R1–R21 in the spec's Review Triage Log, each checked against the code by the BMAD session:
+  - **fixed in their own commits (9):** R1, R2, R3, R7, R13, R16, R17, R18 and R21. The fix subagent removed each guard once and showed its test failing. R13 and R18 were measured by the BMAD session over the 224 templates before commit, with no result change;
+  - **deferred (4):** R5, R6, R11 and R12;
+  - **rejected on their evidence (8).**
+- **Credit:** Blind Hunter found the prompt's pattern that repeats `{{antall}}`/`{{aar}}` (R11) and the AI log's wrong run number (R16). Edge Case Hunter found the resumed batch that would throw (R2) and `{{antall}}` after a rank (R3). Verification Gap found the stale rows counted before the ceiling check (R1).
+- **Spec and story:** the spec is `in-review` and the story `review` (`7c64914`). bmad-build's step 5 would set the spec `done`; in this project that waits for the merge.
+
 ## Links
 
 - Spec: `_bmad-output/implementation-artifacts/spec-4-3a-the-phrase-test.md` (Decisions, Spec Change Log 2026-11-28 and 2026-11-29, Design Notes).

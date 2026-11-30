@@ -168,12 +168,12 @@ The review session checked issue #98, `deferred-work.md` lines 232 and 404, and 
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/engine/format.ts` and the fill -- `upperFirst` and the sentence start -- the deferred entry.
-- [ ] `src/server/analysis.ts` + `test/db/explanation-read.test.ts` -- the `not sample` read with the dataset tag -- the deferred entry.
-- [ ] `src/analysis/explanation-card.ts` + its test -- the states, the checks and the link table -- AD-13, decisions 3–6.
-- [ ] `src/logger.ts` + test -- the withheld event -- no silent fallback.
-- [ ] UI: `explanation-card.tsx`, `oversikt.tsx`, `analysis-page.tsx`, the `AnalysisLink` fragment, the `peer-change.tsx` focus, nb.json, and `AiMark`/`Mark` (decision 9).
-- [ ] `e2e/synthetic.ts` and `synthetic-documents.spec.ts`; demo A's no-text case in chromium.
+- [x] `src/engine/format.ts` and the fill -- `upperFirst` and the sentence start -- the deferred entry.
+- [x] `src/server/analysis.ts` + `test/db/explanation-read.test.ts` -- the `not sample` read with the dataset tag -- the deferred entry.
+- [x] `src/analysis/explanation-card.ts` + its test -- the states, the checks and the link table -- AD-13, decisions 3–6.
+- [x] `src/logger.ts` + test -- the withheld event -- no silent fallback.
+- [x] UI: `explanation-card.tsx`, `oversikt.tsx`, `analysis-page.tsx`, the `AnalysisLink` fragment, the `peer-change.tsx` focus, nb.json, and `AiMark`/`Mark` (decision 9).
+- [x] `e2e/synthetic.ts` and `synthetic-documents.spec.ts`; demo A's no-text case in chromium.
 - [ ] bmad-build code review; fixes in their own commits.
 - [ ] Payload growth per tab after gzip against `main`, for demo A and the synthetic subject, on a build of each. Over 30 kB on any tab stops for Meinich.
 - [ ] Full verification (Verification).
@@ -186,6 +186,54 @@ The review session checked issue #98, `deferred-work.md` lines 232 and 404, and 
 - Given the PR, then it reports each tab's gzip growth. The AI log states what could go wrong with a text shown beside figures it was not built from, and how the request path prevents it.
 
 ## Implementation Notes
+
+**Dispatch of 2026-11-30: the Execution tasks before the code review** (Meinich's order). 12 commits, `2cc3e25` … `20e1d98`, not pushed. No model call; no row deleted.
+
+**Guards removed** (each once, the file restored after; output from the implementation report):
+
+| Row | Guard removed | Failing test |
+|---|---|---|
+| Sentence start | the `OPENS_SENTENCE` upper-casing in `fillParts` | 3 tests in `fill.test.ts`, among them "upper-cases «bedre enn» at a sentence start, not mid-sentence" |
+| Sample only / beside full | `and not e.sample` | "the card reads only not sample"; "a sample row never replaces the full-run row" |
+| A test refuses (phrase) | the `phraseTest` call | "a refused row is withheld with its reason: the phrase test"; "an adjusted group whose default text fails a check" |
+| Digest mismatch, failed row, figure test | the `figureTest` check | 6 tests, among them "a digest mismatch is withheld and logged" and "a failed row" |
+| Adjusted, valid text | the adjusted branch of `explanationCard` | "an adjusted group with a valid default text" |
+| Adjusted, page | `adjusted: false` in the page | e2e "an adjusted group hides the text" (expected "adjusted", received "shown") |
+| Nothing to explain | the `namesSomething` check | "nothing to explain has its own sentence" |
+| Links | the rank-1 capital link | "every slot field links as the table says" |
+| Links, other tab | `FocusManager` ignoring the hash on a tab change | e2e "each figure link reaches its target" (on `driftsmargin.egen`) |
+| Links, same tab | the same-tab focus in `AnalysisLink` | the same test, on `driftsmargin.gap` |
+| Withheld log | the log line; the logger's `reason` field | 5 card tests; `test/logger.test.ts` |
+| Tab through the clamp | the `focusin` handler | e2e "tabbing through the clamped card never focuses a hidden link"; "focus in the text expands it" (`aria-expanded` expected "true") |
+| Reset from the card | the card heading as the reset's focus | e2e "Tilbakestill keeps share and multiple and focuses the heading" (`toBeFocused`) |
+| ✦ | `aria-hidden` on `AiMark` | e2e "✦ is hidden and KI-generert is read once" |
+| Payload | a slot id in `CardPart` | not runnable: `CardPart` has no such field, so it is a type error before any test runs |
+
+**Changes the spec did not ask for:**
+- `provenance-ids.ts`: `triggerId`, `bodyId` and `headingId` move to a plain module. The production server failed with «Attempted to call triggerId() from the server but triggerId is on the client».
+- `CAPITAL_PROVENANCE_ID` moves to `small-card.tsx`: otherwise `oversikt.tsx` and the card import each other.
+- `loadExplanation` throws on more than one row. Without it, "a sample row never replaces the full-run row" passed with the `not sample` filter removed: the key's order returned the full-run row first.
+- `toStoredExplanation` throws on a status or a tag the checks do not allow. With no dataset loaded, a row is withheld as `dataset_mismatch`.
+- The event `analysis.explanationFailed` logs a failed read, as the subject and candidate reads do.
+- `WITHHELD_REASONS` is written out in `logger.ts`, because the proxy loads the logger and must not import the explanation modules. `test/logger.test.ts` holds the list equal to the two tests' lists.
+- `fillTemplate` joins `fillParts`, so `pnpm explain`'s printed examples are upper-cased the same way. No digest changes.
+- Hand-written test lists:
+  - The false-refusal guard gains two entries: the card's own «ingen gap», «ingen styrke» hit `absence_claim`.
+  - `format-coverage` classifies `upperFirst`.
+  - A phone-row regex in `key-figure-table.test.ts` allows the row heading's new attributes.
+- `whitespace-pre-line`: demo A's stored text has paragraph breaks. Links are underlined.
+- `PeerChangeLink` takes `testId`, `PhoneRowToggle` takes `fragment`, and there is a `rowFragment` and an `EXPLANATION_HEADING_ID`.
+
+**Interpretations:**
+- The default analysis is computed on Oversikt only, the one tab with the card (adjusted URLs included), not on every tab.
+- `nothing` keeps its own sentence on an adjusted group too, since the sentence names the standard group.
+- `AiMark` has no `spoken` prop: no caller used the spoken branch (decision 9).
+- ✦ is drawn only beside a shown text.
+- "Les mer" keeps its label when open; `aria-expanded` gives the state.
+
+**Open before the review:**
+- Demo A's two chromium tests fail on this local database, which holds demo A's full-run text. They are to run after full verification's `pnpm seed`.
+- `test/db/derive.test.ts` "rebuilds exactly the rows the table held" fails on the restored dump (1 419 of 2 537), as in 4.3b. It passes on a seed-only database.
 
 ## Spec Change Log
 

@@ -1168,6 +1168,23 @@ test.describe('the explanation card (Story 4.4)', () => {
     });
   }
 
+  test('a click on a same-tab figure link focuses its trigger and opens nothing', async ({ page }) => {
+    const sameTab = LINKS.filter(([id]) => id === 'driftsmargin.gap' || id === 'oml.gap');
+    expect(sameTab).toHaveLength(2);
+    for (const [id, url, target] of sameTab) {
+      await page.goto(oversikt);
+      const index = LINKS.findIndex(([candidate]) => candidate === id);
+      // A pointer reaches a link below the clamp after "Les mer", as a reader would.
+      await more(page).click();
+      await expect(more(page)).toHaveAttribute('aria-expanded', 'true');
+      await links(page).nth(index).click();
+      await expect(page, id).toHaveURL(url);
+      await expect(target(page), id).toBeFocused();
+      await expect(target(page), id).toBeInViewport();
+      await expect(page.locator('[data-provenance-trigger][aria-expanded="true"]'), id).toHaveCount(0);
+    }
+  });
+
   test('an adjusted group hides the text', async ({ page }) => {
     const peer = firstPeer();
     await page.goto(`${oversikt}?ekskl=${peer}`);

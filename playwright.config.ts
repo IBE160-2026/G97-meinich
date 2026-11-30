@@ -10,7 +10,8 @@ import { defineConfig, devices } from '@playwright/test';
 // e2e/failed-subject.spec.ts (Story 2.9), e2e/synthetic-currency.spec.ts
 // (Story 2.10) and e2e/synthetic-documents.spec.ts (Story 3.1b) each commit
 // synthetic companies to the local database for their own run and remove
-// them after (e2e/synthetic.ts). They form a project of their own that
+// them after (e2e/synthetic.ts); since Story 4.4 the last also commits one
+// explanation row for its subject, which goes with the company. They form a project of their own that
 // depends on the other two, so it runs last and no other spec sees them;
 // the global setup removes any a crashed run left behind before any project
 // starts.

@@ -13,7 +13,11 @@
 //   for 2025, all on the manifest's list while their spec runs, so every
 //   document row of the subject's key-figure table is compared, which no
 //   company in the committed seed was before Story 5.4 committed the demo
-//   pools' document rows.
+//   pools' document rows. Since Story 4.4 its subject also has one
+//   hand-written explanation row (SYNTHETIC_EXPLANATION), whose digest is the
+//   default analysis `pnpm explain` computes on the committed rows: no
+//   company in the committed seed has a stored explanation (the export
+//   writes none until Story 5.5).
 //
 // They are the e2e fixtures that commit rows: the production server reads
 // only committed data, so a rolled-back transaction would show it nothing.
@@ -21,8 +25,9 @@
 // tests read it), refuses any host but localhost or 127.0.0.1, and removes
 // everything it adds before and after its spec (idempotently, so a crashed
 // run is cleaned up by the next one): the company row, which takes its
-// filing, key figures, document and column by ON DELETE CASCADE, and its
-// orgnr on the manifest's list of orgnrs with document figures.
+// filing, key figures, document, column and explanation by ON DELETE
+// CASCADE, and its orgnr on the manifest's list of orgnrs with document
+// figures.
 //
 // SYNTHETIC's revenue, 2 500 000 kr, and SYNTHETIC_USD's, 500 000, lie
 // outside demo A's (about 21,5 mill. kr) and demo B's (about 40,5 mill. kr) size bands
@@ -42,11 +47,14 @@
 // against exactly the ten synthetic peers; `insertSyntheticDocuments`
 // refuses to run otherwise. The seed's companies in its band have no
 // document figures, so they are left out of the document rows.
+import path from 'node:path';
 import postgres from 'postgres';
+import type { ExplanationAnalysis } from '../src/analysis/explanation-payload.ts';
 import { Decimal } from '../src/engine/decimal.ts';
 import { DOCUMENT_FIGURE_COLUMNS, type DocumentField } from '../src/engine/document-inputs.ts';
 import { SIZE_BANDS } from '../src/engine/peers.ts';
-import { supabaseDbUrl } from '../test/db/db-env.ts';
+import type { StoredTemplate } from '../src/explanation/figure-test.ts';
+import { root, supabaseDbUrl } from '../test/db/db-env.ts';
 
 export const SYNTHETIC = {
   orgnr: '999999905',
@@ -492,6 +500,93 @@ export async function insertSyntheticDocuments(): Promise<void> {
       }
       await listAll(tx, documentOrgnrs());
     });
+  } finally {
+    await sql.end();
+  }
+}
+
+/**
+ * Story 4.4 (decision 7): the explanation of SYNTHETIC_DOCUMENTS' subject,
+ * written here by hand for its default analysis, which names the profit gap
+ * (driftsmargin), three capital gaps (oml, then the working-capital total,
+ * then kfd), no strength and no note. The spec asserts that it passes the
+ * figure test and the phrase test before it is stored.
+ */
+export const SYNTHETIC_EXPLANATION = {
+  template:
+    'I {{aar}} er driftsmarginen {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}} blant {{antall}}. ' +
+    'Driftsmarginen ligger {{driftsmargin.retning}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av gruppen. ' +
+    'Om driftsmarginen nådde grensen for beste fjerdedel, {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år. ' +
+    'Omløpshastigheten på driftseiendelene er {{oml.egen}}, og å nå beste fjerdedel ville frigjøre {{oml.gap}} i kapital én gang; ' +
+    'det er {{oml.rang}} blant engangsgapene i kapital. ' +
+    'Arbeidskapitalen gir et kapitalgap på {{arbeidskapital.gap}} én gang, {{arbeidskapital.rang}}. ' +
+    'Kundefordringsdagene gir {{kfd.gap}} én gang, {{kfd.rang}}.',
+  /** Hand-written: not from a model, in no batch. */
+  modelId: 'e2e-hand-written',
+  batchId: 'e2e-synthetic',
+} as const;
+
+/** The default analysis of SYNTHETIC_DOCUMENTS' subject and the loaded dataset's tag. */
+export type SyntheticAnalysis = { readonly analysis: ExplanationAnalysis; readonly dataset: 'demo' | 'full' };
+
+/**
+ * The subject's default analysis as `pnpm explain` computes it
+ * (`subjectAnalysis` in scripts/explain-compute.ts, through Vite's module
+ * runner, as the seed loader reaches it) on the committed rows, read as the
+ * owner, and the loaded dataset's tag.
+ */
+export async function syntheticDocumentsAnalysis(): Promise<SyntheticAnalysis> {
+  const sql = ownerSql();
+  try {
+    const { runnerImport } = await import('vite');
+    const { module } = await runnerImport<typeof import('../scripts/explain-compute.ts')>(path.join(root, 'scripts', 'explain-compute.ts'), {
+      root,
+      configFile: false,
+      logLevel: 'error',
+      resolve: { alias: { 'server-only': path.join(root, 'node_modules', 'server-only', 'empty.js') } },
+    });
+    const result = await module.subjectAnalysis(SYNTHETIC_DOCUMENTS.subject.orgnr, sql);
+    if (result.kind !== 'analysis') throw new Error(`the synthetic subject's default analysis is ${result.kind}`);
+    const [loaded] = await sql<{ dataset: string }[]>`select dataset from register.dataset`;
+    const dataset = loaded?.dataset;
+    if (dataset !== 'demo' && dataset !== 'full') throw new Error('no dataset is loaded; run `pnpm seed`');
+    return { analysis: result.analysis, dataset };
+  } finally {
+    await sql.end();
+  }
+}
+
+/** The stored row of SYNTHETIC_EXPLANATION for `analysis`, as the figure test reads it. */
+export function syntheticExplanationRow({ analysis, dataset }: SyntheticAnalysis): StoredTemplate {
+  const ids: string[] = [];
+  for (const match of SYNTHETIC_EXPLANATION.template.matchAll(/\{\{([^{}]*)\}\}/g)) {
+    const id = match[1] ?? '';
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return {
+    status: 'explained',
+    template: SYNTHETIC_EXPLANATION.template,
+    slot_ids: ids,
+    filing_year: analysis.filingYear,
+    analysis_digest: analysis.digest,
+    dataset,
+  };
+}
+
+/**
+ * Commits `row` as the subject's full-run explanation. Removed with the
+ * subject (ON DELETE CASCADE) by removeSyntheticDocuments, before and after
+ * the spec and in the global setup.
+ */
+export async function insertSyntheticExplanation(row: StoredTemplate): Promise<void> {
+  const sql = ownerSql();
+  try {
+    await sql`
+      insert into register.explanation (orgnr, status, template, slot_ids, filing_year, analysis_digest, prompt_hash,
+                                        model_id, dataset, sample, batch_id, generated_at)
+      values (${SYNTHETIC_DOCUMENTS.subject.orgnr}, ${row.status}, ${row.template}, ${row.slot_ids as string[]},
+              ${row.filing_year}, ${row.analysis_digest}, ${'0'.repeat(64)}, ${SYNTHETIC_EXPLANATION.modelId},
+              ${row.dataset}, false, ${SYNTHETIC_EXPLANATION.batchId}, now())`;
   } finally {
     await sql.end();
   }

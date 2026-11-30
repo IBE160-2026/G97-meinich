@@ -244,6 +244,35 @@ The review session checked issue #98, `deferred-work.md` lines 232 and 404, and 
 
 ## Review Triage Log
 
+### Review of the diff from `886ef3a` (2026-11-30)
+
+Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG). The BMAD session checked each finding against the code before giving its verdict. The diff left out `_bmad-output/`, and EC read the spec as its claims file.
+
+| # | Layer | Finding | Verdict | Route |
+|---|---|---|---|---|
+| R1 | VG | A failed `lookupExplanation` is untested: the fixed message, the log line `analysis.explanationFailed` with only the class and SQLSTATE, and the rejection before the Suspense boundary. `test/analysis/failed-read.test.ts` stops at an earlier read. | medium: a `catch` returning null would turn a database error into a silent "ingen lagret forklaring" with status 200 | patch: extend `failed-read.test.ts` (the lookup; the page on Oversikt with only the explanation query throwing) |
+| R2 | BH, EC | `spokenKi` in `test/analysis/peer-list.test.ts` counts markup no component renders since `Mark` was removed, so it cannot fail | low | patch: remove the assertion; `glyphs` and the `aiKey` text check stay |
+| R3 | BH | The comment on `ExplanationCardView`'s `none` says "or no default analysis to explain", but a stored row beside an empty standard group is `withheld` (`no_analysis`) | low: the comment is wrong, the code is as tested | patch: correct the comment |
+| R4 | BH, EC | "Les mer" keeps its label when open, so the same words collapse the text | low: a sighted user reads "Les mer" on an open text | patch: the label reads "Vis mindre" when open (`explanation.card.less`), with a test |
+| R5 | BH | `peers[0]?.orgnr ?? ''` (two synthetic tests) and `A.orgnr ?? ''` (oversikt.spec.ts) are silent fallbacks to `?ekskl=` | low | patch: throw when absent |
+| R6 | BH | A same-tab figure link is tested only with focus and Enter, never with a mouse click (the `onClick` path in `AnalysisLink`) | low | patch: an e2e mouse click on `driftsmargin.gap` and on the rank-1 capital gap, the target focused |
+| R7 | EC | A reset from the card that commits after the user has left Oversikt focuses nothing: `card-explanation` is not on the page | low | patch: fall back to the panel `h2` |
+| R8 | BH | New comment lines in `e2e/global-setup.ts`, `playwright.config.ts` and `focus-manager.tsx` run past the files' wrapping | low | patch: rewrap |
+| R9 | BH | AGENTS.md does not describe the new read, the log events, or the committed explanation row | low: the Docs task, not yet run | Docs task (before the PR) |
+| R10 | BH | The `deferred-work.md` entry for `AiMark`, `Mark` and `peers.ai` is still open | low | Docs task |
+| R11 | BH | UX-DR33, `epics.md:1735` and EXPERIENCE.md:322 say "once per cell; where a basis and a flag share a cell, once for both", which the removed `spoken` branch did | low: true again only if stage 4/5 is turned back on | Docs task: the question-26 entry in `deferred-work.md` says that turning a signal on needs a spoken marker again; UX-DR33 itself is unchanged |
+| R12 | BH | A `failed` row logs `warn` `not_explained` on every Oversikt request | false as a defect: the frozen matrix row "No row / failed row" asks for exactly this, so the 316 refused texts are visible in the logs, not silent | reject |
+| R13 | BH, EC | `OPENS_SENTENCE` takes every «.» as a sentence end, so a slot after «ca.» or «bl.a.» would be upper-cased mid-sentence | false in the data: over the 4 257 stored templates, 0 of the 3 958 upper-cased slots follow an abbreviation (`.local/scratch-4.4/abbrev.mjs`) | reject |
+| R14 | EC | A slot opening a paragraph after text with no final punctuation stays lower case | false in the data: 0 in the 4 257 templates | reject |
+| R15 | BH, EC | "Les mer" shows even when the text fits in two lines | low: the stored texts run 2–11 sentences, so two lines at full width hold almost none; measuring adds client code | reject |
+| R16 | BH | `fillTemplate` changed meaning for `pnpm explain`'s printed examples | false as a defect: the examples are printed, never stored, and now read as the card shows them (Implementation Notes) | reject |
+| R17 | BH | `hashTarget` now skips an element that is not displayed | false: `focus()` on an element that is not displayed did nothing before; now focus falls back to the h1, as with no hash | reject |
+| R18 | BH, EC | On a tab change the hash wins over the panel `h2`, or a stale hash moves focus | false: the tab links are built by `hrefFor` without a fragment, so a tab change's URL carries no hash; only the explanation's links set one | reject |
+| R19 | EC | Collapsing the text while a link inside it has focus | false: collapsing is a click on the button, which takes the focus | reject |
+| R20 | EC | A same-tab fragment whose target is missing fails silently | maybe-false, low if true: the payload's profit gap and rank-1 capital gap come from the same `margin.gap` and `largestCapitalGap` as the hero's and the capital card's drill-downs; the e2e covers both on the synthetic subject | reject |
+| R21 | BH | The card does not date its text (`generated_at`) | false as a defect: no FR or UX rule asks for it | reject |
+| R22 | BH | The synthetic row's placeholder prompt hash and model id | false: the card never reads either; AD-13's digest and the two tests are the gate | reject |
+
 ## Design Notes
 
 **Measured at the checkpoint** (2026-11-30; local database, no model call, totals only; `.local/scratch-4.4/measure.ts`, 344 s, through the request path's reads):

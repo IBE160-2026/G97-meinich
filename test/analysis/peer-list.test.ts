@@ -76,7 +76,6 @@ const cards = (html: string) => /data-testid="peer-cards"[\s\S]*$/.exec(html)?.[
 const cellsOf = (tr: string) => [...tr.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((match) => match[1] ?? '');
 const bodyRows = (html: string) => [...table(html).matchAll(/<tbody>([\s\S]*)<\/tbody>/g)].flatMap((m) => [...(m[1] ?? '').matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((r) => r[1] ?? ''));
 const text = (markup: string) => markup.replace(/<!-- -->/g, '').replace(/<[^>]+>/g, '');
-const spokenKi = (markup: string) => markup.split(`<span class="sr-only">${nb['explanation.card.aiKey']} </span>`).length - 1;
 const glyphs = (markup: string) => markup.split(GLYPH).length - 1;
 
 /** The 'use client' components the list renders, which findElement does not call. */
@@ -138,7 +137,6 @@ describe('PeerList', () => {
       expect(markup).not.toContain(nb['explanation.card.aiKey']);
       expect(markup).not.toContain(nb['peers.flag']);
       expect(glyphs(markup)).toBe(0);
-      expect(spokenKi(markup)).toBe(0);
     }
     expect(glyphs(html)).toBe(0);
     expect(bodyRows(html)).toHaveLength(5);

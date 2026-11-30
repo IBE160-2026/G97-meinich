@@ -519,6 +519,9 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['explanation.note.documentMissing', 'note_paraphrase', 'er ikke med i analysen'],
     ['explanation.note.notReadInV1', 'note_paraphrase', 'ikke lest i denne versjonen'],
     ['explanation.note.notReadInV1', 'note_paraphrase', 'er ikke med i analysen'],
+    // Story 4.4: the card's own sentence for a default analysis that names nothing, never the model's.
+    ['explanation.card.nothing', 'absence_claim', 'ingen gap'],
+    ['explanation.card.nothing', 'absence_claim', 'ingen styrke'],
     ['legend: plassering', 'meta_text', 'sloten'],
     ['legend: retning', 'direction_phrase_outside_slot', 'lik medianen'],
     ['legend: retning', 'meta_text', 'teksten'],

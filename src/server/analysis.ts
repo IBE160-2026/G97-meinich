@@ -35,7 +35,7 @@ import type { DocumentBasis } from '../engine/document-inputs.ts';
 import { businessTypeFromColumn, fingerprintFromColumns, type FingerprintColumns } from '../engine/fingerprint.ts';
 import { API_KEY_FIGURE_COLUMNS, apiKeyFigures, parseId, parseOre, type ApiKeyFiguresRow } from '../engine/inputs.ts';
 import { subjectBenchmarkFiling, type CandidateFiling } from '../engine/peers.ts';
-import type { StoredTemplate } from '../explanation/figure-test.ts';
+import type { DatasetTag, StoredExplanation } from '../analysis/explanation-card.ts';
 import { failureKind, log } from '../logger.ts';
 import type postgres from 'postgres';
 import { readerSql } from './db.ts';
@@ -361,24 +361,6 @@ export const lookupCandidates = cache(
   },
 );
 
-/** A loaded dataset's tag, as register.dataset and register.explanation write it. */
-export type DatasetTag = 'demo' | 'full';
-
-/**
- * The company's stored explanation, as the card reads it (Story 4.4; FR-52,
- * AD-13): the full-run row (`not sample`; a sample row is never shown and
- * never stands in for the full-run one) with the columns the figure test
- * reads, and the tag of the dataset loaded now. Null when the company has no
- * full-run row. Whether the text is shown is decided by the figure test and
- * the phrase test against the current default analysis
- * (src/analysis/explanation-card.ts), never here.
- */
-export type StoredExplanation = {
-  readonly row: StoredTemplate;
-  /** register.dataset's tag; null when no seed is loaded. */
-  readonly loadedDataset: DatasetTag | null;
-};
-
 type ExplanationRow = {
   status: string;
   template: string | null;
@@ -389,7 +371,12 @@ type ExplanationRow = {
   loaded_dataset: string | null;
 };
 
-// The company's full-run row and the loaded dataset's tag, in one statement.
+// The company's full-run row and the loaded dataset's tag, in one statement
+// (Story 4.4; FR-52, AD-13): the full-run row (`not sample`; a sample row is
+// never shown and never stands in for the full-run one), with the columns
+// the figure test reads. Whether its text is shown is decided by the figure
+// test and the phrase test against the current default analysis
+// (src/analysis/explanation-card.ts), never here.
 // `not e.sample` is the card's only filter: the figure test decides the rest.
 export const EXPLANATION_SQL = `
 select e.status,

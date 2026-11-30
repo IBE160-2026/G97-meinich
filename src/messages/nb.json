@@ -397,5 +397,9 @@
   "explanation.peerCountOne": "1 sammenlignbart selskap",
   "explanation.note.documentFailed": "Selskapets årsregnskap kunne ikke leses sikkert, og nøkkeltallene fra årsregnskapet er ikke med i analysen.",
   "explanation.note.documentMissing": "Selskapets årsregnskap er ikke lest inn, og nøkkeltallene fra årsregnskapet er ikke med i analysen.",
-  "explanation.note.notReadInV1": "Selskapets årsregnskap er ikke lest i denne versjonen, og nøkkeltallene fra årsregnskapet er ikke med i analysen."
+  "explanation.note.notReadInV1": "Selskapets årsregnskap er ikke lest i denne versjonen, og nøkkeltallene fra årsregnskapet er ikke med i analysen.",
+  "explanation.card.noText": "Det finnes ingen lagret forklaring for dette selskapet.",
+  "explanation.card.nothing": "Analysen mot standard peer-gruppe har ingen gap og ingen styrke å forklare.",
+  "explanation.card.adjusted": "Forklaringen gjelder standard peer-gruppe. {tilbakestill} for å se den.",
+  "explanation.card.reset": "Tilbakestill"
 }

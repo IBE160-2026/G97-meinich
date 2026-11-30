@@ -1,9 +1,9 @@
 // The Oversikt tab (Stories 1.9, 3.4; FR-27, FR-29, FR-30; EXPERIENCE.md
 // "Oversikt", "Beeswarm", "Small card"; DESIGN.md "Layout & Spacing"): the
 // 12-column card grid — the hero (5 columns), the driftsmargin beeswarm with
-// its compact list (7), and three small cards of 4 each, which keep their
-// place when empty. One column below `md`, in that order. No explanation row
-// and no placeholder for it in v1 (Epic 4). Story 3.5: the hero's and the
+// its compact list (7), three small cards of 4 each, which keep their place
+// when empty, and the explanation card across all 12 (Story 4.4). One column
+// below `md`, in that order. Story 3.5: the hero's and the
 // capital card's top note link to Verdi ("· Endre i Verdi"), and every link
 // is an AnalysisLink, which keeps the live share and multiple.
 //
@@ -13,6 +13,7 @@
 // one client module, the chart, receives exactly those.
 import { groupBeeswarm, type BeeswarmView, type MarginRow } from '@/analysis/beeswarm';
 import { oversiktCards } from '@/analysis/oversikt-cards';
+import type { ExplanationCardView } from '@/analysis/explanation-card';
 import type { ProvenanceView } from '@/analysis/provenance';
 import type { ShownGroup } from '@/analysis/shown-group';
 import type { DocumentBasis } from '@/engine/document-inputs';
@@ -21,10 +22,11 @@ import type { Candidate } from '@/server/analysis';
 import type { SubjectKeyFigures } from '@/analysis/view';
 import { AnalysisLink } from './analysis-link';
 import { BeeswarmChart } from './beeswarm-chart';
+import { ExplanationCard } from './explanation-card';
 import { OversiktHero } from './oversikt-hero';
 import { emptyText } from './peer-list';
 import { ShowNumbers } from './show-numbers';
-import { SmallCard } from './small-card';
+import { CAPITAL_PROVENANCE_ID, SmallCard } from './small-card';
 
 const HEADING_ID = 'beeswarm-heading';
 
@@ -206,13 +208,11 @@ function BeeswarmCard({ view }: { readonly view: BeeswarmView }) {
   );
 }
 
-/** The capital card's drill-down's id. */
-const CAPITAL_PROVENANCE_ID = 'card-capital-prov';
-
 export function Oversikt({
   group,
   subject,
   provenance,
+  explanation,
 }: {
   /** The shown group, the same the table and the Peers tab read. */
   readonly group: ShownGroup<Candidate>;
@@ -224,6 +224,8 @@ export function Oversikt({
   };
   /** The drill-downs of the hero's and the capital card's amounts (Story 3.7); null where there is none. */
   readonly provenance: { readonly hero: ProvenanceView | null; readonly capital: ProvenanceView | null };
+  /** The explanation card's view (Story 4.4), built from the standard group whatever group is shown. */
+  readonly explanation: ExplanationCardView;
 }) {
   const context = { filingYear: group.filingYear, valuta: group.valuta, unstatedField: group.unstatedField };
   const empty = group.emptyReason === null ? null : emptyText(group.emptyReason, context);
@@ -259,6 +261,7 @@ export function Oversikt({
         valueSize="figure"
         more={cards.missing.more === null ? null : { text: cards.missing.more, target: { fane: 'nokkeltall' } }}
       />
+      <ExplanationCard view={explanation} />
     </div>
   );
 }

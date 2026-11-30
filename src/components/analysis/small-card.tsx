@@ -16,6 +16,9 @@ import type { AnalysisTarget } from '@/analysis/peer-change';
 import { AnalysisLink } from './analysis-link';
 import { TopNote } from './top-note';
 
+/** "Største kapitalgap"'s drill-down id: the capital card's amount has it, and the explanation links to its trigger (Story 4.4). */
+export const CAPITAL_PROVENANCE_ID = 'card-capital-prov';
+
 export function SmallCard({
   id,
   kicker,

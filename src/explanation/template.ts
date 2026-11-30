@@ -7,6 +7,7 @@
 // nothing in src/ may import or name batch step 2
 // (test/classify/key-boundary.test.ts).
 import type { Slot } from '../analysis/explanation-payload.ts';
+import { upperFirst } from '../engine/format.ts';
 
 /** Why a template is not stored. */
 export type TemplateRefusal =
@@ -121,12 +122,40 @@ export function templateParts(template: string): TemplatePart[] {
   return parts;
 }
 
-/** A template with each slot reference replaced by its slot's text: what a reader would see. */
-export function fillTemplate(template: string, slots: readonly Pick<Slot, 'id' | 'text'>[]): string {
+/** One piece of a filled template: text the model wrote, or a slot's text with the slot's id. */
+export type FilledPart = { readonly kind: 'text'; readonly text: string } | { readonly kind: 'slot'; readonly id: string; readonly text: string };
+
+// The text before a slot ends a sentence: nothing yet, or «.», «!» or «?», then only spaces and opening marks.
+const OPENS_SENTENCE = /(?:^|[.!?])[\s«"“(]*$/u;
+
+/**
+ * A template cut into its parts, each slot reference replaced by its slot's
+ * text (Story 4.4). A slot that opens a sentence, at the text's start or
+ * after «.», «!» or «?», has its first letter upper-cased (`upperFirst`):
+ * «under medianen» reads «Under medianen» there and is unchanged
+ * mid-sentence. Only the filled text changes: the slot's own text, and so
+ * the digest, never does. Throws on a reference to no slot: the caller has
+ * run the figure test, which refuses one.
+ */
+export function fillParts(template: string, slots: readonly Pick<Slot, 'id' | 'text'>[]): FilledPart[] {
   const byId = new Map(slots.map((slot) => [slot.id, slot.text]));
-  return template.replace(SLOT_REFERENCE, (_match, id: string) => {
-    const text = byId.get(id);
-    if (text === undefined) throw new Error(`no slot ${id}`);
-    return text;
+  let before = '';
+  return templateParts(template).map((part): FilledPart => {
+    if (part.kind === 'text') {
+      before += part.text;
+      return part;
+    }
+    const text = byId.get(part.id);
+    if (text === undefined) throw new Error(`no slot ${part.id}`);
+    const shown = OPENS_SENTENCE.test(before) ? upperFirst(text) : text;
+    before += shown;
+    return { kind: 'slot', id: part.id, text: shown };
   });
+}
+
+/** A template with each slot reference replaced by its slot's text, as `fillParts` fills it: what a reader would see. */
+export function fillTemplate(template: string, slots: readonly Pick<Slot, 'id' | 'text'>[]): string {
+  return fillParts(template, slots)
+    .map((part) => part.text)
+    .join('');
 }

@@ -399,6 +399,7 @@
   "explanation.note.notReadInV1": "Selskapets årsregnskap er ikke lest i denne versjonen, og nøkkeltallene fra årsregnskapet er ikke med i analysen.",
   "explanation.card.kicker": "Forklaring",
   "explanation.card.more": "Les mer",
+  "explanation.card.less": "Vis mindre",
   "explanation.card.aiKey": "KI-generert",
   "explanation.card.source": "Skrevet av KI ut fra tall Peerless har regnet ut. Hvert tall finnes i analysen.",
   "explanation.card.noText": "Det finnes ingen lagret forklaring for dette selskapet.",

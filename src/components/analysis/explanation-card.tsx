@@ -59,7 +59,7 @@ export function ExplanationCard({ view }: { readonly view: ExplanationCardView }
       </h3>
       {view.kind === 'shown' ? (
         <>
-          <ExplanationText more={t('explanation.card.more')}>
+          <ExplanationText more={t('explanation.card.more')} less={t('explanation.card.less')}>
             {view.parts.map((part, i) => {
               if (part.link === null) return part.text;
               const { target, fragment } = linkTarget(part.link);

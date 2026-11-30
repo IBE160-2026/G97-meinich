@@ -1,7 +1,8 @@
 'use client';
 // The explanation's text, clamped to two lines, and "Les mer", which
 // expands it in place (Story 4.4; EXPERIENCE.md "Explanation card";
-// UX-DR14): a button with `aria-expanded` and `aria-controls`. The text and
+// UX-DR14): a button with `aria-expanded` and `aria-controls`, which reads
+// "Vis mindre" while the text is open and collapses it again. The text and
 // its links arrive server-rendered as children; this module formats nothing
 // and knows no figure.
 //
@@ -13,7 +14,17 @@
 import { useId, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
-export function ExplanationText({ more, children }: { readonly more: string; readonly children: ReactNode }) {
+export function ExplanationText({
+  more,
+  less,
+  children,
+}: {
+  /** "Les mer": the button's label while the text is clamped. */
+  readonly more: string;
+  /** "Vis mindre": its label while the text is open. */
+  readonly less: string;
+  readonly children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const text = useRef<HTMLParagraphElement>(null);
@@ -39,7 +50,7 @@ export function ExplanationText({ more, children }: { readonly more: string; rea
         className="mt-1 inline-flex min-h-6 min-w-6 items-center text-[13px] text-link underline underline-offset-2"
         data-testid="explanation-more"
       >
-        {more}
+        {open ? less : more}
       </button>
     </>
   );

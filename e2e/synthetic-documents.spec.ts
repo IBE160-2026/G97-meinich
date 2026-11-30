@@ -1100,6 +1100,12 @@ test.describe('the explanation card (Story 4.4)', () => {
     await expect(more(page)).toHaveAttribute('aria-expanded', 'true');
     await expect(text(page)).toHaveCSS('-webkit-line-clamp', 'none');
     await expect(more(page)).toBeFocused();
+    await expect(more(page)).toHaveText(nb['explanation.card.less']);
+    // A second click collapses it back.
+    await more(page).click();
+    await expect(more(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(text(page)).toHaveCSS('-webkit-line-clamp', '2');
+    await expect(more(page)).toHaveText(nb['explanation.card.more']);
   });
 
   test('focus in the text expands it', async ({ page }) => {

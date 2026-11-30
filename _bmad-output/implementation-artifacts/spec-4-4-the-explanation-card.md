@@ -175,7 +175,7 @@ The review session checked issue #98, `deferred-work.md` lines 232 and 404, and 
 - [x] UI: `explanation-card.tsx`, `oversikt.tsx`, `analysis-page.tsx`, the `AnalysisLink` fragment, the `peer-change.tsx` focus, nb.json, and `AiMark`/`Mark` (decision 9).
 - [x] `e2e/synthetic.ts` and `synthetic-documents.spec.ts`; demo A's no-text case in chromium.
 - [x] bmad-build code review; fixes in their own commits.
-- [x] Payload growth per tab after gzip against `main`, for demo A and the synthetic subject, on a build of each. Over 30 kB on any tab stops for Meinich.
+- [x] Payload growth per tab after gzip against `main`, for demo A and B, on a build of each. Over 30 kB on any tab stops for Meinich. B was measured instead of the synthetic subject because both demo companies have a stored text in the local database, so the card is shown for both.
 - [x] Full verification (Verification).
 - [x] Docs (Code Map).
 

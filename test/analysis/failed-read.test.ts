@@ -7,6 +7,8 @@
 // when the subject read before it succeeds. So does a failed coverage read
 // (Epic 1 follow-ups, retro R1 and R4): on the front page, and for an
 // uncovered company, where the page reads it before its Suspense boundary.
+// So does a failed explanation read on Oversikt (Story 4.4), which the page
+// also makes before its Suspense boundary.
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,7 +32,10 @@ const navigation = vi.hoisted(() => ({
 // it, and every other query throws: the candidate read (sql.unsafe) and the
 // coverage read (src/server/search.ts, a tagged template, so a call of the
 // client itself).
-const database = vi.hoisted(() => ({ subjectRow: null as Record<string, unknown> | null }));
+// With `explanationOnly` set as well, every sql.unsafe query but the one that
+// names register.explanation returns no rows (the candidate read), and that
+// one throws (Story 4.4).
+const database = vi.hoisted(() => ({ subjectRow: null as Record<string, unknown> | null, explanationOnly: false }));
 
 vi.mock('server-only', () => ({}));
 vi.mock('../../src/server/db.ts', () => ({
@@ -43,6 +48,7 @@ vi.mock('../../src/server/db.ts', () => ({
     return Object.assign(sql, {
       unsafe: async (query: string) => {
         if (query.includes('register.covered_industry')) return [row];
+        if (database.explanationOnly && !query.includes('register.explanation')) return [];
         throw new PostgresError(DRIVER_MESSAGE);
       },
     });
@@ -86,7 +92,8 @@ const NO_FINGERPRINT = {
   capitalised_intangibles: null,
 };
 
-const { lookupCandidates, lookupSubject } = await import('../../src/server/analysis.ts');
+
+const { lookupCandidates, lookupExplanation, lookupSubject } = await import('../../src/server/analysis.ts');
 const { failureKind } = await import('../../src/logger.ts');
 const { default: AnalysisLayout } = await import('../../src/app/analyse/[orgnr]/layout.tsx');
 const { AnalysisPage, analysisMetadata } = await import('../../src/components/analysis/analysis-page.tsx');
@@ -95,8 +102,38 @@ const { default: HomePage } = await import('../../src/app/page.tsx');
 const ORGNR = '813235552';
 const FIXED = 'analysis: subject lookup failed';
 
+// A covered AS with a calendar-year NOK filing: the page goes on to read its candidates.
+const coveredAsRow = {
+  ...NO_FINGERPRINT,
+  orgnr: ORGNR,
+  navn: 'ADMMIT AS',
+  organisasjonsform: 'AS',
+  naeringskode1: '62.100',
+  naeringskode1_beskrivelse: 'Dataprogrammeringstjenester',
+  forretningsadresse_kommune: 'VINDAFJORD',
+  covered: true,
+  brreg_id: '1',
+  filing_year: 2025,
+  regnskapstype: 'SELSKAP',
+  periode_fra: '2025-01-01',
+  periode_til: '2025-12-31',
+  valuta: 'NOK',
+  regnskapsregler: 'regnskapslovenAlminneligRegler',
+  smaa_foretak: true,
+  avviklingsregnskap: false,
+  filing_read_at: new Date('2026-10-11T10:09:57Z'),
+  sum_driftsinntekter_ore: '1670000000',
+  driftsresultat_ore: '35070000',
+  sum_driftskostnad_ore: null,
+  sum_eiendeler_ore: '800000000',
+  sum_egenkapital_gjeld_ore: null,
+  sum_egenkapital_ore: '300000000',
+  sum_gjeld_ore: null,
+};
+
 afterEach(() => {
   database.subjectRow = null;
+  database.explanationOnly = false;
   vi.restoreAllMocks();
   navigation.notFound.mockClear();
   navigation.redirect.mockClear();
@@ -156,40 +193,11 @@ describe('a failed candidate read (Story 1.7)', () => {
 });
 
 describe('a failed candidate read after a successful subject read (Story 1.7)', () => {
-  // A covered AS with a calendar-year NOK filing: the page goes on to read
-  // its candidates, and that read fails.
-  const coveredAs = {
-    ...NO_FINGERPRINT,
-    orgnr: ORGNR,
-    navn: 'ADMMIT AS',
-    organisasjonsform: 'AS',
-    naeringskode1: '62.100',
-    naeringskode1_beskrivelse: 'Dataprogrammeringstjenester',
-    forretningsadresse_kommune: 'VINDAFJORD',
-    covered: true,
-    brreg_id: '1',
-    filing_year: 2025,
-    regnskapstype: 'SELSKAP',
-    periode_fra: '2025-01-01',
-    periode_til: '2025-12-31',
-    valuta: 'NOK',
-    regnskapsregler: 'regnskapslovenAlminneligRegler',
-    smaa_foretak: true,
-    avviklingsregnskap: false,
-    filing_read_at: new Date('2026-10-11T10:09:57Z'),
-    sum_driftsinntekter_ore: '1670000000',
-    driftsresultat_ore: '35070000',
-    sum_driftskostnad_ore: null,
-    sum_eiendeler_ore: '800000000',
-    sum_egenkapital_gjeld_ore: null,
-    sum_egenkapital_ore: '300000000',
-    sum_gjeld_ore: null,
-  };
 
   it.each([{ orgnr: ORGNR, fane: 'peers' }, { orgnr: ORGNR }])(
     'makes the page and its metadata throw the candidate error, not answer 404 or redirect: %o',
     async (segments) => {
-      database.subjectRow = coveredAs;
+      database.subjectRow = coveredAsRow;
       for (const run of [() => AnalysisPage({ segments, searchParams: {} }), () => analysisMetadata(segments, {})]) {
         const log = vi.spyOn(console, 'error').mockImplementation(() => {});
         const error = await run().then(
@@ -207,6 +215,27 @@ describe('a failed candidate read after a successful subject read (Story 1.7)', 
       }
     },
   );
+});
+
+describe('a failed explanation read (Story 4.4)', () => {
+  const EXPLANATION_FIXED = 'analysis: explanation lookup failed';
+  const LOGGED = '{"level":"error","event":"analysis.explanationFailed","failure":"PostgresError 57014"}';
+
+  it('throws a fixed error, and the log names only the class and the SQLSTATE', async () => {
+    const logged = await expectFixedThrow(() => lookupExplanation(ORGNR), EXPLANATION_FIXED);
+    expect(logged).toBe(LOGGED);
+  });
+
+  it('makes Oversikt throw it before its Suspense boundary, not answer 404 or redirect', async () => {
+    // The subject read and the candidate read succeed (no candidates); only the explanation read fails.
+    database.subjectRow = { ...coveredAsRow };
+    database.explanationOnly = true;
+    const logged = await expectFixedThrow(
+      () => AnalysisPage({ segments: { orgnr: ORGNR, fane: 'oversikt' }, searchParams: {} }),
+      EXPLANATION_FIXED,
+    );
+    expect(logged).toBe(LOGGED);
+  });
 });
 
 describe('a failed coverage read on the front page (retro R1)', () => {

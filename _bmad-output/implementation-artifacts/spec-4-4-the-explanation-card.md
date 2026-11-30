@@ -2,7 +2,7 @@
 title: 'Story 4.4: The explanation card'
 type: 'feature'
 created: '2026-11-30'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: '886ef3a48582c8527ccf2f92f4d3f1bd3e01cddf'
 route: 'dispatch'
 review_loop_iteration: 0

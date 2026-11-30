@@ -20,25 +20,10 @@ export type PeerCardLabels = {
   readonly excluded: string;
 };
 
-/** The glyph, U+2726, the same in every marker. */
-export const AI_GLYPH = '✦';
-
 export const CARD_LIST_CLASS =
   'm-0 list-none p-0 [&>li]:border-b [&>li]:border-divider [&>li]:py-3 [&_p]:m-0 [&_p]:font-semibold [&_p]:break-words ' +
   '[&_dl]:m-0 [&_dl]:mt-1 [&_dl]:grid [&_dl]:grid-cols-[auto_minmax(0,1fr)] [&_dl]:gap-x-3 [&_dl]:gap-y-1 [&_dl]:text-[13px] ' +
   '[&_dt]:text-slate [&_dd]:m-0 [&_dd]:break-words [&_dd:nth-of-type(-n+2)]:figure';
-
-/** ✦, `aria-hidden`; `ki` is the spoken "KI-generert", or null to say nothing. Used by ai-mark.tsx. */
-export function Mark({ ki }: { readonly ki: string | null }) {
-  return (
-    <>
-      <span aria-hidden="true" className="mr-1 text-slate" data-testid="ai-mark">
-        {AI_GLYPH}
-      </span>
-      {ki === null ? null : <span className="sr-only">{`${ki} `}</span>}
-    </>
-  );
-}
 
 /** The name, struck through and tagged "Ekskludert" when the peer is excluded. */
 export function PeerName({ row, excludedTag }: { readonly row: PeerDisplayRow; readonly excludedTag: string }) {

@@ -595,7 +595,7 @@ describe('the full key-figure table (Story 3.1b)', () => {
       const r = row(html, key);
       // Indented: 30 px on the desktop, 16 px (pl-4) on the phone (decision 7).
       expect(r).toMatch(/<th scope="row"[^>]*class="[^"]*pl-\[30px\]/);
-      expect(phoneRows(html, key).row).toMatch(/<th scope="row" class="[^"]*pl-4/);
+      expect(phoneRows(html, key).row).toMatch(/<th scope="row"[^>]*class="[^"]*pl-4/);
       expect(cellText(r, 'gap')).toBe(nb['keyFigures.costShare.kroner']);
       expect(text(phoneRows(html, key).row)).toContain(nb['keyFigures.costShare.kroner']);
       // Story 3.3: a link to the waterfall fold-out's heading, in the same layout.

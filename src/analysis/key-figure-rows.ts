@@ -42,6 +42,14 @@ export { DIRECTION_WORDS, middleHalfText, stripMarks, type StripMarks };
 /** A row's key: the API figure's (`ApiKeyFigures`) or the document figure's (`DOCUMENT_KEY_FIGURES`). */
 export type FigureKey = keyof ApiKeyFigures | DocumentKeyFigure;
 
+/**
+ * The URL fragment that names a figure's Nøkkeltall row (Story 4.4): a
+ * number in the explanation links to it. Both tables' row headings carry it
+ * as `data-fragment`, since one of them is hidden at each width; the focus
+ * manager focuses the one shown.
+ */
+export const rowFragment = (key: FigureKey): string => `kf-${key}`;
+
 
 /**
  * A figure's place in the table: a benchmarked figure, a cost share (3–5:

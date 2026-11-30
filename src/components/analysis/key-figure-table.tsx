@@ -47,6 +47,7 @@ import type { ProvenanceView, TableProvenance, WaterfallProvenance } from '@/ana
 import {
   DECOMPOSITION_UNDER,
   keyFigureTableView,
+  rowFragment,
   type CellText,
   type FoldOutKind,
   type GapCell,
@@ -173,7 +174,13 @@ function DesktopRow({
   const c = row.comparison;
   return (
     <tr className="border-b border-divider" data-figure={row.key}>
-      <th scope="row" id={rowId} className={`${cell} text-left font-normal ${row.indent ? 'pl-[30px]' : ''}`}>
+      <th
+        scope="row"
+        id={rowId}
+        tabIndex={-1}
+        data-fragment={rowFragment(row.key)}
+        className={`${cell} text-left font-normal ${row.indent ? 'pl-[30px]' : ''}`}
+      >
         <span className="block font-semibold">{row.label}</span>
         <span className="block text-[13px] text-slate">{row.subline}</span>
       </th>
@@ -236,6 +243,7 @@ function PhoneRow({ row, provenance }: { readonly row: KeyFigureRow; readonly pr
   return (
     <PhoneRowToggle
       expansionId={`kf-p-exp-${row.key}`}
+      fragment={rowFragment(row.key)}
       indent={row.indent}
       label={<span className="font-semibold hyphens-auto">{row.label}</span>}
       cells={

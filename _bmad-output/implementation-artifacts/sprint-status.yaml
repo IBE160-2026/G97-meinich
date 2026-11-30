@@ -86,7 +86,7 @@ development_status:
   4-1-explanations-generated-in-batch: done
   4-2-the-figure-test-fr-53: done  # issue #92
   4-3a-the-phrase-test-fr-54: done  # issue #94
-  4-3b-the-full-explanation-run: backlog  # issue #95
+  4-3b-the-full-explanation-run: review  # issue #95
   4-4-the-explanation-card: backlog
   epic-4-retrospective: optional
 

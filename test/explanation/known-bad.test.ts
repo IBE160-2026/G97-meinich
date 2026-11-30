@@ -93,9 +93,11 @@ describe('the known-bad texts (FR-53)', () => {
     for (const reason of FIGURE_TEST_REASONS) expect(stated.has(reason), reason).toBe(true);
   });
 
-  it('passes all 10 known-good texts', () => {
-    expect(KNOWN_GOOD).toHaveLength(10);
-    const analysis = buildAnalysis();
-    for (const known of KNOWN_GOOD) expect(figureTest(storedRow(known.template, analysis), analysis, 'demo'), known.name).toEqual({ kind: 'pass' });
+  it('passes all 11 known-good texts', () => {
+    expect(KNOWN_GOOD).toHaveLength(11);
+    for (const known of KNOWN_GOOD) {
+      const analysis = buildAnalysis(known.slots);
+      expect(figureTest(storedRow(known.template, analysis), analysis, 'demo'), known.name).toEqual({ kind: 'pass' });
+    }
   });
 });

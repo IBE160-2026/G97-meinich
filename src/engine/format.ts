@@ -193,9 +193,14 @@ export function formatPercentagePointsFine(fraction: string): string {
   return `${render(decimal(fraction).mul(100), 3, { plus: true })}${NBSP}pp`;
 }
 
-/** Days → whole days: "48 dager". */
+/**
+ * Days → whole days: "48 dager", and the singular for one: "1 dag", "−1 dag"
+ * (Meinich, 2026-11-29, Story 4.3b: «1 dager» stood in three default
+ * analyses' slots and on the page).
+ */
 export function formatDays(days: string): string {
-  return `${render(decimal(days), 0)}${NBSP}dager`;
+  const shown = render(decimal(days), 0);
+  return `${shown}${NBSP}${shown === '1' || shown === `${MINUS}1` ? 'dag' : 'dager'}`;
 }
 
 /** Days → whole days, no unit: "48", "−3" (a range's bounds, whose unit is written once: "18–49 dager"). */

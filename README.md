@@ -205,7 +205,12 @@ pnpm classify --sample 300 --max-usd 0.20     # a real run: needs ANTHROPIC_API_
 ```sh
 pnpm explain --plan --sample 20               # what it would send and cost: no key, writes only its run record
 pnpm explain --sample 20 --max-usd 0.05       # a real run: needs ANTHROPIC_API_KEY in .env
+pnpm explain --plan --all                     # every covered AS: the central estimate beside the ceiling
+pnpm explain --all --max-usd <ceiling>        # the full run (Story 4.3b); prints totals, never a text
+pnpm explain --all --retry-failed --max-usd <ceiling>   # also sends failed rows whose analysis, model and prompt are unchanged
 ```
+
+A run refuses before any call when its ceiling over all three attempts is above `--max-usd`. A batch that an interrupted run left uncollected is collected by the next run, so stop it and run it again rather than starting over. Texts refused at their last attempt go to `.local/explain-refused/run-<id>.jsonl`, without an orgnr. The full run's rows stay in the local database: `pnpm seed:export` writes no explanation until Story 5.5, so `pnpm seed` empties the table.
 
 **Recovering an empty local database without a new step-1 run.** If the seed matches the latest migration, `pnpm seed` restores the data. If a new migration is already in the tree and the seed has not been re-exported, load the old seed with the old loader on the old schema, then migrate and export:
 

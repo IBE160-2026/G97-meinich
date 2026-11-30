@@ -159,7 +159,7 @@ export type LoadResult = { readonly explanationsLoaded: number; readonly withhel
 
 const EXPLANATION_TABLE = 'explanation';
 const EXPLANATION_FILE = `${EXPLANATION_TABLE}.csv`;
-const STATUSES: readonly string[] = ['explained', 'failed', 'pending'];
+const STATUSES: readonly string[] = ['explained', 'failed'];
 
 /**
  * Checks each row of explanation.csv against the analysis computed on `tx`

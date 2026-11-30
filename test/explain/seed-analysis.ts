@@ -230,3 +230,20 @@ export function companyTexts(orgnr: string): { readonly aktivitet: string | null
   const row = data().companies.get(orgnr);
   return { aktivitet: orNull(row?.aktivitet), vedtektsfestet_formaal: orNull(row?.vedtektsfestet_formaal) };
 }
+
+/**
+ * The first covered AS in byte order of orgnr with a SELSKAP filing for
+ * which `holds` holds (Story 4.3b). Chosen by a fixed rule, never by its
+ * figures, and its orgnr is printed nowhere.
+ */
+export function firstCoveredAs(holds: (orgnr: string) => boolean): string {
+  const { companies, filings, covered } = data();
+  const withFiling = new Set(filings.filter((filing) => filing.regnskapstype === 'SELSKAP').map((filing) => filing.orgnr));
+  const found = [...companies.values()]
+    .filter((c) => c.organisasjonsform === 'AS' && covered.has(c.naeringskode1 ?? '') && withFiling.has(c.orgnr))
+    .map((c) => c.orgnr ?? '')
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .find(holds);
+  if (found === undefined) throw new Error('no covered AS in the seed meets the rule');
+  return found;
+}

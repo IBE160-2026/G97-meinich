@@ -12,12 +12,17 @@
 //   gets no row either: it is counted as `nothing_to_explain` (Meinich,
 //   2026-11-28, rules before model). A sample still draws it, so the same
 //   draw stays the same companies.
-// - A stored explained or pending row of a company that now gets no text
-//   (nothing to explain, an empty group, no peer group; in an --all run, a
-//   company no longer a covered AS, `not_covered`) is set to failed with
-//   that reason, before anything is sent and with no model call, and counted
+// - Rows are keyed (orgnr, sample), and a run reads, fails and counts only
+//   rows of its own `sample` value (Story 4.3b, R12): a sample run never
+//   touches a full run's row. A failed row never replaces an explained one
+//   (the store's write rule, R13).
+// - A stored explained row of a company that now gets no text (nothing to
+//   explain, an empty group, no peer group; in an --all run, a company no
+//   longer a covered AS, `not_covered`) is set to failed with that reason,
+//   before anything is sent and with no model call, and counted
 //   (`stale_failed`); --plan counts it and writes nothing (Meinich,
-//   2026-11-28, after sample run 237).
+//   2026-11-28, after sample run 237). It is the one exception to the write
+//   rule.
 // - A sample is drawn outside the labelled set, by a digest, until it holds
 //   `size` subjects with a peer group; its rows are marked `sample`. A
 //   capital sample (`--sample-capital`, Story 4.3a decision 9) is drawn the
@@ -29,22 +34,38 @@
 //   input, MAX_TOKENS of output on every request) above --max-usd refuses
 //   with nothing sent, checked once before the first request (Story 4.2,
 //   decision 7). One send covers every company the run may send: the new
-//   work and the companies of a batch an interrupted run left pending. The
-//   model is reached only after that check, through the injected factory,
-//   which throws without a key.
+//   work and the companies of a batch an interrupted run left uncollected,
+//   each once (decision 5). The model is reached only after that check,
+//   through the injected factory, which throws without a key.
+// - Each batch is recorded in run.explain_batch right after its submit,
+//   before the wait (R17); no row is written while it runs. Its rows keep its
+//   id and are written in one transaction with its `collected_at` (P4). A
+//   batch left uncollected by an interrupted run, of this run's own `sample`
+//   value, is collected first, as attempt 1; its companies are never also
+//   sent new (decision 5). A batch the API no longer knows or holds the
+//   results of is recorded lost with its reason and its companies are sent
+//   again in this run (R16).
+// - A failed row under the same digest, model and prompt is not sent again,
+//   only counted (`failed_unchanged`), unless `--retry-failed` (P3).
 // - A response is stored only as a template that `parseTemplate` accepts
 //   and the figure test (src/explanation/figure-test.ts) and then the phrase
 //   test (src/explanation/phrase-test.ts, Story 4.3a) pass. A refused
 //   template (any of the three) or a text cut at max_tokens is sent again, in a new batch of
 //   only those companies, up to MAX_ATTEMPTS sends in all; only after its
-//   last attempt is it a failed row, with its reason in the run record. A
-//   missing result, a changed analysis or another failed response is
-//   failed at once. A resumed batch is attempt 1 (no attempt is stored). A
-//   billed response's tokens are counted either way.
+//   last attempt is it a failed row, with its reason in the run record. An
+//   expired request, which was not billed, is sent again the same way and
+//   never makes a failed row; at its last attempt it is only recorded
+//   (decision 5). A missing result, a changed analysis or another failed
+//   response is failed at once. A billed response's tokens are counted
+//   either way.
+// - Every text refused at its last attempt is written, without orgnr, to the
+//   run's refused file, `.local/explain-refused/run-<id>.jsonl`, also when the
+//   run ends in an error; a labelled-set company's is counted only (P3). Only
+//   a sample run prints texts.
 import { namesSomething, type ExplanationAnalysis, type ExplanationPayload } from '../../src/analysis/explanation-payload.ts';
 import { Decimal } from '../../src/engine/decimal.ts';
 import type { EmptyReason } from '../../src/engine/peers.ts';
-import { type BatchRequest, type BatchResult, type ModelClient, toBatchResult } from '../classify/model-client.ts';
+import { type BatchRequest, type BatchResult, BatchUnavailable, type BatchUnavailableReason, type ModelClient, toBatchResult } from '../classify/model-client.ts';
 import {
   type CostPlan,
   PRICE_DATE,
@@ -72,7 +93,7 @@ export type Computed =
 
 export type ExplanationRow = {
   readonly orgnr: string;
-  readonly status: 'explained' | 'failed' | 'pending';
+  readonly status: 'explained' | 'failed';
   readonly template: string | null;
   readonly slot_ids: readonly string[] | null;
   readonly filing_year: number;
@@ -88,16 +109,52 @@ export type ExplanationRow = {
 export type StoredExplanation = StoredRow & { readonly filing_year: number };
 export type Failure = { readonly orgnr: string | null; readonly reason: string };
 
+/** One request of a batch, as run.explain_batch keeps it: what its result is checked and stored against. */
+export type BatchRequestRecord = {
+  readonly orgnr: string;
+  readonly analysis_digest: string;
+  readonly filing_year: number;
+  readonly prompt_hash: string;
+  readonly model_id: string;
+  readonly sample: boolean;
+};
+
+/** A submitted batch, recorded right after the submit and before the wait (R17). */
+export type BatchRecord = {
+  readonly batchId: string;
+  readonly runId: string;
+  readonly attempt: number;
+  readonly submittedAt: Date;
+  readonly requests: readonly BatchRequestRecord[];
+};
+
+/** A batch neither collected nor lost: an interrupted run's. */
+export type UncollectedBatch = { readonly batchId: string; readonly requests: readonly BatchRequestRecord[] };
+
 export interface Store {
   /** The AS companies in a covered industry, in byte order of orgnr. */
   subjects(): Promise<string[]>;
   analysis(orgnr: string): Promise<Computed>;
   /** `register.dataset`'s tag, or null when no seed is loaded. */
   dataset(): Promise<'demo' | 'full' | null>;
+  /** Every stored row, of both `sample` values. */
   stored(): Promise<StoredExplanation[]>;
-  write(rows: readonly ExplanationRow[]): Promise<void>;
-  /** Sets these companies' explained or pending rows to failed, with no text and no batch (a stale row; see `NoText`). */
-  markFailed(orgnrs: readonly string[], at: Date): Promise<void>;
+  /**
+   * One batch's rows, and the batch marked collected, in one transaction (P4, R17). A failed row never replaces
+   * an explained row of the same (orgnr, sample) (R13).
+   */
+  write(rows: readonly ExplanationRow[], batch: { readonly batchId: string; readonly collectedAt: Date }): Promise<void>;
+  /**
+   * Sets these companies' explained rows of this `sample` value to failed, with no text and no batch (a stale row;
+   * see `NoText`): the one exception to the write rule, and never a row of the other `sample` value (R12).
+   */
+  markFailed(orgnrs: readonly string[], sample: boolean, at: Date): Promise<void>;
+  /** Records a submitted batch, in one statement (R17). */
+  recordBatch(record: BatchRecord): Promise<void>;
+  /** The batches neither collected nor lost, oldest first. */
+  uncollectedBatches(): Promise<UncollectedBatch[]>;
+  /** Records a batch the API no longer knows or holds the results of (R16). */
+  markLost(batchId: string, reason: string): Promise<void>;
   startRun(modelId: string, promptHash: string, startedAt: Date): Promise<string>;
   endRun(
     id: string,
@@ -117,7 +174,9 @@ const isSample = (selection: Selection): selection is Exclude<Selection, { reado
 
 export type Options = {
   readonly selection: Selection;
-  /** The labelled set's orgnrs; read only for a sample, which must not draw blind. */
+  /** Send again the companies whose row failed under the same digest, model and prompt (Story 4.3b, `--retry-failed`). */
+  readonly retryFailed?: boolean;
+  /** The labelled set's orgnrs: a sample is drawn outside it, and no text of a company in it is written to the refused file (P3). */
   readonly labelled: () => ReadonlySet<string>;
 };
 
@@ -131,7 +190,7 @@ export type Counts = {
   without_capital_gap: number;
   /** Subjects with a peer group whose payload names no gap and no strength: no call, no row (rules before model). */
   nothing_to_explain: number;
-  /** Stored explained or pending rows of companies that now get no text, set to failed, by reason (`NoText`); --plan counts what it would set. */
+  /** Stored explained rows, of the run's own `sample` value, of companies that now get no text, set to failed, by reason (`NoText`); --plan counts what it would set. */
   stale_failed: Record<string, number>;
   /** Empty groups by EmptyReason (`no_reason` when no stage gave one): no call. */
   empty: Record<string, number>;
@@ -146,7 +205,16 @@ export type Counts = {
   /** Failed rows by reason: a refused template's or the response's. */
   failure_reasons: Record<string, number>;
   unchanged: number;
+  /** Failed under the same digest, model and prompt, not sent again (`--retry-failed` sends them). */
+  failed_unchanged: number;
+  /** Companies in an uncollected batch of this run's own `sample` value: resumed, never also sent new (decision 5). */
   pending: number;
+  /** Texts refused at their last attempt written to the refused file, without orgnr (P3). */
+  refused_written: number;
+  /** Texts refused at their last attempt of labelled-set companies: counted only, never written or printed (P3). */
+  refused_labelled: number;
+  /** Batches the API no longer knows or holds the results of, recorded lost in run.explain_batch (R16); their companies are sent again. */
+  lost_batches: number;
   input_tokens: number;
   output_tokens: number;
   /** The direction and rank words of the analyses that would be or were sent. */
@@ -170,7 +238,11 @@ const emptyCounts = (plan: boolean): Counts => ({
   failed: 0,
   failure_reasons: {},
   unchanged: 0,
+  failed_unchanged: 0,
   pending: 0,
+  refused_written: 0,
+  refused_labelled: 0,
+  lost_batches: 0,
   input_tokens: 0,
   output_tokens: 0,
   wording: wordingCounts([]),
@@ -179,8 +251,8 @@ const emptyCounts = (plan: boolean): Counts => ({
 const PROMPT = { modelId: MODEL_ID, promptHash: promptHash() };
 
 /**
- * Why a drawn company gets no text, and so no row: its stored explained or
- * pending row, if any, is stale and is set to failed with this reason
+ * Why a drawn company gets no text, and so no row: its stored explained
+ * row of the run's `sample` value, if any, is stale and is set to failed with this reason
  * (Meinich, 2026-11-28, after sample run 237: run 234's row for a company
  * with nothing to explain stood, «{{mangler.dokument}}» alone). In an
  * `--all` run, a stored row of a company that is no longer a covered AS (not
@@ -237,24 +309,33 @@ async function select(store: Store, options: Options, counts: Counts): Promise<{
 
 async function workOf(store: Store, options: Options, counts: Counts) {
   const { items, noText, subjects } = await select(store, options, counts);
-  const stored = await store.stored();
-  const liveRows = stored.filter((row) => row.status === 'explained' || row.status === 'pending');
-  const live = new Set(liveRows.map((row) => row.orgnr));
+  const sample = isSample(options.selection);
+  // A run reads, fails and counts only rows of its own `sample` value (R12): a sample run never a full run's.
+  const own = (await store.stored()).filter((row) => row.sample === sample);
+  const explainedRows = own.filter((row) => row.status === 'explained');
+  const explained = new Set(explainedRows.map((row) => row.orgnr));
   const covered = new Set(subjects);
   // Only a full run reads every subject, so only it may call a company outside them stale (review R7).
-  const uncovered: NoText[] = isSample(options.selection)
+  const uncovered: NoText[] = sample
     ? []
-    : liveRows.filter((row) => !covered.has(row.orgnr)).map((row) => ({ orgnr: row.orgnr, reason: 'not_covered' }));
-  const stale = [...noText.filter((entry) => live.has(entry.orgnr)), ...uncovered];
+    : explainedRows.filter((row) => !covered.has(row.orgnr)).map((row) => ({ orgnr: row.orgnr, reason: 'not_covered' }));
+  const stale = [...noText.filter((entry) => explained.has(entry.orgnr)), ...uncovered];
   for (const entry of stale) counts.stale_failed[entry.reason] = (counts.stale_failed[entry.reason] ?? 0) + 1;
-  const work = decideWork(items, stored, { ...PROMPT, sample: isSample(options.selection) });
+  // A stale company's request in an uncollected batch is skipped, not resumed: its company gets no text. So is, in
+  // every run, a request of a company no longer a subject: its row would reference a company that may be gone.
+  const noTextOrgnrs = new Set(noText.map((entry) => entry.orgnr));
+  // Only uncollected batches of this run's own `sample` value: a sample run never collects a full run's, nor a full run a sample's (R12).
+  const pending = await pendingBatches(store, sample, (request) => noTextOrgnrs.has(request.orgnr) || !covered.has(request.orgnr));
+  // A company in one of them is resumed, never also sent new (decision 5).
+  const resumedOrgnrs = new Set([...pending.values()].flatMap((batch) => [...batch.items.keys()]));
+  const work = decideWork(items, own, resumedOrgnrs, { ...PROMPT, retryFailed: options.retryFailed === true });
   counts.unchanged = work.unchanged;
+  counts.failed_unchanged = work.failedUnchanged;
   counts.pending = work.pending;
   counts.wording = wordingCounts(work.send.map((item) => item.analysis));
-  // A stale pending row is failed, not resumed: its company gets no text.
-  const pending = await pendingBatches(store, new Set(stale.map((entry) => entry.orgnr)));
-  // A pending company whose analysis still holds may be sent again after its batch (attempt 1).
-  const resumable = [...pending.values()].flatMap((batch) => [...batch.values()]).flatMap((item) => (item.analysis === null ? [] : [item.analysis]));
+  // A resumed company may be sent again in this run: after a refusal, an expired request or a lost batch.
+  // It counts once, by the analysis it would be sent with (decision 5).
+  const resumable = [...pending.values()].flatMap((batch) => [...batch.items.values()]).flatMap((item) => (item.current === null ? [] : [item.current]));
   const oneSend = costPlan([...work.send.map((item) => item.analysis), ...resumable]).ceiling;
   return {
     work,
@@ -270,17 +351,17 @@ async function workOf(store: Store, options: Options, counts: Counts) {
 
 const millions = (n: number) => new Decimal(n).div(1_000_000).toFixed(4);
 const dollars = (amount: Decimal) => `$${amount.toFixed(4)}`;
-const planLine = (name: string, estimate: CostPlan['central']) =>
+const planLine = (name: string, estimate: CostPlan['high']) =>
   `  ${name}: ${millions(estimate.inputTokens)} M in, ${millions(estimate.outputTokens)} M out, ${dollars(estimate.usd)}`;
 const tally = (counts: Record<string, number>) =>
   Object.keys(counts).length === 0 ? 'none' : Object.entries(counts).map(([key, n]) => `${key} ${n}`).join(', ');
 const words = (counts: Record<string, number>) => Object.entries(counts).map(([word, n]) => `«${word}» ${n}`).join(', ');
 
 /** Runs `work` under one run record, ended with the counts, also on an error, which is rethrown. */
-async function recorded<T>(store: Store, now: () => Date, counts: Counts, failures: Failure[], work: () => Promise<T>): Promise<T> {
+async function recorded<T>(store: Store, now: () => Date, counts: Counts, failures: Failure[], work: (runId: string) => Promise<T>): Promise<T> {
   const id = await store.startRun(PROMPT.modelId, PROMPT.promptHash, now());
   try {
-    const result = await work();
+    const result = await work(id);
     await store.endRun(id, now(), { counts, failures, error: null });
     return result;
   } catch (error) {
@@ -308,10 +389,14 @@ export async function planLines(store: Store, options: Options, now: () => Date 
       `  nothing to explain (no gap and no strength), no call: ${counts.nothing_to_explain}`,
       `  stale rows a run would set to failed: ${tally(counts.stale_failed)}`,
       `  would send ${work.send.length}; unchanged ${work.unchanged}; pending ${work.pending}`,
-      planLine('central', plan.central),
+      `  failed under the same digest, model and prompt, not sent again${options.retryFailed === true ? '' : ' (--retry-failed sends them)'}: ${work.failedUnchanged}`,
+      planLine(
+        `central, measured per answer by payload kind (${plan.central.capital} with a capital gap, ${work.send.length - plan.central.capital} without)`,
+        plan.central,
+      ),
       planLine('high', plan.high),
       planLine('ceiling of one send (max_tokens on every request)', oneSend),
-      `  ceiling over all ${MAX_ATTEMPTS} attempts, checked against --max-usd: ${dollars(allAttempts)}`,
+      `  ceiling over all ${MAX_ATTEMPTS} attempts, checked against --max-usd: ${dollars(allAttempts)}; measured central of one send beside it: ${dollars(plan.central.usd)}`,
       `  direction words: ${words(counts.wording.direction)}`,
       `  rank words: ${words(counts.wording.rank)}`,
     ];
@@ -325,13 +410,24 @@ export type Deps = {
   readonly now: () => Date;
   readonly sleep: (ms: number) => Promise<void>;
   readonly log: (line: string) => void;
+  /**
+   * Writes the run's refused file, `.local/explain-refused/run-<id>.jsonl` (gitignored), one JSON line per text
+   * refused at its last attempt: `{reason, attempt, template}`, never an orgnr (P3). Called only with lines.
+   */
+  readonly writeRefused: (runId: string, lines: readonly string[]) => Promise<void>;
 };
 
 const POLL_MS = 60_000;
 
-/** What a batch's result is checked and stored against. `analysis` is null when it changed since the request was sent. */
+/**
+ * What a batch's result is checked and stored against. `analysis` is null
+ * when it changed since the request was sent; `current` is the company's
+ * analysis now, if it has something to explain, which a lost batch's or an
+ * expired request's company is sent again with.
+ */
 type Pending = {
   readonly analysis: ExplanationAnalysis | null;
+  readonly current: ExplanationAnalysis | null;
   readonly digest: string;
   readonly filingYear: number;
   readonly modelId: string;
@@ -339,35 +435,57 @@ type Pending = {
   readonly sample: boolean;
 };
 
+/** An uncollected batch's requests: those to collect, and those whose company now gets no text, whose result is skipped. */
+type PendingBatch = { readonly items: ReadonlyMap<string, Pending>; readonly stale: ReadonlySet<string> };
+
 type Collected = { readonly orgnr: string; readonly filled: string };
-/** A refused template's text and reason: printed by a sample run, never stored, never with its orgnr. */
-type Refused = { readonly reason: string; readonly text: string };
+/**
+ * A text refused at its last attempt: printed by a sample run, written to the refused file by every run, never
+ * stored, and never printed or written with its orgnr, which is kept only to leave out a labelled-set company (P3).
+ */
+type Refused = { readonly orgnr: string; readonly reason: string; readonly attempt: number; readonly text: string };
 
 /** A company to send again: its current analysis and whether its row is a sample's. */
 type Resend = { readonly orgnr: string; readonly analysis: ExplanationAnalysis; readonly sample: boolean };
 
-/** Whether a refusal is sent again before its last attempt: a refused template or a text cut at max_tokens (decision 7). */
-const RESENT_RESPONSE_FAILURES: ReadonlySet<string> = new Set(['stop_max_tokens']);
+/**
+ * Whether a failed response is sent again before its last attempt: a text cut at max_tokens (decision 7), or a
+ * request the batch let expire (Story 4.3b, decision 5), which was not billed.
+ */
+const RESENT_RESPONSE_FAILURES: ReadonlySet<string> = new Set(['stop_max_tokens', 'batch_expired']);
+/** A failure that never makes a failed row, also at the last attempt: it is only recorded (decision 5). */
+const UNBILLED_FAILURES: ReadonlySet<string> = new Set(['batch_expired']);
+
+type RunState = { readonly counts: Counts; readonly failures: Failure[]; readonly examples: Collected[]; readonly refused: Refused[] };
 
 /**
- * Reads one batch's results and stores what is final: an explained row, or
- * a failed one. A company refused before its last attempt (`attempt` <
- * MAX_ATTEMPTS) for a reason that is sent again is not stored; it is
- * returned, to go in the next attempt's batch, its row left pending.
+ * Reads one batch's results and stores what is final, with the batch's id,
+ * in one transaction that also marks the batch collected (P4): an explained
+ * row, or a failed one. A company refused before its last attempt
+ * (`attempt` < MAX_ATTEMPTS) for a reason that is sent again is not
+ * stored; it is returned, to go in the next attempt's batch.
  */
 async function collect(
   deps: Deps,
   model: ModelClient<ExplanationPayload>,
   batchId: string,
-  items: ReadonlyMap<string, Pending>,
+  batch: PendingBatch,
   dataset: 'demo' | 'full',
   attempt: number,
-  run: { readonly counts: Counts; readonly failures: Failure[]; readonly examples: Collected[]; readonly refused: Refused[] },
-  /** Companies of a resumed batch left out of `items` as stale: their result is skipped, its billed tokens counted (review R2). */
-  stale: ReadonlySet<string> = new Set(),
+  run: RunState,
 ): Promise<Resend[]> {
   const { counts, failures } = run;
-  while (!(await model.ended(batchId))) await deps.sleep(POLL_MS);
+  const { items, stale } = batch;
+  // Every result is read before any is applied: a batch the API no longer holds is lost whole (R16).
+  let results: BatchResult[];
+  try {
+    while (!(await model.ended(batchId))) await deps.sleep(POLL_MS);
+    results = [];
+    for await (const result of model.results(batchId)) results.push(result);
+  } catch (error) {
+    if (!(error instanceof BatchUnavailable)) throw error;
+    return lost(deps, batchId, error.reason, batch, attempt, run);
+  }
   const rows: ExplanationRow[] = [];
   const resend: Resend[] = [];
   const seen = new Set<string>();
@@ -383,7 +501,7 @@ async function collect(
     model_id: item.modelId,
     dataset,
     sample: item.sample,
-    batch_id: null,
+    batch_id: batchId,
     generated_at: deps.now(),
   });
   const fail = (orgnr: string, item: Pending, reason: string) => {
@@ -392,32 +510,44 @@ async function collect(
     failures.push({ orgnr, reason });
     rows.push(row(orgnr, item, null));
   };
-  /** A refusal that is sent again: before the last attempt it goes in the next batch; at the last it is failed. */
+  /**
+   * A refusal that is sent again: before the last attempt it goes in the next batch; at the last it is failed,
+   * with a failed row unless it was never billed (an expired request, decision 5).
+   */
   const refuse = (orgnr: string, item: Pending, analysis: ExplanationAnalysis, reason: string, text: string | null) => {
     if (!last) {
       resend.push({ orgnr, analysis, sample: item.sample });
       return;
     }
+    if (UNBILLED_FAILURES.has(reason)) {
+      recordFailure(run, orgnr, reason);
+      return;
+    }
     fail(orgnr, item, reason);
-    if (text !== null) run.refused.push({ reason, text });
+    if (text !== null) run.refused.push({ orgnr, reason, attempt, text });
   };
   const apply = (result: BatchResult) => {
     const item = items.get(result.orgnr);
     if (item === undefined && stale.has(result.orgnr)) {
-      // A stale company shares its resumed batch with live ones: its row is already failed; its tokens were billed.
+      // A stale company shares its resumed batch with live ones: it gets no text; its tokens were billed.
       const usage = result.outcome.kind === 'failed' ? result.outcome.usage : result.outcome;
       counts.input_tokens += usage?.inputTokens ?? 0;
       counts.output_tokens += usage?.outputTokens ?? 0;
       return;
     }
-    if (item === undefined) throw new Error('the batch returned a company it was not asked about');
+    if (item === undefined) throw new Error(`batch ${batchId} returned a company it was not asked about`);
     seen.add(result.orgnr);
     if (result.outcome.kind === 'failed') {
       // A response that stopped early was billed: its tokens count (deferred entry of PR #54).
       counts.input_tokens += result.outcome.usage?.inputTokens ?? 0;
       counts.output_tokens += result.outcome.usage?.outputTokens ?? 0;
-      if (item.analysis !== null && RESENT_RESPONSE_FAILURES.has(result.outcome.reason)) {
-        refuse(result.orgnr, item, item.analysis, result.outcome.reason, null);
+      // An expired request is sent with the analysis as it is now, also when it changed (it was never read).
+      const again = UNBILLED_FAILURES.has(result.outcome.reason) ? (item.analysis ?? item.current) : item.analysis;
+      if (again !== null && RESENT_RESPONSE_FAILURES.has(result.outcome.reason)) {
+        refuse(result.orgnr, item, again, result.outcome.reason, null);
+      } else if (UNBILLED_FAILURES.has(result.outcome.reason)) {
+        // An expired request of a company with nothing to send it with: recorded, never a failed row (decision 5).
+        recordFailure(run, result.orgnr, result.outcome.reason);
       } else {
         fail(result.orgnr, item, result.outcome.reason);
       }
@@ -452,30 +582,88 @@ async function collect(
     rows.push(stored);
     run.examples.push({ orgnr: result.orgnr, filled: fillTemplate(template.template, item.analysis.slots) });
   };
-  for await (const result of model.results(batchId)) apply(result);
+  for (const result of results) apply(result);
   // A missing result is failed at once, at any attempt.
   for (const [orgnr, item] of items) if (!seen.has(orgnr)) fail(orgnr, item, 'no_result_in_batch');
-  await deps.store.write(rows);
+  await deps.store.write(rows, { batchId, collectedAt: deps.now() });
   return resend;
 }
 
-/** The batches an interrupted run left pending, each checked against the analysis as it is now. */
-async function pendingBatches(store: Store, stale: ReadonlySet<string>): Promise<Map<string, Map<string, Pending>>> {
-  const byBatch = new Map<string, Map<string, Pending>>();
-  for (const row of await store.stored()) {
-    if (row.status !== 'pending' || row.batch_id === null || stale.has(row.orgnr)) continue;
-    const computed = await store.analysis(row.orgnr);
-    const analysis = computed.kind === 'analysis' && computed.analysis.digest === row.analysis_digest ? computed.analysis : null;
-    const items = byBatch.get(row.batch_id) ?? new Map<string, Pending>();
-    items.set(row.orgnr, {
-      analysis,
-      digest: row.analysis_digest,
-      filingYear: row.filing_year,
-      modelId: row.model_id,
-      promptHash: row.prompt_hash,
-      sample: row.sample,
-    });
-    byBatch.set(row.batch_id, items);
+/** A failure that writes no row: counted and recorded in run.step2, as a failed row's is. */
+function recordFailure(run: RunState, orgnr: string, reason: string) {
+  run.counts.failed += 1;
+  run.counts.failure_reasons[reason] = (run.counts.failure_reasons[reason] ?? 0) + 1;
+  run.failures.push({ orgnr, reason });
+}
+
+/**
+ * A batch the API does not know, or no longer holds the results of (R16):
+ * recorded lost with its reason, in run.explain_batch and in run.step2's
+ * failures (no orgnr), and the run goes on. No failed row is written: each
+ * company is sent again in this run with its analysis as it is now, unless
+ * this was its last attempt, when its failure is only recorded. A stale
+ * company's request is dropped, as it would have been skipped. Nothing of a
+ * lost batch can be read again; its billed requests are its own run's.
+ */
+async function lost(
+  deps: Deps,
+  batchId: string,
+  reason: BatchUnavailableReason,
+  batch: PendingBatch,
+  attempt: number,
+  run: RunState,
+): Promise<Resend[]> {
+  await deps.store.markLost(batchId, reason);
+  run.counts.lost_batches += 1;
+  run.failures.push({ orgnr: null, reason: `batch_lost_${reason}` });
+  const resend: Resend[] = [];
+  for (const [orgnr, item] of batch.items) {
+    if (item.current === null) recordFailure(run, orgnr, 'batch_lost_no_analysis');
+    else if (attempt >= MAX_ATTEMPTS) recordFailure(run, orgnr, `batch_lost_${reason}`);
+    else resend.push({ orgnr, analysis: item.current, sample: item.sample });
+  }
+  deps.log(
+    `explain: batch ${batchId} lost (${reason}): ${resend.length} of its ${batch.items.size} companies sent again, ${batch.items.size - resend.length} failed (their last attempt, or no analysis to send)`,
+  );
+  return resend;
+}
+
+/**
+ * The batches an interrupted run left uncollected (run.explain_batch) whose
+ * requests are of this run's `sample` value, each request checked against
+ * the analysis as it is now. A request `skip` names (its company now gets no
+ * text, or is no longer a subject) is kept apart: its result is skipped.
+ */
+async function pendingBatches(
+  store: Store,
+  sample: boolean,
+  skip: (request: BatchRequestRecord) => boolean,
+): Promise<Map<string, PendingBatch>> {
+  const byBatch = new Map<string, PendingBatch>();
+  for (const batch of await store.uncollectedBatches()) {
+    // A batch of the other `sample` value is left untouched, uncollected, for a run of its own kind (R12).
+    if (!batch.requests.every((request) => request.sample === sample)) continue;
+    const items = new Map<string, Pending>();
+    const stale = new Set<string>();
+    for (const request of batch.requests) {
+      if (skip(request)) {
+        stale.add(request.orgnr);
+        continue;
+      }
+      const computed = await store.analysis(request.orgnr);
+      const current = computed.kind === 'analysis' && namesSomething(computed.analysis.payload) ? computed.analysis : null;
+      const analysis = current !== null && current.digest === request.analysis_digest ? current : null;
+      items.set(request.orgnr, {
+        analysis,
+        current,
+        digest: request.analysis_digest,
+        filingYear: request.filing_year,
+        modelId: request.model_id,
+        promptHash: request.prompt_hash,
+        sample: request.sample,
+      });
+    }
+    byBatch.set(batch.batchId, { items, stale });
   }
   return byBatch;
 }
@@ -490,94 +678,154 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
   const failures: Failure[] = [];
   const examples: Collected[] = [];
   const refused: Refused[] = [];
-  return recorded(store, deps.now, counts, failures, async () => {
-    const dataset = await store.dataset();
-    if (dataset === null) throw new Refusal('no dataset is loaded; run `pnpm seed` first');
-    const { work, stale, pending, oneSend, allAttempts } = await workOf(store, options, counts);
-    // A stale row is set to failed with its reason, before anything is sent and with no model call,
-    // and before the ceiling check (review R1): failing it costs nothing, and a run refused for its ceiling
-    // records as failed only rows it set to failed.
-    if (stale.length > 0) {
-      await store.markFailed(stale.map((entry) => entry.orgnr), deps.now());
-      for (const entry of stale) failures.push({ orgnr: entry.orgnr, reason: entry.reason });
-      log(`explain: stale rows set to failed: ${tally(counts.stale_failed)}`);
-    }
-    // Once, before anything is sent: the most this run can spend, every company sent MAX_ATTEMPTS times (decision 7).
-    if (allAttempts.gt(maxUsd)) {
-      throw new Refusal(
-        `the ceiling over all ${MAX_ATTEMPTS} attempts ${dollars(allAttempts)} (one send ${dollars(oneSend.usd)}) is above --max-usd ${maxUsd.toString()}; nothing sent`,
+  // The refused file is written also when the run ends in an error, so a refused text is never lost (review fix R8).
+  return recorded(store, deps.now, counts, failures, (runId) =>
+    withRefusedFile(deps, runId, refused, options.labelled, counts, async () => {
+      const dataset = await store.dataset();
+      if (dataset === null) throw new Refusal('no dataset is loaded; run `pnpm seed` first');
+      const sample = isSample(options.selection);
+      const { work, stale, pending, oneSend, allAttempts } = await workOf(store, options, counts);
+      // A stale row is set to failed with its reason, before anything is sent and with no model call,
+      // and before the ceiling check (review R1): failing it costs nothing, and a run refused for its ceiling
+      // records as failed only rows it set to failed. Only rows of this run's own `sample` value (R12).
+      if (stale.length > 0) {
+        await store.markFailed(stale.map((entry) => entry.orgnr), sample, deps.now());
+        for (const entry of stale) failures.push({ orgnr: entry.orgnr, reason: entry.reason });
+        log(`explain: stale rows set to failed: ${tally(counts.stale_failed)}`);
+      }
+      // Once, before anything is sent: the most this run can spend, every company sent MAX_ATTEMPTS times (decision 7).
+      if (allAttempts.gt(maxUsd)) {
+        throw new Refusal(
+          `the ceiling over all ${MAX_ATTEMPTS} attempts ${dollars(allAttempts)} (one send ${dollars(oneSend.usd)}) is above --max-usd ${maxUsd.toString()}; nothing sent`,
+        );
+      }
+      // An uncollected batch whose every request is a stale company's holds nothing to store: it is marked
+      // collected without being read, so no model is reached for it (its tokens were its own run's).
+      for (const [batchId, batch] of [...pending]) {
+        if (batch.items.size > 0) continue;
+        await store.write([], { batchId, collectedAt: deps.now() });
+        pending.delete(batchId);
+      }
+      if (work.send.length === 0 && pending.size === 0) {
+        log(`explain: nothing to send; unchanged ${counts.unchanged}`);
+        return 0;
+      }
+      const model = deps.model();
+      const run: RunState = { counts, failures, examples, refused };
+      // A batch an interrupted run left uncollected is attempt 1 of its companies: no attempt is carried across runs.
+      let next: Resend[] = [];
+      // Attempt 1 counts the resumed companies too: their batch was their first send.
+      const resumed = [...pending.values()].reduce((sum, batch) => sum + batch.items.size, 0);
+      for (const [batchId, batch] of pending) next.push(...(await collect(deps, model, batchId, batch, dataset, 1, run)));
+      let current: Resend[] = work.send.map(({ orgnr, analysis }) => ({ orgnr, analysis, sample }));
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+        counts.attempts.push(current.length + (attempt === 1 ? resumed : 0));
+        if (current.length > 0) next.push(...(await send(deps, model, runId, current, dataset, attempt, run)));
+        if (next.length === 0) break;
+        current = next;
+        next = [];
+      }
+      log(
+        `explain: sent ${counts.sent} (per attempt ${counts.attempts.join(', ')}); explained ${counts.explained}; failed ${counts.failed} (${tally(counts.failure_reasons)}); unchanged ${counts.unchanged}; failed, not sent again ${counts.failed_unchanged}`,
       );
-    }
-    if (work.send.length === 0 && pending.size === 0) {
-      log(`explain: nothing to send; unchanged ${counts.unchanged}`);
-      return 0;
-    }
-    const model = deps.model();
-    const run = { counts, failures, examples, refused };
-    const sample = isSample(options.selection);
-    // A batch an interrupted run left pending is attempt 1 of its companies: no attempt is stored.
-    let next: Resend[] = [];
-    // Attempt 1 counts the resumed companies too: their batch was their first send.
-    const resumed = [...pending.values()].reduce((sum, items) => sum + items.size, 0);
-    const staleOrgnrs = new Set(stale.map((entry) => entry.orgnr));
-    for (const [batchId, items] of pending) next.push(...(await collect(deps, model, batchId, items, dataset, 1, run, staleOrgnrs)));
-    let current: Resend[] = work.send.map(({ orgnr, analysis }) => ({ orgnr, analysis, sample }));
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-      counts.attempts.push(current.length + (attempt === 1 ? resumed : 0));
-      if (current.length > 0) next.push(...(await send(deps, model, current, dataset, attempt, run)));
-      if (next.length === 0) break;
-      current = next;
-      next = [];
-    }
-    log(
-      `explain: sent ${counts.sent} (per attempt ${counts.attempts.join(', ')}); explained ${counts.explained}; failed ${counts.failed} (${tally(counts.failure_reasons)}); unchanged ${counts.unchanged}`,
-    );
-    log(`explain: ${counts.input_tokens} tokens in, ${counts.output_tokens} tokens out, thinking included`);
-    // A sample's report shows a few texts as a reader would see them; never its orgnrs.
-    if (sample) for (const example of examples.slice(0, SAMPLE_EXAMPLES)) log(`explain: example: ${example.filled}`);
-    // And every finally refused text with its reason, so a sample explains itself; on one line, as the model wrote it.
-    if (sample) for (const entry of refused) log(`explain: refused (${entry.reason}): ${JSON.stringify(entry.text)}`);
-    return counts.failed > 0 ? 1 : 0;
-  });
+      log(`explain: ${counts.input_tokens} tokens in, ${counts.output_tokens} tokens out, thinking included`);
+      // A sample's report shows a few texts as a reader would see them; never its orgnrs. A full run prints no text (P3).
+      if (sample) for (const example of examples.slice(0, SAMPLE_EXAMPLES)) log(`explain: example: ${example.filled}`);
+      // And every finally refused text with its reason, so a sample explains itself; on one line, as the model wrote it.
+      if (sample) for (const entry of refused) log(`explain: refused (${entry.reason}): ${JSON.stringify(entry.text)}`);
+      return counts.failed > 0 ? 1 : 0;
+    }),
+  );
 }
 
-/** One attempt: a batch of `companies`, written pending before the wait, then collected. Returns those to send again. */
+/**
+ * Runs `work`, then writes the refused file of what it collected; also when `work` throws, before its error is
+ * rethrown. A refused file that cannot be written on that path is logged, so the run's own error stands.
+ */
+async function withRefusedFile<T>(
+  deps: Deps,
+  runId: string,
+  refused: readonly Refused[],
+  labelled: () => ReadonlySet<string>,
+  counts: Counts,
+  work: () => Promise<T>,
+): Promise<T> {
+  let result: T;
+  try {
+    result = await work();
+  } catch (error) {
+    try {
+      await writeRefused(deps, runId, refused, labelled, counts);
+    } catch (writeError) {
+      deps.log(`explain: the refused file was not written: ${(writeError as Error).name}: ${(writeError as Error).message}`);
+    }
+    throw error;
+  }
+  await writeRefused(deps, runId, refused, labelled, counts);
+  return result;
+}
+
+/**
+ * The refused file (P3): every text refused at its last attempt, as
+ * `{reason, attempt, template}` with no orgnr, of a company outside the
+ * labelled set; a labelled-set company's is counted only. Written once, at
+ * the end of a run that collected any; the counts and the path's run id are
+ * all the terminal shows of it.
+ */
+async function writeRefused(deps: Deps, runId: string, refused: readonly Refused[], labelled: () => ReadonlySet<string>, counts: Counts) {
+  if (refused.length === 0) return;
+  const inSet = labelled();
+  const lines = refused
+    .filter((entry) => !inSet.has(entry.orgnr))
+    .map((entry) => JSON.stringify({ reason: entry.reason, attempt: entry.attempt, template: entry.text }));
+  counts.refused_labelled = refused.length - lines.length;
+  counts.refused_written = lines.length;
+  if (lines.length > 0) await deps.writeRefused(runId, lines);
+  const written = lines.length > 0 ? `${lines.length} written to .local/explain-refused/run-${runId}.jsonl` : 'none written, no file';
+  deps.log(`explain: texts refused at the last attempt: ${written}; ${counts.refused_labelled} of the labelled set counted only`);
+}
+
+/** One attempt: a batch of `companies`, recorded in run.explain_batch before the wait, then collected. Returns those to send again. */
 async function send(
   deps: Deps,
   model: ModelClient<ExplanationPayload>,
+  runId: string,
   companies: readonly Resend[],
   dataset: 'demo' | 'full',
   attempt: number,
-  run: Parameters<typeof collect>[6],
+  run: RunState,
 ): Promise<Resend[]> {
   const batchId = await model.submit(companies.map(({ orgnr, analysis }) => ({ orgnr, input: analysis.payload })));
-  // Before any row is written: a stop here must not lose a paid batch. The id names no company.
+  // Before the record is written: a stop here must not lose a paid batch without its id. The id names no company.
   deps.log(`explain: batch submitted, id ${batchId}, ${companies.length} requests, attempt ${attempt} of ${MAX_ATTEMPTS}`);
   run.counts.sent += companies.length;
-  const at = deps.now();
-  await deps.store.write(
-    companies.map(({ orgnr, analysis, sample }) => ({
-      orgnr,
-      status: 'pending',
-      template: null,
-      slot_ids: null,
-      filing_year: analysis.filingYear,
-      analysis_digest: analysis.digest,
-      prompt_hash: PROMPT.promptHash,
-      model_id: PROMPT.modelId,
-      dataset,
-      sample,
-      batch_id: batchId,
-      generated_at: at,
-    })),
-  );
   const items = new Map(
     companies.map(({ orgnr, analysis, sample }) => [
       orgnr,
-      { analysis, digest: analysis.digest, filingYear: analysis.filingYear, ...PROMPT, sample } satisfies Pending,
+      { analysis, current: analysis, digest: analysis.digest, filingYear: analysis.filingYear, ...PROMPT, sample } satisfies Pending,
     ]),
   );
-  return collect(deps, model, batchId, items, dataset, attempt, run);
+  try {
+    await deps.store.recordBatch({
+      batchId,
+      runId,
+      attempt,
+      submittedAt: deps.now(),
+      requests: [...items].map(([orgnr, item]) => ({
+        orgnr,
+        analysis_digest: item.digest,
+        filing_year: item.filingYear,
+        prompt_hash: item.promptHash,
+        model_id: item.modelId,
+        sample: item.sample,
+      })),
+    });
+  } catch (error) {
+    // One statement: nothing of the record is written (R17). The run stops, naming the batch, so it can be read by its id.
+    deps.log(`explain: the record of batch ${batchId} was not written; nothing of it is stored`);
+    throw new Error(`batch ${batchId} was submitted, but its record in run.explain_batch was not written: ${(error as Error).name}: ${(error as Error).message}`);
+  }
+  return collect(deps, model, batchId, { items, stale: new Set() }, dataset, attempt, run);
 }
 
 /**
@@ -585,10 +833,13 @@ async function send(
  * that answers from stored batch responses, keyed by custom_id, through the
  * real client's reduction (`toBatchResult`). A company may have several
  * stored responses, one per send in order, the last repeated; a request
- * with no stored response gets no result.
+ * with no stored response gets no result. `unavailable` names batches the
+ * API no longer knows (`ended` throws) or holds the results of (`results`
+ * throws), as the real client's BatchUnavailable (Story 4.3b, R16).
  */
 export function storedResponses(
   entries: readonly unknown[],
+  unavailable: Readonly<Record<string, { readonly reason: BatchUnavailableReason; readonly at: 'ended' | 'results' }>> = {},
 ): ModelClient<ExplanationPayload> & { readonly submitted: readonly (readonly BatchRequest<ExplanationPayload>[])[] } {
   type Entry = Parameters<typeof toBatchResult>[0];
   const byOrgnr = new Map<string, Entry[]>();
@@ -616,9 +867,14 @@ export function storedResponses(
       );
       return Promise.resolve(`stored-batch-${submitted.length}`);
     },
-    ended: () => Promise.resolve(true),
+    ended: (batchId) => {
+      const gone = unavailable[batchId];
+      return gone?.at === 'ended' ? Promise.reject(new BatchUnavailable(batchId, gone.reason)) : Promise.resolve(true);
+    },
     async *results(batchId) {
       await Promise.resolve();
+      const gone = unavailable[batchId];
+      if (gone?.at === 'results') throw new BatchUnavailable(batchId, gone.reason);
       for (const entry of answers[Number(batchId.replace('stored-batch-', '')) - 1] ?? []) {
         if (entry !== undefined) yield toBatchResult(entry);
       }

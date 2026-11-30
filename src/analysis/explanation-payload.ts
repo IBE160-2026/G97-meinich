@@ -20,9 +20,10 @@
 //     first, ties in figure order, at most three, since there are three rank
 //     words. They are never ranked against the profit gap;
 //   - the strengths: the rule of Største styrke (`atOrBeyondBest`,
-//     `NEVER_STRENGTH` in `oversikt-cards.ts`), every figure that meets it,
-//     ranked on the whole percent of its Plassering, ties to the lower
-//     figure number, so the first is the card's.
+//     `NEVER_STRENGTH` in `oversikt-cards.ts`), ranked on the whole percent
+//     of its Plassering, ties to the lower figure number, so the first is the
+//     card's; at most the first `MAX_STRENGTHS` (two) of that order (Story
+//     4.3b, decision 1: the length of the text).
 // - The payload holds slot ids, their texts, figure names from nb.json, each
 //   figure's better direction, the slot fields' meanings stated once
 //   (`SLOT_FIELD_MEANINGS`, no digit) and fixed structural keys. Never an orgnr, a company name, register text, a
@@ -286,6 +287,13 @@ export function capitalGapOrder(document: DocumentBenchmark): CapitalAmount[] {
     .slice(0, RANK.length);
 }
 
+/**
+ * How many strengths a payload names: the first two of `strengthOrder` (Story 4.3b, decision 1, Meinich
+ * 2026-11-29). At checkpoint 1 it changed the payload of 103 of the 4 632 default groups, those with three to
+ * seven strengths.
+ */
+export const MAX_STRENGTHS = 2;
+
 /** The strengths, ranked as Største styrke ranks them: whole percent of Plassering, ties to the lower figure number. */
 export function strengthOrder(api: ApiBenchmark, document: DocumentBenchmark): FigureKey[] {
   const ranked: { readonly key: FigureKey; readonly rank: Decimal }[] = [];
@@ -389,7 +397,8 @@ export function explanationAnalysis<P extends Peer>(
   });
 
   // A strength is named once: a figure already named as a gap is never a strength (a gap is worse than T).
-  const strengths: PayloadItem[] = strengthOrder(api, document).map((key) => {
+  // At most MAX_STRENGTHS: a strength left out has no slot, so it is in neither the payload nor the digest.
+  const strengths: PayloadItem[] = strengthOrder(api, document).slice(0, MAX_STRENGTHS).map((key) => {
     const { comparison } = rowBenchmark(key, api, document);
     if (comparison.kind !== 'compared') throw new Error(`${key} is a strength without a comparison`);
     const row = rowOf(rows, key);

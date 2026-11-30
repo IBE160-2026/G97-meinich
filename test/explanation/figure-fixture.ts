@@ -100,4 +100,4 @@ export type KnownBad = {
 };
 
 /** One case of known-good.json. */
-export type KnownGood = { readonly name: string; readonly template: string };
+export type KnownGood = { readonly name: string; readonly template: string; readonly slots?: SlotPatch };

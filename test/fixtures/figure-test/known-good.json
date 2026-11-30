@@ -40,6 +40,16 @@
     {
       "name": "a text with no slot and no number",
       "template": "Peerless har ingen gap å vise for dette selskapet."
+    },
+    {
+      "name": "one day in the singular (Story 4.3b: format.ts writes «1 dag»)",
+      "template": "Leverandørgjeldsdagene er {{lgd.egen}} og ligger {{lgd.retning}}.",
+      "slots": {
+        "lgd.egen": {
+          "text": "1 dag",
+          "value": "1.2"
+        }
+      }
     }
   ]
 }

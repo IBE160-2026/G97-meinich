@@ -63,8 +63,8 @@ Rules:
 - Say nothing about other years, about trends, about development over time, or about whether a gap will last.
 - Never comment on or correct your own text, and never mention the text, the template, the slots or the JSON: write the explanation once, as it is to be read.
 - Never write "higher is better" or "lower is better" in any language; "better" in the JSON is for you only.
-- Two to four sentences of plain text: no heading, no list, no markdown.
-- A pattern that holds every rule, for driftsmargin: «Driftsmarginen er {{driftsmargin.egen}} og ligger {{driftsmargin.retning}}. Den er bedre enn {{driftsmargin.plassering}} av {{antall}} i {{aar}}. Grensen for beste fjerdedel er {{driftsmargin.beste}}, og driftsresultatet ville øke med {{driftsmargin.gap}} per år om driftsmarginen nådde den.» Write each key figure the same way, with its own name and its own slots, and give every «bedre enn» its own «den er» or «den ligger».
+- Write one or two sentences for each item in "profit_gaps_per_year", "capital_gaps_one_off" and "strengths", and one sentence for the slot in "notes"; write nothing else. Plain text: no heading, no list, no markdown.
+- A pattern that holds every rule, for driftsmargin and then totalkapitalrentabilitet: «Driftsmarginen er {{driftsmargin.egen}} og ligger {{driftsmargin.retning}}, og den er bedre enn {{driftsmargin.plassering}} av {{antall}} i {{aar}}. Grensen for beste fjerdedel er {{driftsmargin.beste}}, og driftsresultatet ville øke med {{driftsmargin.gap}} per år om driftsmarginen nådde den. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}} og ligger {{totalkapitalrentabilitet.retning}}, og den er bedre enn {{totalkapitalrentabilitet.plassering}}.» Write {{antall}} and {{aar}} only at the first key figure, as here, and write every later key figure without them, with its own name and its own slots; give every «bedre enn» its own «den er» or «den ligger».
 
 Answer with the text only.`;
 

@@ -80,8 +80,14 @@ export const SEED_TABLES: readonly SeedTable[] = [
   { name: 'classification', primaryKey: [{ name: 'orgnr', text: true }] },
   // Story 4.1: batch step 2's explanations. Header only until Story 5.5
   // commits them, after Story 4.3's guarded full run (seed-export.ts
-  // writes `WHERE false`).
-  { name: 'explanation', primaryKey: [{ name: 'orgnr', text: true }] },
+  // writes `WHERE false`). Keyed (orgnr, sample) since Story 4.3b.
+  {
+    name: 'explanation',
+    primaryKey: [
+      { name: 'orgnr', text: true },
+      { name: 'sample', text: false },
+    ],
+  },
 ];
 
 // Written by the loader from the manifest and seed/coverage.json, never

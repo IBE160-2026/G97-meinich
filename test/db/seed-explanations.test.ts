@@ -98,7 +98,8 @@ function explanationCsv(rows: readonly Row[]): Buffer {
       quote('claude-haiku-5-5'),
       quote(row.dataset ?? 'demo'),
       'f',
-      '',
+      // A full-run explained row keeps its batch (Story 4.3b, the batch check).
+      quote('msgbatch_seed'),
       quote('2026-11-27 12:00:00+00'),
     ].join(','),
   );

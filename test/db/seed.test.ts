@@ -760,9 +760,9 @@ describe('the explanation export', () => {
         await tx`insert into register.company (orgnr, read_at) values (${sample ? '000000025' : '000000033'}, now())`;
         await tx`
           insert into register.explanation (orgnr, status, template, slot_ids, filing_year, analysis_digest, prompt_hash,
-                 model_id, dataset, sample, generated_at)
+                 model_id, dataset, sample, batch_id, generated_at)
           values (${sample ? '000000025' : '000000033'}, 'explained', 'Marginen er {{driftsmargin.egen}}.', ${['driftsmargin.egen']},
-                  2025, ${'0'.repeat(64)}, ${'0'.repeat(64)}, 'claude-haiku-5-5', 'demo', ${sample}, now())`;
+                  2025, ${'0'.repeat(64)}, ${'0'.repeat(64)}, 'claude-haiku-5-5', 'demo', ${sample}, 'msgbatch_test', now())`;
       }
       // Its own two rows: a local database also holds the sample rows of a `pnpm explain --sample` run.
       expect(await tx`select 1 from register.explanation where orgnr in ('000000025', '000000033')`).toHaveLength(2);

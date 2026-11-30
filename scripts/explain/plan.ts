@@ -1,7 +1,9 @@
 // What a pnpm explain run would do and cost (Story 4.1). Pure and without
 // a key: `--plan` prints this, and a real run refuses when the ceiling is
-// above its --max-usd. No token is counted by the API: the estimate rests
-// on the characters of the real requests, as classify's does.
+// above its --max-usd. No token is counted by the API before a run: the
+// high estimate and the ceiling rest on the characters of the real
+// requests, as classify's do; the central estimate, since Story 4.3b, on
+// the tokens sample runs were billed per answer, by payload kind.
 import type { ExplanationAnalysis } from '../../src/analysis/explanation-payload.ts';
 import { Decimal } from '../../src/engine/decimal.ts';
 import { digest } from '../../src/engine/digest.ts';
@@ -12,13 +14,31 @@ import { MAX_TOKENS, SYSTEM_PROMPT } from './request.ts';
 
 export { PRICE_DATE, PRICE_PER_MTOK } from '../classify/plan.ts';
 
+/**
+ * The central estimate per answer, measured (Story 4.3b, checkpoint 1,
+ * 2026-11-29; run.step2's token counts over the answers of each run): the
+ * same 20, runs 234 and 237, 2 930 in and 582 out; the capital sample,
+ * runs 247 to 252, 3 634 in and 1 244 out. Thinking is in the output.
+ */
+export const CENTRAL = {
+  plain: { input: 2930, output: 582 },
+  capital: { input: 3634, output: 1244 },
+} as const;
 // Norwegian text and JSON keys run fewer characters per token than
-// classify's register text; the output is two to four sentences.
-const CENTRAL = { charsPerToken: '2.5', overhead: 300, output: 250 };
+// classify's register text.
 const HIGH = { charsPerToken: '2.0', overhead: 500, output: 600 };
 
+/** The payload kind the central estimate is measured by: whether the payload names a capital gap. */
+export const payloadKind = (analysis: ExplanationAnalysis): keyof typeof CENTRAL =>
+  analysis.payload.capital_gaps_one_off.length > 0 ? 'capital' : 'plain';
+
 export type Estimate = { readonly inputTokens: number; readonly outputTokens: number; readonly usd: Decimal };
-export type CostPlan = { readonly central: Estimate; readonly high: Estimate; readonly ceiling: Estimate };
+export type CostPlan = {
+  /** Measured per answer, by payload kind; `capital` is how many of the analyses have a capital gap. */
+  readonly central: Estimate & { readonly capital: number };
+  readonly high: Estimate;
+  readonly ceiling: Estimate;
+};
 
 function usd(inputTokens: number, outputTokens: number): Decimal {
   return new Decimal(inputTokens)
@@ -27,18 +47,26 @@ function usd(inputTokens: number, outputTokens: number): Decimal {
     .div(1_000_000);
 }
 
-function inputTokens(analyses: readonly ExplanationAnalysis[], assumption: typeof CENTRAL): number {
+function inputTokens(analyses: readonly ExplanationAnalysis[], assumption: typeof HIGH): number {
   const chars = analyses.reduce((sum, analysis) => sum + SYSTEM_PROMPT.length + JSON.stringify(analysis.payload).length, 0);
   return new Decimal(chars).div(assumption.charsPerToken).add(assumption.overhead * analyses.length).ceil().toNumber();
 }
 
-/** The central and high estimates, and the ceiling: high input plus MAX_TOKENS of output on every request. */
+/** The central estimate (measured, by payload kind) and the high one, and the ceiling: high input plus MAX_TOKENS of output on every request. */
 export function costPlan(analyses: readonly ExplanationAnalysis[]): CostPlan {
-  const central = inputTokens(analyses, CENTRAL);
+  const capital = analyses.filter((analysis) => payloadKind(analysis) === 'capital').length;
+  const plain = analyses.length - capital;
+  const central = {
+    input: CENTRAL.plain.input * plain + CENTRAL.capital.input * capital,
+    output: CENTRAL.plain.output * plain + CENTRAL.capital.output * capital,
+  };
   const high = inputTokens(analyses, HIGH);
-  const outputs = { central: CENTRAL.output * analyses.length, high: HIGH.output * analyses.length, ceiling: MAX_TOKENS * analyses.length };
+  // The high output is never below the measured central of an answer's payload kind (Meinich, 2026-11-29, after
+  // capital sample run 462: 600 high against 1 244 measured with a capital gap).
+  const highOutput = analyses.reduce((sum, analysis) => sum + Math.max(HIGH.output, CENTRAL[payloadKind(analysis)].output), 0);
+  const outputs = { high: highOutput, ceiling: MAX_TOKENS * analyses.length };
   return {
-    central: { inputTokens: central, outputTokens: outputs.central, usd: usd(central, outputs.central) },
+    central: { inputTokens: central.input, outputTokens: central.output, usd: usd(central.input, central.output), capital },
     high: { inputTokens: high, outputTokens: outputs.high, usd: usd(high, outputs.high) },
     ceiling: { inputTokens: high, outputTokens: outputs.ceiling, usd: usd(high, outputs.ceiling) },
   };
@@ -85,7 +113,7 @@ export function wordingCounts(analyses: readonly ExplanationAnalysis[]): Wording
 
 export type StoredRow = {
   readonly orgnr: string;
-  readonly status: 'explained' | 'failed' | 'pending';
+  readonly status: 'explained' | 'failed';
   readonly analysis_digest: string;
   readonly model_id: string;
   readonly prompt_hash: string;
@@ -95,34 +123,45 @@ export type StoredRow = {
 
 export type WorkItem = { readonly orgnr: string; readonly analysis: ExplanationAnalysis };
 
-export type Work = { readonly send: readonly WorkItem[]; readonly unchanged: number; readonly pending: number };
+export type Work = {
+  readonly send: readonly WorkItem[];
+  readonly unchanged: number;
+  /** Failed under the same digest, model and prompt: not sent again unless asked (`--retry-failed`). */
+  readonly failedUnchanged: number;
+  readonly pending: number;
+};
 
 /**
  * Which analyses need the model: every one without an explained row under
- * the same digest, model and prompt. A sample's row never stands in a full
- * run (it is never exported), and a pending row is left to its batch.
+ * the same digest, model and prompt. `stored` is the run's own rows, of its
+ * own `sample` value (R12): a sample's row never stands in a full run, nor a
+ * full run's in a sample. A failed row under the same digest, model and
+ * prompt is not sent again either, unless `retryFailed` (Story 4.3b,
+ * decision 5: P3). A company in an uncollected batch (`resumed`) is left to
+ * its batch and never also sent new (decision 5).
  */
 export function decideWork(
   items: readonly WorkItem[],
   stored: readonly StoredRow[],
-  options: { readonly sample: boolean; readonly modelId: string; readonly promptHash: string },
+  resumed: ReadonlySet<string>,
+  options: { readonly modelId: string; readonly promptHash: string; readonly retryFailed: boolean },
 ): Work {
   const byOrgnr = new Map(stored.map((row) => [row.orgnr, row]));
   const send: WorkItem[] = [];
   let unchanged = 0;
+  let failedUnchanged = 0;
   let pending = 0;
   for (const item of items) {
     const row = byOrgnr.get(item.orgnr);
-    if (row?.status === 'pending') pending += 1;
-    else if (
-      row?.status === 'explained' &&
+    const same =
+      row !== undefined &&
       row.analysis_digest === item.analysis.digest &&
       row.model_id === options.modelId &&
-      row.prompt_hash === options.promptHash &&
-      (options.sample || !row.sample)
-    ) {
-      unchanged += 1;
-    } else send.push(item);
+      row.prompt_hash === options.promptHash;
+    if (resumed.has(item.orgnr)) pending += 1;
+    else if (same && row.status === 'explained') unchanged += 1;
+    else if (same && row.status === 'failed' && !options.retryFailed) failedUnchanged += 1;
+    else send.push(item);
   }
-  return { send, unchanged, pending };
+  return { send, unchanged, failedUnchanged, pending };
 }

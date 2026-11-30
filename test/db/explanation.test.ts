@@ -2,10 +2,12 @@
 // reads against the local Postgres (Story 4.1). Every write rolls back,
 // with invented companies; the reads are the loaded demo seed's, as
 // `reader`, through the request path's own functions.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
 import { postgresStore } from '../../scripts/explain.ts';
-import type { ExplanationRow } from '../../scripts/explain/run.ts';
+import type { ExplanationRow, Store } from '../../scripts/explain/run.ts';
 import { keyFigureRows } from '../../src/analysis/key-figure-rows.ts';
 import { strengthCard } from '../../src/analysis/oversikt-cards.ts';
 import { DEMO_COMPANIES } from '../../src/demo-companies.ts';
@@ -14,7 +16,7 @@ import { t } from '../../src/messages/index.ts';
 import { apiOnlySubject, seedInput } from '../explain/seed-analysis.ts';
 import { defaultAnalysis } from '../../src/analysis/explanation-payload.ts';
 import { narrow } from '../narrow.ts';
-import { setting, supabaseDbUrl } from './db-env.ts';
+import { root, setting, supabaseDbUrl } from './db-env.ts';
 
 const readerUrl = setting('READER_DATABASE_URL');
 if (readerUrl === undefined) throw new Error('READER_DATABASE_URL is not set; run `pnpm db:roles`');
@@ -61,10 +63,23 @@ function row(status: 'explained' | 'failed' | 'pending', overrides: Record<strin
     model_id: 'claude-haiku-5-5',
     dataset: 'demo',
     sample: false,
-    batch_id: status === 'pending' ? 'b' : null,
-    generated_at: new Date('2026-11-27T12:00:00Z'),
+    batch_id: status === 'failed' ? null : 'b',
+    generated_at: new Date('2026-11-29T12:00:00Z'),
     ...overrides,
   };
+}
+
+// Story 4.3b: the migration's guard, read from the file between its fixed markers.
+const WRITE_RULE_MIGRATION = path.join(root, 'supabase', 'migrations', '20261129120000_explanation_write_rule.sql');
+const GUARD_START = '-- guard: no pending row';
+const GUARD_END = '-- end guard';
+
+function migrationGuard(): string {
+  const text = readFileSync(WRITE_RULE_MIGRATION, 'utf8');
+  const start = text.indexOf(GUARD_START);
+  const end = text.indexOf(GUARD_END);
+  if (start < 0 || end < start) throw new Error(`${WRITE_RULE_MIGRATION}: the markers «${GUARD_START}» … «${GUARD_END}» are missing`);
+  return text.slice(start + GUARD_START.length, end);
 }
 
 describe('the table', () => {
@@ -81,13 +96,78 @@ describe('the table', () => {
   it.each([
     ['an explained row without a text', row('explained', { template: null, slot_ids: null })],
     ['a failed row with a text', row('failed', { template: 'Tekst.', slot_ids: [] })],
-    ['a pending row without its batch', row('pending', { batch_id: null })],
+    // Story 4.3b: no pending status, and an explained row keeps its batch.
+    ['a pending row', row('pending')],
+    ['an explained row without its batch', row('explained', { batch_id: null })],
     ['a dataset that is not one', row('failed', { dataset: 'test' })],
     ['a digest that is not one', row('failed', { analysis_digest: 'x' })],
   ])('refuses %s', async (_label, values) => {
     await rolledBack(async (tx) => {
       await company(tx, AS);
       await expect(tx.savepoint((sp) => sp`insert into register.explanation ${sp(values)}`)).rejects.toThrow(/check/);
+    });
+  });
+});
+
+describe('the key and the migration (Story 4.3b)', () => {
+  it('a sample row and a full-run row of the same company stand side by side; a second of either is refused', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      await tx`insert into register.explanation ${tx(row('explained'))}`;
+      await tx`insert into register.explanation ${tx(row('failed', { sample: true }))}`;
+      expect(await tx`select sample from register.explanation where orgnr = ${AS} order by sample`).toEqual([{ sample: false }, { sample: true }]);
+      await expect(tx.savepoint((sp) => sp`insert into register.explanation ${sp(row('failed'))}`)).rejects.toThrow(/explanation_pkey/);
+    });
+  });
+
+  it('an explained row written before 2026-11-29 may lack its batch (the 39 sample rows of runs 234-252)', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      await tx`insert into register.explanation ${tx(row('explained', { sample: true, batch_id: null, generated_at: new Date('2026-11-28T21:01:53Z') }))}`;
+      expect(await tx`select 1 from register.explanation where orgnr = ${AS}`).toHaveLength(1);
+    });
+  });
+
+  it('the migration refuses while a pending row exists', async () => {
+    const guard = migrationGuard();
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      // With no pending row the guard passes: it refuses only the state it names.
+      await tx.savepoint((sp) => sp.unsafe(guard));
+      // The table as it was before the migration allowed it: a pending row, with its batch.
+      await tx`alter table register.explanation drop constraint explanation_status_check`;
+      await tx`insert into register.explanation ${tx(row('pending'))}`;
+      await expect(tx.savepoint((sp) => sp.unsafe(guard))).rejects.toThrow(/holds a pending row/);
+    });
+  });
+
+  it.each(['2026-11-28T21:01:53Z', '2026-11-29T12:00:00Z', '2020-01-01T00:00:00Z'])(
+    'a full-run explained row without a batch is refused whatever its generated_at: %s (review fix R10)',
+    async (at) => {
+      const generatedAt = new Date(at);
+      await rolledBack(async (tx) => {
+        await company(tx, AS);
+        const values = row('explained', { batch_id: null, generated_at: generatedAt });
+        await expect(tx.savepoint((sp) => sp`insert into register.explanation ${sp(values)}`)).rejects.toThrow(/explanation_batch_check/);
+        // So is a sample row written since 2026-11-29.
+        await expect(
+          tx.savepoint((sp) => sp`insert into register.explanation ${sp(row('explained', { sample: true, batch_id: null }))}`),
+        ).rejects.toThrow(/explanation_batch_check/);
+      });
+    },
+  );
+
+  it('the migration refuses, with its message, an explained row without a batch that is not an exempt sample row (review fix R10)', async () => {
+    const guard = migrationGuard();
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      // An exempt sample row passes the guard.
+      await tx`insert into register.explanation ${tx(row('explained', { sample: true, batch_id: null, generated_at: new Date('2026-11-28T21:01:53Z') }))}`;
+      await tx.savepoint((sp) => sp.unsafe(guard));
+      // A full-run row without a batch, written before the check existed, is named.
+      await tx`alter table register.explanation drop constraint explanation_batch_check`;
+      await tx`insert into register.explanation ${tx(row('explained', { batch_id: null, generated_at: new Date('2026-11-28T21:01:53Z') }))}`;
+      await expect(tx.savepoint((sp) => sp.unsafe(guard))).rejects.toThrow(/an explained row without a batch that is not a sample row written before 2026-11-29/);
     });
   });
 });
@@ -126,35 +206,172 @@ describe('the store', () => {
     });
   });
 
-  it('writes a pending row, then overwrites it with the explained one', async () => {
+  /** A run record and an uncollected batch of it, as `pnpm explain` writes them right after a submit. */
+  async function submitted(store: Store, batchId: string, sample = false) {
+    const runId = await store.startRun('claude-haiku-5-5', DIGEST, new Date('2026-11-29T11:00:00Z'));
+    const requests = [{ orgnr: AS, analysis_digest: DIGEST, filing_year: 2025, prompt_hash: DIGEST, model_id: 'claude-haiku-5-5', sample }];
+    await store.recordBatch({ batchId, runId, attempt: 1, submittedAt: new Date('2026-11-29T11:00:00Z'), requests });
+    return runId;
+  }
+  const COLLECTED = new Date('2026-11-29T12:30:00Z');
+  const written = (tx: Tx) => tx`select status, sample, batch_id, template from register.explanation where orgnr = ${AS} order by sample`;
+
+  it('an explained row keeps its batch, and its batch is collected in the same write (P4)', async () => {
     await rolledBack(async (tx) => {
       await company(tx, AS);
       const store = postgresStore(tx, compute);
-      await store.write([row('pending') as ExplanationRow]);
-      await store.write([row('explained') as ExplanationRow]);
-      expect(await store.stored()).toEqual(
-        expect.arrayContaining([expect.objectContaining({ orgnr: AS, status: 'explained', batch_id: null, filing_year: 2025 })]),
+      const runId = await submitted(store, 'msgbatch_1');
+      expect(await store.uncollectedBatches()).toEqual([{ batchId: 'msgbatch_1', requests: [expect.objectContaining({ orgnr: AS, sample: false })] }]);
+      await store.write([row('explained', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      expect(await written(tx)).toEqual([{ status: 'explained', sample: false, batch_id: 'msgbatch_1', template: 'Driftsmarginen er {{driftsmargin.egen}}.' }]);
+      const [batch] = await tx`select run_id::text, attempt, collected_at, lost_reason from run.explain_batch where batch_id = 'msgbatch_1'`;
+      expect(batch).toEqual({ run_id: runId, attempt: 1, collected_at: COLLECTED, lost_reason: null });
+      expect(await store.uncollectedBatches()).toEqual([]);
+      // A collected batch is never written again.
+      await expect(tx.savepoint((sp) => postgresStore(sp, compute).write([], { batchId: 'msgbatch_1', collectedAt: COLLECTED }))).rejects.toThrow(
+        /not an uncollected batch/,
       );
-      const [stored] = await tx`select slot_ids, template from register.explanation where orgnr = ${AS}`;
-      expect(stored).toEqual({ slot_ids: ['driftsmargin.egen'], template: 'Driftsmarginen er {{driftsmargin.egen}}.' });
     });
   });
 
-  it('sets a stale explained or pending row to failed, with no text and no batch, and leaves a failed row as it is (Story 4.3a)', async () => {
+  it('rows written to a batch already collected are refused, and the table is unchanged (review fix R2)', async () => {
     await rolledBack(async (tx) => {
       await company(tx, AS);
       const store = postgresStore(tx, compute);
-      const first = new Date('2026-11-28T12:00:00Z');
-      const later = new Date('2026-11-28T13:00:00Z');
-      for (const status of ['explained', 'pending'] as const) {
-        await store.write([row(status, { sample: true }) as ExplanationRow]);
-        await store.markFailed([AS], first);
-        const [stored] = await tx`select status, template, slot_ids, batch_id, sample, generated_at from register.explanation where orgnr = ${AS}`;
-        expect(stored, status).toEqual({ status: 'failed', template: null, slot_ids: null, batch_id: null, sample: true, generated_at: first });
-      }
-      await store.markFailed([AS], later);
+      await submitted(store, 'msgbatch_1');
+      await store.write([row('failed', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      const before = await written(tx);
+      const again = row('explained', { batch_id: 'msgbatch_1' }) as ExplanationRow;
+      await expect(tx.savepoint((sp) => postgresStore(sp, compute).write([again], { batchId: 'msgbatch_1', collectedAt: COLLECTED }))).rejects.toThrow(
+        /not an uncollected batch/,
+      );
+      expect(await written(tx)).toEqual(before);
+    });
+  });
+
+  it('a row naming another batch than the one written is refused, and the table is unchanged (review fix R2)', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      const other = row('explained', { batch_id: 'msgbatch_2' }) as ExplanationRow;
+      await expect(tx.savepoint((sp) => postgresStore(sp, compute).write([other], { batchId: 'msgbatch_1', collectedAt: COLLECTED }))).rejects.toThrow(
+        /names another batch/,
+      );
+      expect(await written(tx)).toEqual([]);
+      expect(await store.uncollectedBatches()).toEqual([{ batchId: 'msgbatch_1', requests: [expect.objectContaining({ orgnr: AS })] }]);
+    });
+  });
+
+  it('a failed write never replaces an explained row', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      await submitted(store, 'msgbatch_2');
+      await store.write([row('explained', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      await store.write([row('failed', { batch_id: 'msgbatch_2' }) as ExplanationRow], { batchId: 'msgbatch_2', collectedAt: COLLECTED });
+      expect(await written(tx)).toEqual([{ status: 'explained', sample: false, batch_id: 'msgbatch_1', template: 'Driftsmarginen er {{driftsmargin.egen}}.' }]);
+    });
+  });
+
+  it('an explained write replaces a failed row', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      await submitted(store, 'msgbatch_2');
+      await store.write([row('failed', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      expect(await written(tx)).toEqual([{ status: 'failed', sample: false, batch_id: 'msgbatch_1', template: null }]);
+      await store.write([row('explained', { batch_id: 'msgbatch_2' }) as ExplanationRow], { batchId: 'msgbatch_2', collectedAt: COLLECTED });
+      expect(await written(tx)).toEqual([{ status: 'explained', sample: false, batch_id: 'msgbatch_2', template: 'Driftsmarginen er {{driftsmargin.egen}}.' }]);
+    });
+  });
+
+  it('a sample row never touches a full-run row', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      await submitted(store, 'msgbatch_2', true);
+      await submitted(store, 'msgbatch_3', true);
+      await store.write([row('explained', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      const full = await written(tx);
+      // A sample run explains the same company, then fails it: the sample row changes, the full-run row never.
+      await store.write([row('explained', { batch_id: 'msgbatch_2', sample: true, template: 'Marginen er {{driftsmargin.egen}}.' }) as ExplanationRow], {
+        batchId: 'msgbatch_2',
+        collectedAt: COLLECTED,
+      });
+      await store.write([row('failed', { batch_id: 'msgbatch_3', sample: true }) as ExplanationRow], { batchId: 'msgbatch_3', collectedAt: COLLECTED });
+      await store.markFailed([AS], true, COLLECTED);
+      expect(await written(tx)).toEqual([
+        full[0],
+        { status: 'failed', sample: true, batch_id: null, template: null },
+      ]);
+    });
+  });
+
+  it('a lost batch is recorded with its reason and is no longer uncollected (R16)', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      await store.markLost('msgbatch_1', 'not_found');
+      const [batch] = await tx`select collected_at, lost_reason from run.explain_batch where batch_id = 'msgbatch_1'`;
+      expect(batch).toEqual({ collected_at: null, lost_reason: 'not_found' });
+      expect(await store.uncollectedBatches()).toEqual([]);
+      await expect(tx.savepoint((sp) => postgresStore(sp, compute).markLost('msgbatch_1', 'not_found'))).rejects.toThrow(/not an uncollected batch/);
+    });
+  });
+
+  it('derive writes the batch record and the rows: the store as derive', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      await tx`grant derive to current_user with inherit false, set true`;
+      await tx`set local role derive`;
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      await store.write([row('explained', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      expect(await store.stored()).toEqual(expect.arrayContaining([expect.objectContaining({ orgnr: AS, status: 'explained', batch_id: 'msgbatch_1' })]));
+      expect(await store.uncollectedBatches()).toEqual([]);
+    });
+  });
+
+  it('markFailed sets an explained row of its own sample value to failed, with no text and no batch, and leaves a failed row as it is', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      const first = new Date('2026-11-29T13:00:00Z');
+      const later = new Date('2026-11-29T14:00:00Z');
+      await submitted(store, 'msgbatch_1', true);
+      await store.write([row('explained', { batch_id: 'msgbatch_1', sample: true }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      await store.markFailed([AS], true, first);
+      const [stored] = await tx`select status, template, slot_ids, batch_id, sample, generated_at from register.explanation where orgnr = ${AS}`;
+      expect(stored).toEqual({ status: 'failed', template: null, slot_ids: null, batch_id: null, sample: true, generated_at: first });
+      await store.markFailed([AS], true, later);
       const [kept] = await tx`select generated_at from register.explanation where orgnr = ${AS}`;
       expect(kept).toEqual({ generated_at: first });
+    });
+  });
+
+  it('markFailed touches only rows of its own sample value', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      await submitted(store, 'msgbatch_2', true);
+      await store.write([row('explained', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      await store.write([row('explained', { batch_id: 'msgbatch_2', sample: true }) as ExplanationRow], { batchId: 'msgbatch_2', collectedAt: COLLECTED });
+      await store.markFailed([AS], true, COLLECTED);
+      expect((await written(tx)).map((entry) => [entry.sample, entry.status])).toEqual([
+        [false, 'explained'],
+        [true, 'failed'],
+      ]);
+      await store.markFailed([AS], false, COLLECTED);
+      expect((await written(tx)).map((entry) => [entry.sample, entry.status])).toEqual([
+        [false, 'failed'],
+        [true, 'failed'],
+      ]);
     });
   });
 

@@ -179,6 +179,8 @@ export const FIGURE_NAMES: Readonly<Record<NamedFigure, readonly string[]>> = {
     'omløpshastigheten',
     'omløpshastighetens',
     'omløpshastighet',
+    // Story 4.3b, P3 of PR #96: a correct form that misspelled_figure_name refused as a misspelling.
+    'omløpshastigheter',
     'omløpshastigheten på driftseiendelene',
     'omløpshastigheten på driftseiendeler',
     'omløpshastigheten for driftseiendelene',
@@ -193,8 +195,9 @@ export const FIGURE_NAMES: Readonly<Record<NamedFigure, readonly string[]>> = {
     'totalkapitalrentabilitetens',
     'rentabiliteten på totalkapitalen',
   ],
-  egenkapitalandel: ['egenkapitalandel', 'egenkapitalandelen', 'egenkapitalandelens', 'egenkapitalandeler'],
-  kontant: ['kontantandel', 'kontantandelen', 'kontantandelens', 'kontantandeler'],
+  // Story 4.3b, P3 of PR #96: «egenkapitalandelene» and «kontantandelene», correct forms refused as misspellings.
+  egenkapitalandel: ['egenkapitalandel', 'egenkapitalandelen', 'egenkapitalandelens', 'egenkapitalandeler', 'egenkapitalandelene'],
+  kontant: ['kontantandel', 'kontantandelen', 'kontantandelens', 'kontantandeler', 'kontantandelene'],
   vekst: ['omsetningsvekst', 'omsetningsveksten', 'omsetningsvekstens', 'veksten i omsetningen'],
   arbeidskapital: [
     'arbeidskapital (kundefordringsdager og leverandørgjeldsdager)',

@@ -5,7 +5,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import {
   cardSentence,
-  explanationCard,
   explanationCardView,
   slotLink,
   type ExplanationCardView,

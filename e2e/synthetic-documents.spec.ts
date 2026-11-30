@@ -1031,6 +1031,12 @@ test.describe('the explanation card (Story 4.4)', () => {
   const more = (page: Page) => card(page).getByTestId('explanation-more');
   const links = (page: Page) => text(page).getByRole('link');
   const oversikt = `${base}/oversikt`;
+  /** The first synthetic peer, which an adjusted URL excludes. */
+  const firstPeer = (): string => {
+    const orgnr = peers[0]?.orgnr;
+    if (orgnr === undefined) throw new Error('SYNTHETIC_DOCUMENTS has no peers');
+    return orgnr;
+  };
 
   /** The subject's default analysis, computed in beforeAll. */
   function analysis(): SyntheticAnalysis['analysis'] {
@@ -1163,7 +1169,7 @@ test.describe('the explanation card (Story 4.4)', () => {
   }
 
   test('an adjusted group hides the text', async ({ page }) => {
-    const peer = peers[0]?.orgnr ?? '';
+    const peer = firstPeer();
     await page.goto(`${oversikt}?ekskl=${peer}`);
     await expect(card(page)).toHaveAttribute('data-state', 'adjusted');
     await expect(card(page).locator('[data-card="empty"]')).toHaveText(
@@ -1175,7 +1181,7 @@ test.describe('the explanation card (Story 4.4)', () => {
   });
 
   test('Tilbakestill keeps share and multiple and focuses the heading', async ({ page }) => {
-    const peer = peers[0]?.orgnr ?? '';
+    const peer = firstPeer();
     await page.goto(`${oversikt}?ekskl=${peer}&band=1&andel=75&multippel=6.5`);
     const reset = card(page).getByRole('link', { name: nb['explanation.card.reset'] });
     await reset.focus();

@@ -517,10 +517,14 @@ test.describe('the rest of Oversikt (Story 3.4)', () => {
 // the reset are in e2e/synthetic-documents.spec.ts, whose synthetic subject has one.
 test.describe('the explanation card without a stored text (Story 4.4)', () => {
   const card = (page: Page) => rendered(page).getByTestId('card-explanation');
+  const orgnrA = (): string => {
+    if (A.orgnr === undefined) throw new Error('the seed has no demo A');
+    return A.orgnr;
+  };
 
   test('demo A: the no-text sentence, no ✦, last in the grid across its width', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto(`/analyse/${A.orgnr}/oversikt`);
+    await page.goto(`/analyse/${orgnrA()}/oversikt`);
     await expect(card(page)).toHaveAttribute('data-state', 'none');
     await expect(card(page).getByRole('heading', { level: 3 })).toHaveText(nb['explanation.card.kicker']);
     await expect(card(page).locator('[data-card="empty"]')).toHaveText(nb['explanation.card.noText']);
@@ -539,9 +543,9 @@ test.describe('the explanation card without a stored text (Story 4.4)', () => {
   });
 
   test('demo A with an adjusted group: the no-text sentence, no Tilbakestill', async ({ page }) => {
-    const peer = expectedGroup(A.orgnr ?? '', 0)[0]?.orgnr;
+    const peer = expectedGroup(orgnrA(), 0)[0]?.orgnr;
     if (peer === undefined) throw new Error('demo A has no peers at the default band in the seed');
-    await page.goto(`/analyse/${A.orgnr}/oversikt?ekskl=${peer}`);
+    await page.goto(`/analyse/${orgnrA()}/oversikt?ekskl=${peer}`);
     await expect(card(page)).toHaveAttribute('data-state', 'none');
     await expect(card(page).locator('[data-card="empty"]')).toHaveText(nb['explanation.card.noText']);
     await expect(card(page).getByRole('link', { name: nb['explanation.card.reset'] })).toHaveCount(0);

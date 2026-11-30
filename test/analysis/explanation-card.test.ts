@@ -2,10 +2,11 @@
 // row and the default analysis now give, on the figure test's and the phrase
 // test's hand-made analysis (test/fixtures/figure-test/analysis.json with
 // test/explanation/phrase-fixture.ts's payload; invented values, no orgnr).
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import {
   cardSentence,
   explanationCard,
+  explanationCardView,
   slotLink,
   type ExplanationCardView,
   type FigureLink,
@@ -26,8 +27,21 @@ function stored(template: string | null, overrides: Parameters<typeof storedRow>
   return { row: storedRow(template, ANALYSIS, overrides), loadedDataset };
 }
 
+/** The card as the page builds it (`explanationCardView`: the view, and a log line for a withheld row). */
 const card = (input: { stored: StoredExplanation | null; analysis?: ExplanationAnalysis | null; adjusted?: boolean }): ExplanationCardView =>
-  explanationCard({ stored: input.stored, analysis: input.analysis === undefined ? ANALYSIS : input.analysis, adjusted: input.adjusted ?? false });
+  explanationCardView({ stored: input.stored, analysis: input.analysis === undefined ? ANALYSIS : input.analysis, adjusted: input.adjusted ?? false });
+
+let out: MockInstance<typeof console.log>;
+let err: MockInstance<typeof console.error>;
+beforeEach(() => {
+  out = vi.spyOn(console, 'log').mockImplementation(() => {});
+  err = vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => vi.restoreAllMocks());
+
+/** The withheld lines logged so far: one JSON line per withheld row, the reason and nothing naming the company. */
+const withheldLines = (...reasons: string[]) =>
+  reasons.map((reason) => [JSON.stringify({ level: 'warn', event: 'analysis.explanationWithheld', reason })]);
 
 const NO_TEXT = 'Det finnes ingen lagret forklaring for dette selskapet.';
 const ADJUSTED = 'Forklaringen gjelder standard peer-gruppe. Tilbakestill for å se den.';
@@ -36,6 +50,7 @@ const NOTHING = 'Analysen mot standard peer-gruppe har ingen gap og ingen styrke
 describe('explanationCard', () => {
   it('a passing row is shown', () => {
     const view = narrow(card({ stored: stored(GOOD.template) }), 'shown');
+    expect(out.mock.calls).toEqual([]);
     expect(view.parts.map((part) => part.text).join('')).toBe(fillTemplate(GOOD.template, ANALYSIS.slots));
     // Every slot text is its own part; the model's words carry no link.
     const gap = '1 234 567 kr';
@@ -48,10 +63,12 @@ describe('explanationCard', () => {
     expect(sent).not.toContain(ANALYSIS.digest);
   });
 
-  it('a digest mismatch is withheld', () => {
+  it('a digest mismatch is withheld and logged', () => {
     const view = card({ stored: stored(GOOD.template, { analysis_digest: 'f'.repeat(64) }) });
     expect(view).toEqual({ kind: 'withheld', reason: 'digest_mismatch' });
     expect(cardSentence(view)).toBe(NO_TEXT);
+    expect(out.mock.calls).toEqual(withheldLines('digest_mismatch'));
+    expect(err.mock.calls).toEqual([]);
   });
 
   it.each([
@@ -63,18 +80,21 @@ describe('explanationCard', () => {
     const view = card({ stored: stored(template) });
     expect(view).toEqual({ kind: 'withheld', reason });
     expect(cardSentence(view)).toBe(NO_TEXT);
+    expect(out.mock.calls).toEqual(withheldLines(reason));
   });
 
   it('no row', () => {
     const view = card({ stored: null });
     expect(view).toEqual({ kind: 'none' });
     expect(cardSentence(view)).toBe(NO_TEXT);
+    expect(out.mock.calls).toEqual([]);
   });
 
   it('a failed row', () => {
     const view = card({ stored: stored(null, { status: 'failed', slot_ids: null }) });
     expect(view).toEqual({ kind: 'withheld', reason: 'not_explained' });
     expect(cardSentence(view)).toBe(NO_TEXT);
+    expect(out.mock.calls).toEqual(withheldLines('not_explained'));
   });
 
   it('a row of another dataset, or with no dataset loaded, is withheld as dataset_mismatch', () => {
@@ -102,6 +122,7 @@ describe('explanationCard', () => {
     const view = card({ stored: stored(GOOD.template), adjusted: true });
     expect(view).toEqual({ kind: 'adjusted' });
     expect(cardSentence(view)).toBe(ADJUSTED);
+    expect(out.mock.calls).toEqual([]);
   });
 
   it('an adjusted group without a default text', () => {
@@ -117,6 +138,7 @@ describe('explanationCard', () => {
     const phrase = card({ stored: stored(`${GOOD.template} Selskapet bør se på kostnadene.`), adjusted: true });
     expect(phrase).toEqual({ kind: 'withheld', reason: 'recommending_phrase' });
     expect(cardSentence(phrase)).toBe(NO_TEXT);
+    expect(out.mock.calls).toEqual(withheldLines('digest_mismatch', 'recommending_phrase'));
   });
 });
 

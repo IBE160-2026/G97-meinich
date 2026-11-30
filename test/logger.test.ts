@@ -3,7 +3,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { failureKind, log, LOG_EVENTS, LOG_LEVELS, logLine, type FailureKind, type LogFields } from '../src/logger.ts';
+import { FIGURE_TEST_REASONS } from '../src/explanation/figure-test.ts';
+import { PHRASE_TEST_REASONS } from '../src/explanation/phrase-test.ts';
+import { failureKind, log, LOG_EVENTS, LOG_LEVELS, logLine, WITHHELD_REASONS, type FailureKind, type LogFields } from '../src/logger.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -66,6 +68,30 @@ describe('logLine', () => {
     logLine('info', 'request', { path: '/analyse/813235552' });
     // @ts-expect-error: a failure is made by failureKind, not from a string
     logLine('error', 'search.failed', { failure: 'connect ECONNREFUSED' });
+  });
+});
+
+describe('the withheld explanation (Story 4.4)', () => {
+  it('its reasons are the figure test’s and then the phrase test’s, in their order', () => {
+    expect(WITHHELD_REASONS).toEqual([...FIGURE_TEST_REASONS, ...PHRASE_TEST_REASONS]);
+  });
+
+  it('writes one line with the event and a reason from the closed set, and no orgnr', () => {
+    expect(WITHHELD_REASONS).toHaveLength(36);
+    for (const reason of WITHHELD_REASONS) {
+      expect(JSON.parse(logLine('warn', 'analysis.explanationWithheld', { reason }) ?? 'null'), reason).toEqual({
+        level: 'warn',
+        event: 'analysis.explanationWithheld',
+        reason,
+      });
+    }
+  });
+
+  it('drops a reason outside the set, and an orgnr forced in beside it', () => {
+    const forced = { reason: 'digest_mismatch 922425620', orgnr: '922425620' } as unknown as LogFields;
+    const line = logLine('warn', 'analysis.explanationWithheld', forced) ?? '';
+    expect(JSON.parse(line)).toEqual({ level: 'warn', event: 'analysis.explanationWithheld' });
+    expect(line).not.toContain('922425620');
   });
 });
 

@@ -30,6 +30,7 @@ import {
   namesSomething,
   type ExplanationAnalysis,
 } from './explanation-payload.ts';
+import { log } from '../logger.ts';
 import { t } from '../messages/index.ts';
 import { KEY_FIGURE_ROWS, type FigureKey } from './key-figure-rows.ts';
 
@@ -172,4 +173,15 @@ export function cardSentence(view: ExplanationCardView): string | null {
     case 'nothing':
       return t('explanation.card.nothing');
   }
+}
+
+/**
+ * The card's view as the page builds it: `explanationCard`, and for a
+ * withheld row one log line with its reason (no silent fallback). The line
+ * names no company: the event and the reason only.
+ */
+export function explanationCardView(input: Parameters<typeof explanationCard>[0]): ExplanationCardView {
+  const view = explanationCard(input);
+  if (view.kind === 'withheld') log('warn', 'analysis.explanationWithheld', { reason: view.reason });
+  return view;
 }

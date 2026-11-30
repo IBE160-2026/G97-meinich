@@ -174,10 +174,10 @@ The review session checked issue #98, `deferred-work.md` lines 232 and 404, and 
 - [x] `src/logger.ts` + test -- the withheld event -- no silent fallback.
 - [x] UI: `explanation-card.tsx`, `oversikt.tsx`, `analysis-page.tsx`, the `AnalysisLink` fragment, the `peer-change.tsx` focus, nb.json, and `AiMark`/`Mark` (decision 9).
 - [x] `e2e/synthetic.ts` and `synthetic-documents.spec.ts`; demo A's no-text case in chromium.
-- [ ] bmad-build code review; fixes in their own commits.
+- [x] bmad-build code review; fixes in their own commits.
 - [ ] Payload growth per tab after gzip against `main`, for demo A and the synthetic subject, on a build of each. Over 30 kB on any tab stops for Meinich.
-- [ ] Full verification (Verification).
-- [ ] Docs (Code Map).
+- [x] Full verification (Verification).
+- [x] Docs (Code Map).
 
 **Acceptance Criteria:**
 - Given every I/O row, then its test passes, and fails with its guard removed (shown in the report).
@@ -234,6 +234,21 @@ The review session checked issue #98, `deferred-work.md` lines 232 and 404, and 
 **Open before the review:**
 - Demo A's two chromium tests fail on this local database, which holds demo A's full-run text. They are to run after full verification's `pnpm seed`.
 - `test/db/derive.test.ts` "rebuilds exactly the rows the table held" fails on the restored dump (1 419 of 2 537), as in 4.3b. It passes on a seed-only database.
+
+**Review fixes R1–R8 (2026-11-30)**, one commit each, `e5b207f` … `2199e4d`. The implementation subagent removed each guard once:
+- **R1:** with the `catch` rethrowing the driver's error, both new tests in `failed-read.test.ts` fail («expected 'canceling statement due to statement …' to be 'analysis: explanation lookup failed'»). With the read moved to `verdi`, the page test fails («expected null to be an instance of Error»).
+- **R2:** the `spokenKi` assertion is removed.
+- **R3:** the `none` comment is corrected.
+- **R4:** with the label always `more`, "Les mer expands in place" fails («Expected: "Vis mindre"», «Received: "Les mer"»).
+- **R5:** the fallbacks now throw. No failing run: with the fixtures present the throw never fires.
+- **R6:** with the same-tab focus removed, the new click test fails (`toBeFocused`, «Received: inactive»). A pointer reaches `oml.gap` only after "Les mer", as a reader would.
+- **R7:** with the fallback removed, `peer-change-focus.test.ts` fails («expected undefined to be 'fane-tittel'»).
+- **R8:** comments only.
+
+**A stale build in the first guard runs** (the subagent's report during R6): its mutation script rebuilt after each mutation but not after restoring it, so some e2e guard runs in the first dispatch used a build with another guard still removed. The unit and database guards need no build and are unaffected.
+- **The BMAD session's re-run** (`.local/scratch-4.4/e2e_guards.py`) rebuilds before and after each guard and logs each run to its own file. Its first attempts produced no result: the console encoding, then `pnpm exec`, which fails on a path with a space.
+- **The third attempt was stopped by Claude Code** because the machine was low on memory. It is not restarted without Meinich's word.
+- The source files were restored by the script's `finally`, and `git status` was clean afterwards.
 
 ## Spec Change Log
 
@@ -299,5 +314,17 @@ Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG)
 - Steps 1–7.
 - After step 7: put the rows back as `derive` with INSERT into the empty table (`explanation-run-insert.mts`), and compare the count and md5.
 - `pnpm explain --plan --all` -- expected: would send 0, unchanged 4 257, `failed_unchanged` 316.
+
+
+**Run on 2026-11-30 at `2199e4d`** (logs in `.local/scratch-4.4/verify-*.log`):
+1. `check:pins`, `check:env`, `lint`, `typecheck`: pass.
+2. `pnpm test --maxWorkers=2`: 120 files, 2 750 tests passed.
+3. Before it, `register.explanation` (4 612 rows) and `run.explain_batch` (8) were dumped to `.local/explanation-run-4.4/`. The md5s are the same as 4.3b's manifest (`6e19c00f…`, `e90a423e…`). `pnpm seed` twice and `pnpm seed:export`: `git status seed/` shows nothing changed.
+4. `pnpm test:db`: 25 files, 253 tests passed (with `explanation-read.test.ts` and `derive.test.ts` on the seed). `pnpm test:ingest`: 392 passed.
+5. `pnpm build`, `pnpm check:routes`: pass (7 app entries, no server action).
+6. E2e, one worker: chromium 211 passed (demo A's two no-text tests included), db-down 7 passed, synthetic (`--no-deps`) 44 passed.
+7. `pnpm restore:documents`: 2 785 documents, 5 556 columns, 2 537 fingerprints, 10 371 classification rows.
+
+After step 7 the 4 612 rows went back as `derive` with INSERT into the empty table (`.local/scratch-4.4/explanation-run-insert.mts`). Count and md5 match for both tables. `pnpm explain --plan --all` (run.step2 id 528) gave would send 0, unchanged 4 257, `failed_unchanged` 316 and stale rows none, as predicted, since 4.4 does not change the payload.
 
 **Manual checks:** demo A and B locally at 1200, 375 and 320 px: the card, "Les mer", each link's target, the adjusted state and its reset.

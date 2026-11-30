@@ -175,7 +175,7 @@ The review session checked issue #98, `deferred-work.md` lines 232 and 404, and 
 - [x] UI: `explanation-card.tsx`, `oversikt.tsx`, `analysis-page.tsx`, the `AnalysisLink` fragment, the `peer-change.tsx` focus, nb.json, and `AiMark`/`Mark` (decision 9).
 - [x] `e2e/synthetic.ts` and `synthetic-documents.spec.ts`; demo A's no-text case in chromium.
 - [x] bmad-build code review; fixes in their own commits.
-- [ ] Payload growth per tab after gzip against `main`, for demo A and the synthetic subject, on a build of each. Over 30 kB on any tab stops for Meinich.
+- [x] Payload growth per tab after gzip against `main`, for demo A and the synthetic subject, on a build of each. Over 30 kB on any tab stops for Meinich.
 - [x] Full verification (Verification).
 - [x] Docs (Code Map).
 
@@ -249,6 +249,41 @@ The review session checked issue #98, `deferred-work.md` lines 232 and 404, and 
 - **The BMAD session's re-run** (`.local/scratch-4.4/e2e_guards.py`) rebuilds before and after each guard and logs each run to its own file. Its first attempts produced no result: the console encoding, then `pnpm exec`, which fails on a path with a space.
 - **The third attempt was stopped by Claude Code** because the machine was low on memory. It is not restarted without Meinich's word.
 - The source files were restored by the script's `finally`, and `git status` was clean afterwards.
+
+**The e2e guards on fresh builds** (2026-11-30, Meinich's word after the stop; `.local/scratch-4.4/g.py`, in the foreground, one guard at a time, logs `g-*.log`). The first dispatch's e2e guard evidence is discarded, because its script did not rebuild after restoring a guard. That fault was reported by the implementation subagent itself in its R6 reply, not found by the BMAD session. The procedure:
+- `pnpm build`, then a control run of every guarded test with every guard in place: 9 passed.
+- For each guard: remove it, build, and run its tests (expected to fail); restore it, and `git diff --stat` must be empty; build again, and run its tests (expected to pass).
+- The spec runs serially, so a test after the first failure "did not run". Each test serial mode skipped was therefore run alone with the guard removed (the 320 px variants, the tabbing test).
+
+| Row | Guard removed | Failing test (excerpt) | Restored |
+|---|---|---|---|
+| Adjusted, page | `adjusted: false` in `explanationShown` | "an adjusted group hides the text": `toHaveAttribute` «Expected: "adjusted"», «Received: "shown"» | diff empty; 1 passed |
+| Tab through the clamp | `onFocus={onFocus}` in `explanation-text.tsx` | "focus in the text expands it", and run alone "tabbing through the clamped card never focuses a hidden link" at 1200 px and at 320 px: `explanation-more` «Expected: "true"», «Received: "false"» | diff empty; 3 passed |
+| Reset from the card | the card heading as the reset's focus | "Tilbakestill keeps share and multiple and focuses the heading": `#card-explanation` «Expected: focused», «Received: inactive» | diff empty; 1 passed |
+| Links, other tab | `FocusManager`'s hash on a tab change | "each figure link reaches its target" at 1200 and, alone, 320 px: `driftsmargin.egen`, `[data-fragment="kf-driftsmargin"]:visible` «Received: inactive» | diff empty; 2 passed |
+| Links, same tab | the `requestAnimationFrame` focus in `AnalysisLink` | "a click on a same-tab figure link focuses its trigger and opens nothing", and "each figure link reaches its target" at 1200 and, alone, 320 px: `driftsmargin.gap`, `#hero-prov-trigger` «Received: inactive» | diff empty; 1 and 2 passed |
+| ✦ | `aria-hidden` on `AiMark` | "✦ is hidden and KI-generert is read once": `ai-mark` «Expected: "true"», «Received: ""» | diff empty; 1 passed |
+
+**Payload growth** (2026-11-30): HTML bytes per tab, raw / gzip -9, as Stories 3.7 and 3.8 measured them.
+- Main is `886ef3a`, built in a worktree outside the repository (`pnpm install --frozen-lockfile`, pnpm 12.11.2 unchanged). The branch is `59959da`.
+- One server at a time on port 3200, against the same local database. Demo A and B both have a stored text there, so Oversikt shows the card in the state `shown`.
+- Each side was measured twice. The run-to-run difference was at most 25 bytes gzipped.
+- The worktree was removed after the measurement. `git worktree remove --force` left `node_modules` on disk, which was deleted and pruned.
+
+| Company / tab | main raw / gzip | branch raw / gzip | growth gzip |
+|---|---|---|---|
+| A / oversikt | 420 024 / 65 454 | 430 538 / 67 488 | +2 034 |
+| A / peers | 536 300 / 47 269 | 536 300 / 47 275 | +6 |
+| A / nokkeltall | 568 473 / 60 761 | 570 910 / 61 107 | +346 |
+| A / verdi | 189 107 / 31 160 | 189 107 / 31 166 | +6 |
+| B / oversikt | 297 547 / 49 875 | 306 185 / 51 371 | +1 496 |
+| B / peers | 377 421 / 36 248 | 377 421 / 36 252 | +4 |
+| B / nokkeltall | 564 113 / 59 718 | 566 580 / 60 122 | +404 |
+| B / verdi | 170 105 / 27 463 | 170 105 / 27 472 | +9 |
+
+- The largest growth is 2.0 kB (A, Oversikt: the card's text and links), far below 30 kB.
+- Nøkkeltall grows by the row headings' `tabIndex` and `data-fragment`.
+- After the measurement `register.explanation` still holds 4 612 rows with the dump's md5, and `run.explain_batch` 8.
 
 ## Spec Change Log
 

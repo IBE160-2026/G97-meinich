@@ -36,6 +36,8 @@ Meinich's prompts are kept verbatim in `docs/ai-prompts.md` by the review sessio
    - Use `AiMark` rather than a new glyph.
 3. **Approval, with one addition.** Links under the clamp must never take focus while hidden (WCAG 2.4.3, 2.4.7), with an e2e test that tabs through the clamped card. Decision 5 must say whether a link moves focus or opens the drill-down.
 
+4. **After the stop for low memory.** Re-run the e2e guards one at a time in the foreground, each with a control after restoring it. Measure payload growth against a worktree of `main`, remove the worktree, and check the explanation rows' count and md5.
+
 ## What came back, and what was done with it
 
 **Checkpoint 1, corrections to the starting prompt:** found by the BMAD session in Meinich's starting prompt, and confirmed by the review session.
@@ -67,7 +69,11 @@ Meinich's prompts are kept verbatim in `docs/ai-prompts.md` by the review sessio
   - R7, a reset's focus when the card is gone;
   - R8, comment widths.
   - R9–R11 were docs. Eleven findings were rejected with their evidence, among them the abbreviation case: 0 of 3 958 sentence-start slots in the stored templates follow an abbreviation.
-- **Reported by the subagent itself:** its first e2e guard runs used stale builds. The BMAD session's re-run is described under "Open".
+- **Reported by the implementation subagent itself,** in its R6 reply: its mutation script rebuilt after each mutation but not after restoring it, so some e2e guard runs used a build with another guard still removed. The BMAD session did not find this; it acted on the report.
+  - It discarded the first round's e2e guard evidence and re-ran every e2e guard on fresh builds, one at a time, with a control run first (spec, Implementation Notes).
+  - Its first script attempts produced nothing: the console encoding, then `pnpm exec` on a path with a space. Claude Code stopped one attempt for low memory, and it was restarted only on Meinich's word.
+  - The re-run found that the spec's serial mode skips the tests after the first failure. Each test it skipped was run alone with its guard removed, and every one failed.
+- **Payload growth against `main`:** at most +2.0 kB gzipped on one tab (demo A, Oversikt; spec, Implementation Notes).
 
 ## Verification
 
@@ -80,8 +86,6 @@ The 4 612 explanation rows were dumped before `pnpm seed` and put back after `re
 
 ## Open
 
-- **The e2e guard re-run on fresh builds.** Claude Code stopped it for low memory; it is not restarted without Meinich's word.
-- **The payload growth per tab after gzip against `main`.** It needs a build of `main` beside this branch's, so it waits for the same word.
 - **The PR,** not pushed.
 
 ## Links

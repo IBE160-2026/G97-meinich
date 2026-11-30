@@ -1,5 +1,5 @@
 // The request path reads only through readerSql() (Story 4.2, decision 8):
-// loadSubject and loadCandidates take an optional client so the seed loader
+// loadSubject, loadCandidates and (Story 4.4) loadExplanation take an optional client so the seed loader
 // can pass its transaction, and nothing under src/app or src/components
 // passes one. Found with the TypeScript parser, so a call split over lines
 // or reached through a namespace import is still seen.
@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 const root = process.cwd();
 
 /** The parameters each function takes before its optional client. */
-const BEFORE_CLIENT: Readonly<Record<string, number>> = { loadSubject: 1, loadCandidates: 3 };
+const BEFORE_CLIENT: Readonly<Record<string, number>> = { loadSubject: 1, loadCandidates: 3, loadExplanation: 1 };
 
 function sources(dir: string): string[] {
   return readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -23,7 +23,7 @@ function sources(dir: string): string[] {
 
 type Call = { readonly name: string; readonly args: number };
 
-/** Every call of loadSubject or loadCandidates in `text`, by name (plain or through a property), with its argument count. */
+/** Every call of loadSubject, loadCandidates or loadExplanation in `text`, by name (plain or through a property), with its argument count. */
 function calls(file: string, text: string): Call[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const found: Call[] = [];
@@ -42,7 +42,7 @@ function calls(file: string, text: string): Call[] {
 /** The calls that pass a client: more arguments than the function takes before it. */
 const passingAClient = (found: readonly Call[]) => found.filter((call) => call.args > (BEFORE_CLIENT[call.name] ?? Infinity));
 
-describe('the request path passes no client to loadSubject or loadCandidates', () => {
+describe('the request path passes no client to loadSubject, loadCandidates or loadExplanation', () => {
   it('the probe sees a client passed, plainly, through a namespace and over lines', () => {
     const probe = [
       'loadSubject(orgnr, tx);',
@@ -50,11 +50,14 @@ describe('the request path passes no client to loadSubject or loadCandidates', (
       'loadCandidates(\n  orgnr,\n  code,\n  year,\n  sql,\n);',
       'loadSubject(orgnr);',
       'loadCandidates(orgnr, code, year);',
+      'loadExplanation(orgnr, tx);',
+      'loadExplanation(orgnr);',
     ].join('\n');
     expect(passingAClient(calls('probe.ts', probe))).toEqual([
       { name: 'loadSubject', args: 2 },
       { name: 'loadCandidates', args: 4 },
       { name: 'loadCandidates', args: 4 },
+      { name: 'loadExplanation', args: 2 },
     ]);
   });
 
@@ -65,11 +68,11 @@ describe('the request path passes no client to loadSubject or loadCandidates', (
     expect(found).toEqual([]);
   });
 
-  it('the request path’s own reads call both without a client', () => {
+  it('the request path’s own reads call each without a client', () => {
     // src/server/analysis.ts's lookups are what src/app reaches: they must not pass one either.
     const file = path.join('src', 'server', 'analysis.ts');
     const found = calls(file, readFileSync(path.join(root, file), 'utf8'));
-    expect(found.map((call) => call.name).sort()).toEqual(['loadCandidates', 'loadSubject']);
+    expect(found.map((call) => call.name).sort()).toEqual(['loadCandidates', 'loadExplanation', 'loadSubject']);
     expect(passingAClient(found)).toEqual([]);
   });
 });

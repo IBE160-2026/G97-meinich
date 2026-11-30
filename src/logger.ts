@@ -28,6 +28,8 @@ export const LOG_EVENTS = [
   // Story 2.9: the subject read found no register.dataset row, so every
   // company is outside the dataset and no document figure is read.
   'analysis.datasetMissing',
+  // Story 4.4: the read of the company's stored explanation failed.
+  'analysis.explanationFailed',
 ] as const;
 
 export type LogEvent = (typeof LOG_EVENTS)[number];

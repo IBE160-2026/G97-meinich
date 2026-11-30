@@ -35,6 +35,7 @@ import type { DocumentBasis } from '../engine/document-inputs.ts';
 import { businessTypeFromColumn, fingerprintFromColumns, type FingerprintColumns } from '../engine/fingerprint.ts';
 import { API_KEY_FIGURE_COLUMNS, apiKeyFigures, parseId, parseOre, type ApiKeyFiguresRow } from '../engine/inputs.ts';
 import { subjectBenchmarkFiling, type CandidateFiling } from '../engine/peers.ts';
+import type { StoredTemplate } from '../explanation/figure-test.ts';
 import { failureKind, log } from '../logger.ts';
 import type postgres from 'postgres';
 import { readerSql } from './db.ts';
@@ -359,3 +360,89 @@ export const lookupCandidates = cache(
     }
   },
 );
+
+/** A loaded dataset's tag, as register.dataset and register.explanation write it. */
+export type DatasetTag = 'demo' | 'full';
+
+/**
+ * The company's stored explanation, as the card reads it (Story 4.4; FR-52,
+ * AD-13): the full-run row (`not sample`; a sample row is never shown and
+ * never stands in for the full-run one) with the columns the figure test
+ * reads, and the tag of the dataset loaded now. Null when the company has no
+ * full-run row. Whether the text is shown is decided by the figure test and
+ * the phrase test against the current default analysis
+ * (src/analysis/explanation-card.ts), never here.
+ */
+export type StoredExplanation = {
+  readonly row: StoredTemplate;
+  /** register.dataset's tag; null when no seed is loaded. */
+  readonly loadedDataset: DatasetTag | null;
+};
+
+type ExplanationRow = {
+  status: string;
+  template: string | null;
+  slot_ids: string[] | null;
+  filing_year: number;
+  analysis_digest: string;
+  dataset: string;
+  loaded_dataset: string | null;
+};
+
+// The company's full-run row and the loaded dataset's tag, in one statement.
+// `not e.sample` is the card's only filter: the figure test decides the rest.
+export const EXPLANATION_SQL = `
+select e.status,
+       e.template,
+       e.slot_ids,
+       e.filing_year,
+       e.analysis_digest,
+       e.dataset,
+       (select d.dataset from register.dataset d) as loaded_dataset
+  from register.explanation e
+ where e.orgnr = $1::text
+   and not e.sample`;
+
+function datasetTag(value: string, column: string): DatasetTag {
+  if (value !== 'demo' && value !== 'full') throw new TypeError(`${column}: not a dataset tag`);
+  return value;
+}
+
+/** A stored row as the figure test reads it. Throws on a status or a tag the table's checks do not allow. */
+export function toStoredExplanation(row: ExplanationRow): StoredExplanation {
+  if (row.status !== 'explained' && row.status !== 'failed') throw new TypeError('explanation.status: not explained or failed');
+  return {
+    row: {
+      status: row.status,
+      template: row.template,
+      slot_ids: row.slot_ids,
+      filing_year: row.filing_year,
+      analysis_digest: row.analysis_digest,
+      dataset: datasetTag(row.dataset, 'explanation.dataset'),
+    },
+    loadedDataset: row.loaded_dataset === null ? null : datasetTag(row.loaded_dataset, 'dataset.dataset'),
+  };
+}
+
+/** The company's full-run explanation, or null when it has none. Throws when the read fails. */
+export async function loadExplanation(orgnr: string, sql: AnalysisSql = readerSql()): Promise<StoredExplanation | null> {
+  const rows = await sql.unsafe<ExplanationRow[]>(EXPLANATION_SQL, [orgnr]);
+  // The key (orgnr, sample) leaves one full-run row at most: a second is a sample row the filter let through.
+  if (rows.length > 1) throw new RangeError('more than one full-run explanation');
+  const row = rows[0];
+  return row === undefined ? null : toStoredExplanation(row);
+}
+
+/**
+ * loadExplanation for the request path, once per request (React's cache()),
+ * failing as lookupSubject does: a fixed message, and only the error's
+ * class and SQLSTATE in the log.
+ */
+export const lookupExplanation = cache(async (orgnr: string): Promise<StoredExplanation | null> => {
+  try {
+    return await loadExplanation(orgnr);
+  } catch (error) {
+    log('error', 'analysis.explanationFailed', { failure: failureKind(error) });
+    throw new Error('analysis: explanation lookup failed');
+  }
+});

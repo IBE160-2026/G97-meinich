@@ -34,7 +34,7 @@ Meinich's prompts are kept verbatim in `docs/ai-prompts.md` by the review sessio
 
 ## What came back, and what was done with it
 
-**Checkpoint 1 (BMAD session), corrections to the starting prompt, confirmed by the review session:**
+**Checkpoint 1, corrections to the starting prompt:** found by the BMAD session in the review session's starting prompt, confirmed by the review session:
 - **Run 252** had 17 refusals, not 18 (run.step2 id 252: 34 sent, 17 stored). Written in #95.
 - **Capital gaps:** there are never four, because `capitalGapOrder` slices at three.
 - **`deferred-work.md:284`** still named Story 4.3 for the full run.
@@ -59,6 +59,12 @@ Meinich's prompts are kept verbatim in `docs/ai-prompts.md` by the review sessio
 **The rows around full verification.** Before the run, a read-only copy of the 39 sample rows and 5 batches went to `.local/explanation-backup-4.3b-before-full/`. Before verification step 3, both tables were dumped to `.local/explanation-run-4.3b/` (4 612 rows, 8 batches, with count and md5), a folder that is never deleted. `pnpm seed` emptied `register.explanation`; `run.explain_batch` was untouched. After step 7 the rows went back as `derive` with INSERT. The first attempt failed inside its transaction and inserted nothing (postgres.js sent the JSON as a JSON string); the second inserted all 4 612, and count and md5 matched. No row was deleted outside `pnpm seed` and `pnpm restore:documents`. `--plan --all` then sent nothing (unchanged 4 257, `failed_unchanged` 316).
 
 **Full verification** passed every step (spec, Verification).
+
+**Findings of the review session:**
+- «1 dag» fixed before the full run, because `analysisDigest` takes each slot's text: a later fix would have made the stored texts of the companies it touches stale.
+- The thresholds counted from the run's record in `run.step2`: a row that failed in a confirmation run would otherwise have left the 4.3a row standing as explained. The BMAD session had said R13 hit no run in 4.3b.
+- At the spec's approval: the matrix rows for the stale-row exception and for coverage, and the migration test taking the guard out of the migration file by a marker.
+- After the full run: the note placed by the card by "rules before model" (Story 4.4), and the proof with `--plan --all` after the rows were put back (run.step2 id 486).
 
 ## Links
 

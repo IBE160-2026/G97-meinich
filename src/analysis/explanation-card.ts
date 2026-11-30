@@ -61,7 +61,7 @@ export type ExplanationCardView =
   | { readonly kind: 'shown'; readonly parts: readonly CardPart[] }
   /** The group is adjusted, and the standard group has a text that would be shown. */
   | { readonly kind: 'adjusted' }
-  /** No stored full-run row, or no default analysis to explain. */
+  /** No stored full-run row (a stored row beside an empty standard group is withheld as no_analysis). */
   | { readonly kind: 'none' }
   /** The default analysis names no gap and no strength. */
   | { readonly kind: 'nothing' }

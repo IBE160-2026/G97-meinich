@@ -4,8 +4,9 @@
 // focus"): a tab change moves focus to the element the URL's hash names
 // (Story 4.4: a number in the explanation links to a Nøkkeltall row), else
 // to the panel's h2; any other route change to the element the hash names
-// (focusable with tabIndex -1), or else to the page's h1. Mounted once in the root layout, so it sees every
-// pathname change; the first render (a full page load) focuses nothing.
+// (focusable with tabIndex -1), or else to the page's h1. Mounted once in
+// the root layout, so it sees every pathname change; the first render (a
+// full page load) focuses nothing.
 //
 // It keeps the previous pathname in a ref and parses both with the URL
 // module: the same orgnr with another tab is a tab change. The target may not

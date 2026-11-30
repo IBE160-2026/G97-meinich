@@ -66,6 +66,27 @@ Meinich's prompts are kept verbatim in `docs/ai-prompts.md` by the review sessio
 - At the spec's approval: the matrix rows for the stale-row exception and for coverage, and the migration test taking the guard out of the migration file by a marker.
 - After the full run: the note placed by the card by "rules before model" (Story 4.4), and the proof with `--plan --all` after the rows were put back (run.step2 id 486).
 
+## Merge
+
+- **CI:** green on `d2bca63` (run 46471742482). The run on `402b5c1` was cancelled when the next push started a new one.
+- **Review:** the review session posted it on `d2bca63`, with five line comments: https://github.com/IBE160-2026/G97-meinich/pull/97#pullrequestreview-6117213923.
+  - P1: the window between submit and `recordBatch`;
+  - P2: the write rule and R13;
+  - P3: `CENTRAL` against the full run;
+  - P4: the note in R14 and on the card;
+  - P5: the migration's date exemption.
+
+  Meinich merged with no change. P3 goes to Story 5.5 and P4 to Story 4.4, in the spec's Review Triage Log and in `deferred-work.md`, added by the review session after the merge. P1, P2 and P5 were acknowledged.
+- **Checked by the review session before merge:**
+  - the upsert's `WHERE`, `markFailed`'s `sample` filter and the one-transaction write;
+  - the migration's guard markers and their test;
+  - the batch recovery and `batchClient`'s stub test;
+  - the worked pattern's test and «1 dag»;
+  - runs 460, 462, 464 and 486 against `run.step2`, the cost and the coverage;
+  - the copy's manifest in `.local/explanation-run-4.3b/`;
+  - the refused file, the blinding and the credits.
+- **Merged:** PR #97 by Meinich, 2026-11-30 17:35 UTC, as `962d043`. Issue #95 is closed. The spec is `done`, and Story 4.3b is `done` in `sprint-status.yaml`. Story 4.4 is next.
+
 ## Links
 
 - Spec: `_bmad-output/implementation-artifacts/spec-4-3b-the-full-explanation-run.md` (Decisions, Spec Change Log, Review Triage Log, Implementation Notes)

@@ -469,3 +469,13 @@
   owner: Story 4.4, and Story 5.5 if 4.4 changes the rule (Meinich, 2026-11-29, after the full run).
   summary: The note is written by the model although it is fixed text. 239 of the full run's 316 failed rows failed only on `required_slot_missing` for `{{mangler.dokument}}`, the note: each a payload with a note and no capital gap, the note left out at all three attempts. The note is a fixed text, so by "rules before model" the card can place it itself, deterministically, and R14 can stop requiring it in the template. 4.4 decides this; if it does, 5.5 runs the text again with the new prompt.
   evidence: Full run, run.step2 id 464 (local database, 2026-11-29): `failure_reasons.required_slot_missing` 239, every one lacking the note, counted over the third batch's results with no model call; 3 951 of the 4 257 explained rows use the note. R14 in `phraseTest` (`src/explanation/phrase-test.ts`). Totals only.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3b-the-full-explanation-run.md`
+  owner: Story 5.5, before its run with a new prompt (review of PR #97, Review Triage Log P3; Meinich merged with no change, 2026-11-30).
+  summary: `CENTRAL` in `scripts/explain/plan.ts` was measured on the sample runs (2 930 and 3 634 tokens in, 582 and 1 244 out per answer, by payload kind). The full run is now the largest measurement and differs both ways: 3 566 in and 441 out per request on average. The total central estimate was close only because the two errors offset. Measure `CENTRAL` again from run 464's batch results per payload kind, with no model call, and keep the comment naming the run.
+  evidence: run.step2 id 464 (local database, 2026-11-29): 20 247 945 tokens in and 2 503 766 out over 5 678 requests (attempts 4 573, 685 and 420); PR #97 review, https://github.com/IBE160-2026/G97-meinich/pull/97#pullrequestreview-6117213923.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3b-the-full-explanation-run.md`
+  owner: Story 4.4, with the note's entry above (review of PR #97, Review Triage Log P4).
+  summary: If 4.4 lets the card place the note `{mangler.dokument}` itself and R14 stops requiring it, that is a change to the phrase test, made with its own known-bad and known-good cases, and the card then always shows the note when the payload has one. Dropping the requirement without the card placing the note would be a weakening of the phrase test.
+  evidence: `src/explanation/phrase-test.ts` (R14), `scripts/explain/request.ts:66` on `d2bca63`; PR #97 review, https://github.com/IBE160-2026/G97-meinich/pull/97#pullrequestreview-6117213923.

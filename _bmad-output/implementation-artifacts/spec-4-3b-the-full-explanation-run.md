@@ -2,7 +2,7 @@
 title: 'Story 4.3b: The full explanation run'
 type: 'feature'
 created: '2026-11-29'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'a128be70ab37c0686d1114b9d6f8f56c57533c6d'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -339,6 +339,19 @@ Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG)
 | R19 | BH | `PRICE_DATE` moved without evidence | false | reject: read on the pricing page 2026-11-29 (decision 8; Design Notes) |
 | R20 | BH | `CENTRAL` is hard-coded from runs under the old prompt and payload | low | reject: decision 7 asks for exactly these measurements; the comment names its runs, and the confirmation samples measure again |
 | R21 | BH | the write rule lives only in the upsert; no trigger, no FK from `batch_id` to `run.explain_batch` | low | reject: decision 4 names the upsert's `WHERE`; an FK into schema `run` would bind the seed, which never holds `run` |
+
+
+### Review of PR #97 (review session, 2026-11-30)
+
+Posted on `d2bca63` by Meinich, with CI green: https://github.com/IBE160-2026/G97-meinich/pull/97#pullrequestreview-6117213923. Five line comments, each the review session's. Meinich merged with no change. P3 and P4 go to `deferred-work.md`; P1, P2 and P5 need no change.
+
+| # | Finding | Route |
+|---|---|---|
+| P1 | `run.ts:800`: between `model.submit` and `recordBatch` a stop leaves a paid batch out of `run.explain_batch`, and the logged id is its only trace; nothing reads it back | acknowledged; no change: the window is small, and the id is in the log |
+| P2 | `explain.ts:123`: the write rule is as decision 4 says; its consequence is R13, which is why the confirmation thresholds were counted from `run.step2` | acknowledged; R13 is already on Story 5.5 |
+| P3 | `plan.ts:23`: `CENTRAL` is off both ways against the full run, which averaged 3 566 tokens in and 441 out per request (run 464, 5 678 requests); the total was close only because the errors offset | Story 5.5: measured again from run 464 per payload kind, with no model call, before its run (deferred-work.md) |
+| P4 | `request.ts:66`: the 239 note omissions are systematic; if Story 4.4 lets the card place the note, R14's change comes with its own known-bad and known-good cases, and the card always shows the note when the payload has it, or it is a weakening | Story 4.4, added to the note's entry (deferred-work.md) |
+| P5 | the migration's date exemption, line 57: every one of the 39 sample rows passes the check, and every full-run row has a batch | acknowledged; no change |
 
 ## Design Notes
 

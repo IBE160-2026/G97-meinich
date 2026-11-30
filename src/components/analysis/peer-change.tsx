@@ -38,14 +38,16 @@
 // stays where it was. After the commit the provider still puts focus on
 // the change's target when it is elsewhere: the same peer's action, the
 // chosen band step (also after "Utvid størrelsesintervallet" or "Tilbake
-// til standard", whose link is gone), or after a reset the panel's h2.
+// til standard", whose link is gone), or after a reset the panel's h2, or
+// the explanation card's heading after the card's own "Tilbakestill"
+// (Story 4.4; EXPERIENCE.md "Status messages and focus").
 //
 // A change refused by the rate limit (429) is not an RSC payload: Next.js
 // loads the new URL as a full page, which shows the refusal there (the
 // decided exception, EXPERIENCE.md "Recompute").
 import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
-import { PANEL_HEADING_ID } from '@/analysis/view';
+import { EXPLANATION_HEADING_ID, PANEL_HEADING_ID } from '@/analysis/view';
 import { t } from '@/messages';
 import { StateBlock } from './state-block';
 import { announcement, peerChangeHref, type PeerChange, type PeerCommit } from '@/analysis/peer-change';
@@ -86,7 +88,7 @@ function focusTarget(change: PeerChange): HTMLElement | null {
     case 'band':
       return visible(`[data-band-step="${change.band}"]`);
     case 'reset':
-      return document.getElementById(PANEL_HEADING_ID);
+      return document.getElementById(change.focus === 'explanation' ? EXPLANATION_HEADING_ID : PANEL_HEADING_ID);
   }
 }
 

@@ -83,6 +83,9 @@ export function urlContext(
 /** The id of the analysis panel's heading, which a tab change focuses. */
 export const PANEL_HEADING_ID = 'fane-tittel';
 
+/** The id of the explanation card's heading on Oversikt, which a reset from the card focuses (Story 4.4). */
+export const EXPLANATION_HEADING_ID = 'card-explanation';
+
 /** The four tabs, in order (Story 3.5 opens Verdi). */
 export const OPEN_FANER = ['oversikt', 'peers', 'nokkeltall', 'verdi'] as const satisfies readonly Fane[];
 export type OpenFane = (typeof OPEN_FANER)[number];

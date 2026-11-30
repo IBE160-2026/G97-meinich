@@ -5887,6 +5887,273 @@ The phrase test (FR-54) checks every explanation the figure test passed for advi
 - CI green on `f62ab4e` (run 46258814801). The run on `80c123e` was cancelled by the next push.
 - The review session's review with seven line comments, no change asked for before merge: https://github.com/IBE160-2026/G97-meinich/pull/96#pullrequestreview-6103220748
 
+## Story 4.3b: the full explanation run (#95, PR #97)
+
+Every `Fra meg:` prompt below was drafted by the review session and pasted by the human, who made the decisions in it. The one prompt that is only `ja kjør` was typed by the human straight to the BMAD session, a yes to the full run's ceiling its `--plan --all` had printed. The BMAD session started a new transcript with `/clear` before the first prompt.
+
+### Prompts to the BMAD session
+
+**2026-11-29 14:16**: the prompt that opened the story.
+```
+Fra meg:
+
+/bmad-build Story 4.3b: «The full explanation run» (issue #95; epics.md, Story 4.3b, linje 2460–2497). Lag branchen story/4.3b-full-explanation-run fra origin/main (a128be7). Issuet finnes alt, så ikke lag et nytt.
+
+Stopp ved sjekkpunktet før du endrer kode eller data. Les tallene og påstandene nedenfor selv, og si fra hvis noe ikke stemmer. Jeg har dem fra kildene som er nevnt.
+
+(a) Utsatt arbeid. deferred-work.md har ti åpne oppføringer med 4.3b som eier (linje 334, 347, 357, 371, 415, 420, 425, 430, 435 og 440):
+- avviste rader på tvers av kjøringer (decideWork, --retry-failed);
+- R16 (en utløpt eller ukjent batch) og R17 (pending-rader skrevet uten transaksjon);
+- R13 (nøkkelen og skriveregelen for register.explanation);
+- P3 (avviste tekster i hele kjøringen lest uten orgnr) og P4 (hvilken batch en rad kom fra);
+- R5/R6 (sammenligninger og fraværspåstander frasetesten ikke ser; 4.3b eller 5.5);
+- R11 (mønsteret i prompten skriver {{antall}} og {{aar}} for hvert nøkkeltall, mot regelen om én gang);
+- R12 (markFailed i en prøvekjøring kan sette en rad fra hele kjøringen til failed);
+- P2–P4 fra reviewet av PR #96 (en test som holder mønsteret i prompten gjennom phraseTest, de tre bøyningene som avvises som feilstavede, den utdaterte kommentaren i phrase-test.ts:352).
+For hver oppføring: tas den inn, eller flyttes den til en navngitt story, og hvorfor? Søk også etter «4.3b» og «Story 4.3,» ellers i fila.
+
+(b) De tre punktene fra 4.3a (issue #95, kommentaren fra 2026-11-28T23:23 og epics.md). Legg frem et forslag til hvert:
+1. Lengden. Prompten sier «Two to four sentences» (scripts/explain/request.ts:66), mens frasetesten krever fortjenestegapet, hvert kapitalgap med sin rang, en slot fra den første styrken og notatet. Tekstene i kjøring 252 hadde 4–9 setninger. Skal kravet stå i setninger, i maks antall kapitalgap og styrker i payloaden, eller begge? Si hvor mange av de 4 632 standardgruppene (run.step2 id 231) som har to, tre eller fire kapitalgap.
+2. {{antall}} og {{aar}} to ganger. Tell uten modellkall, over alle maler fra kjøring 234–252, lagrede og avviste, hvor mange avvisninger som skyldes bare dette, og om noen av dem hadde en annen feil. Bruk batchresultatene i .local/ eller les dem på nytt fra results-endepunktet; det er ikke et modellkall, og nøkkelen skrives aldri ut. Skriv tallet i #95 før regelen bestemmes. Ta R11 med i forslaget.
+3. Tersklene. Mitt forslag er minst 95 % lagret etter tre forsøk på begge utvalgene (19 av 20 hver), og at første forsøk bare rapporteres. Si om du er uenig.
+
+(c) Skriveregelen (R13, R12, P4):
+- En failed- eller pending-rad overskriver aldri en explained-rad, og en prøverad overskriver aldri en rad fra hele kjøringen. Regelen for utdaterte rader (markFailed) er et navngitt unntak, og en prøvekjøring rører aldri en rad fra hele kjøringen.
+- Hver rad beholder batchen den kom fra.
+- Trengs en migrasjon (for eksempel run.explain_batch eller en endret nøkkel)? I så fall eksporteres seeden på nytt i samme PR, test/db/grants.test.ts sjekkes, og AGENTS.md oppdateres.
+
+(d) Robusthet (R16, R17, decideWork):
+- En utløpt eller ukjent batch, eller en feil mens pending-radene skrives, skal verken stoppe alle senere kjøringer eller miste en betalt forespørsel.
+- En failed-rad med samme digest, modell og prompt sendes ikke på nytt uten at det bes om det (--retry-failed).
+- Lag én test per tilfelle, på lagrede svar i test/fixtures/explain/, uten nøkkel.
+
+(e) Kostnad og overslag (issue #95, kommentaren fra 2026-11-28T21:57):
+- Les prisen på nytt fra prissiden. PRICE_DATE i scripts/classify/plan.ts er 2026-11-27.
+- Regn ut det sentrale overslaget fra målte tokens per svar, ikke fra CENTRAL i scripts/explain/plan.ts. Mine tall fra run.step2 id 234, 237, 247, 250 og 252: 145 svar, 492 458 tokens inn og 147 949 ut. Det gir omtrent 3 400 inn og 1 020 ut per svar, og rundt $0,0004 per svar.
+- Vis begge takene fra pnpm explain --plan --all: én sending og alle tre forsøk. Mitt grove anslag er rundt $17 over tre forsøk for 4 632 selskaper med MAX_TOKENS 4 000. Sett tallet nothing_to_explain inn i planen.
+- Si hvor lang tid --plan --all tar, og hvor stor batchen blir.
+
+(f) Rekkefølgen for modellkallene. Hver kjøring stopper ved --plan til jeg har sagt ja til taket:
+1. de samme 20 (--sample 20) med den endelige prompten;
+2. kapitalutvalget (--sample-capital 20);
+3. hele kjøringen (--all), først når begge holder tersklene.
+Rapporter for hver: run.step2-id, sendt per forsøk, bestått på første forsøk, lagret, avvisninger per grunn (parseTemplate, figurtesten og frasetesten hver for seg) og faktisk pris. Les alle lagrede tekster i prøveutvalgene. Holder ikke kravene: høyst to runder med endring av prompten per utvalg, og stopp før noe mer endres.
+
+(g) Blinding (P3). Hele kjøringen tar med de 845 selskapene i analysis/labelled-set/document-run.json:
+- Ingen tekst, klassifisering eller orgnr for dem i terminalen, specen, PR-en, AI-loggen eller noen committet fil. Bare totaler.
+- Bekreft i koden at --all ikke skriver ut eksempeltekster eller avviste tekster, slik en prøvekjøring gjør (scripts/explain.ts:15–18).
+- Avviste tekster fra hele kjøringen skrives til en gitignored fil i .local/, uten orgnr, og bare for selskaper utenfor det merkede settet. Foreslå hvordan.
+
+(h) Dekningen (siste AC i epics.md): etter hele kjøringen har hvert 62.100-selskap enten en lagret forklaring, en feil i run.step2, en telling under sin EmptyReason, en telling under nothing_to_explain eller ingen filing. Vis at summen går opp, med tallene fra run.step2.
+
+(i) Hva kan gå galt, i docs/ai-log.md (Working style): skriveregelen ved avbrudd, kostnaden ved en full sending som feiler, og en tekst som slipper gjennom begge testene i hele kjøringen uten at noen leser den før 5.5.
+
+Regler:
+- Ingen modellkall uten mitt ja til taket. API-nøkkelen står bare i .env og skal aldri skrives ut, committes eller logges.
+- Ingen dump slettes. Prøveradene (39, sample) og en eventuell backup i .local/ beholdes.
+- seed:export skriver fortsatt WHERE false. Story 5.5 committer forklaringene.
+- Hver rad i I/O-matrisen navngir testen som feiler når vernet fjernes, og rapporten viser hvert vern fjernet og testen som feilet.
+- Rapporten lister hver endring specen ikke ba om, med utskriften som viser at den trengtes (handlingspunkt 6).
+- Endres FR-52, FR-54 eller AD-7, endres PRD-en og den tekniske notatet i samme PR, med en (change)-linje i .memlog.md.
+- Tester følger AGENTS.md «Testing».
+- Full verifisering i rekkefølgen under «Testing» i AGENTS.md, med e2e i forgrunnen, én prosjekt om gangen.
+- Commit i logiske steg. Ikke push før jeg sier fra.
+```
+*Changed:* the branch `story/4.3b-full-explanation-run` from `a128be7` and the draft spec, then checkpoint 1 with no code: the ten deferred entries owned by 4.3b routed, `{{antall}}`/`{{aar}}` measured over the templates of runs 234–252 with no model call (comment on #95), and `--plan --all` (run.step2 id 268). The BMAD session found three errors in the prompt: run 252 had 17 refusals, not 18; there are never four capital gaps; and the central estimate was off both ways.
+
+**14:31**: the answers at checkpoint 1.
+```
+Fra meg: Svar på sjekkpunkt 1 for 4.3b. Review-sesjonen har sjekket run.step2 id 268 (plan: 10 371 selskaper, 4 632 med peer-gruppe, nothing_to_explain 59, rangord 287/172/72), id 252 (34 sendt, 17 lagret, altså 17 avvisninger), capitalGapOrder (kuttet ved RANK.length = 3, explanation-payload.ts:286), register.explanation (35 explained og 4 failed, alle sample) og kommentaren i #95. Rettelsene dine stemmer. Spørsmålet mitt om fire kapitalgap bygde på en feil antakelse.
+
+1. Lengden: A. Høyst to styrker i payloaden, og prompten setter lengden per punkt. Tell hvor mange av de 4 632 gruppene den nye payloaden endrer (handlingspunkt 10). Du har 103; bekreft tallet i specen og si hvor det er lest.
+
+2. {{antall}}/{{aar}}: A. Regelen beholdes, og mønsteret i prompten rettes så de bare står ved det første nøkkeltallet (R11). Testen fra P2 kjører mønsteret gjennom parseTemplate og phraseTest og holder det slik.
+
+3. Tersklene: A, skrevet som tall. De samme 20: minst 18 av 19 sendte lagret. Kapitalutvalget: minst 19 av 20 lagret. Første forsøk rapporteres, men er ikke et krav. Skriv det i Spec Change Log (Meinich, 2026-11-29).
+
+4. Tabellen: A, med disse tilleggene:
+   - Migrasjonen nekter hvis det finnes en pending-rad, med en test.
+   - markFailed filtrerer på sample, så en prøvekjøring aldri rører en rad fra hele kjøringen (R12).
+   - Seeden eksporteres på nytt i samme PR og skal være byte-lik.
+   - AGENTS.md, den tekniske notatet og alle andre steder som nevner pending eller nøkkelen i register.explanation, oppdateres. Endres AD-7, endres PRD-en og notatet i samme PR, med en (change)-linje i .memlog.md.
+
+5. --retry-failed: A. En tapt batch eller en expired-forespørsel som sendes på nytt, regnes med i taket og betales ikke to ganger. Lag en test for det.
+
+6. R5/R6 til Story 5.5, med en total telling av ordlagene i de lagrede tekstene fra hele kjøringen, og oppdater oppføringen i deferred-work.md. De tre bøyningene fra P3 legges inn nå, og vernet over nb.json og SLOT_FIELD_MEANINGS skal fortsatt gi en eksakt liste.
+
+7. Delingen: én PR, men med denne rekkefølgen:
+   1. maskineriet og testene;
+   2. code review-steget i bmad-build, med rettelsene i egne commits;
+   3. bekreftelseskjøringene: de samme 20, så kapitalutvalget;
+   4. hele kjøringen;
+   5. full verifisering;
+   6. stopp før push.
+   Endrer reviewet prompten eller payloaden, kjøres prøveutvalgene på nytt. Hver kjøring stopper ved --plan til jeg har sagt ja til taket, og --plan viser det målte, vektede sentrale overslaget ved siden av taket.
+
+8. deferred-work.md:284 rettes til 4.3b, og PRICE_DATE flyttes til 2026-11-29, som du foreslår.
+
+Skriv svarene inn som beslutninger, fyll ut matrisen, og legg specen frem for godkjenning før du skriver kode.
+```
+*Changed:* decisions 1–8 in the spec, the I/O matrix filled in, and the spec put forward for approval.
+
+**14:41**: approved, with R16's criterion stated honestly, the migration guard read from its file, and two more matrix rows.
+```
+Fra meg: Godkjenn og fortsett, med disse tilleggene. Review-sesjonen har lest specen (17,4 kB, beslutning 1–8, matrisen med 17 rader, Spec Change Log 2026-11-29).
+
+1. Beslutning 5: ja, slik du har skrevet den. Skriv også akseptkriteriet fra R16 ærlig, i Spec Change Log (Meinich, 2026-11-29) og i Story 4.3b i epics.md:
+   - et resultat API-et fortsatt har, hentes alltid før noe sendes på nytt;
+   - et resultat API-et ikke lenger har, føres som tapt med grunn i run.explain_batch og run.step2;
+   - prisen for å sende på nytt regnes med i taket.
+   «Never loses a paid request» kan ikke holdes for en batch der API-et har slettet resultatene.
+
+2. Testen for migrasjonen: som foreslått, men testen henter vernet ut av migrasjonsfila med en fast markør og feiler hvis markøren mangler. Den skal feile hvis vernet fjernes fra migrasjonen, ikke bare hvis det fjernes fra testen.
+
+3. To nye rader i matrisen, hver med en navngitt test:
+   - Unntaket for utdaterte rader under den nye skriveregelen: i en full kjøring setter markFailed fortsatt en explained-rad fra hele kjøringen til failed, når selskapet ikke får tekst. Det er det navngitte unntaket fra regelen om at en failed-rad aldri overskriver en explained-rad.
+   - Dekningen: i en kjøring havner hvert selskap i nøyaktig én telling: explained, failed, uendret, failed_unchanged, tom gruppe per EmptyReason, ingen peer-gruppe eller nothing_to_explain. Summen er lik subjects.
+
+4. Sett specen til ready-for-dev. Implementer én oppgave om gangen i rekkefølgen i Tasks, med logiske commits. Stopp før første bekreftelseskjøring, og vis meg --plan-utskriften med taket og det målte, vektede sentrale overslaget. Ikke push.
+```
+*Changed:* the spec approved and the epic context recompiled (`22c6b66`); the new key, no pending status and `run.explain_batch` (`6e0ffad`), the write rule and batch record (`480ca70`), lost batches and expired requests (`64d1327`), `--retry-failed`, the measured central estimate and `PRICE_DATE` (`f9e7fde`), the refused file (`1791bdd`), two strengths (`6b8c4a2`), the prompt's length and pattern (`6182e1b`), the inflections (`87967e1`) and the docs (`efa62e2`, `7a5fe07`, `656f922`, `925197a`); the code review's twelve fixes, each its own commit (`312e78b`, `0664271` … `da8c01c`), and its triage log (`693c1e1`); stopped at `--plan` (run.step2 id 459).
+
+**16:10**: yes to the same 20's ceiling, $0.0714, with R13 to 5.5 and the thresholds counted from the run record.
+```
+Fra meg: Ja til taket på $0,0714. Kjør pnpm explain --sample 20 --max-usd 0.08. Review-sesjonen har sjekket:
+- run.step2 id 459: taket, og at det sentrale overslaget bruker CENTRAL i scripts/explain/plan.ts (582 og 1 244 utdata-tokens);
+- at migrasjonen 20261129120000_explanation_write_rule.sql er lik constrainten i databasen;
+- at det er 2 785 dokumenter og 5 556 kolonner, og at dumpene under .local/ er urørt;
+- at de 39 prøveradene er der (35 explained, 4 failed).
+
+R13: A. Før det i deferred-work.md med eier 5.5. Ta med at lasteren holder tilbake en rad med annen digest og skriver grunnen til stderr, så det ikke er en stille fallback.
+
+Ett tillegg: terskelen (minst 18 av 19 lagret) telles fra denne kjøringens counts i run.step2 (explained og failed_reasons), ikke fra radene i register.explanation. Feiler et selskap nå, blir den gamle raden fra 4.3a stående som explained under den gamle prompt-hashen. Da ville tabellen vist bedre resultat enn kjøringen faktisk ga. Skriv det i specen der tersklene står, og bruk det samme for kapitalprøven.
+
+Om slettingen: neste gang tar du dokumentradene ut og inn igjen bare med pnpm seed og pnpm restore:documents, slik steg 3 og 7 i verifiseringen sier. Spør meg før noe annet sletter rader i databasen. Før det i sesjonsfila slik det skjedde.
+
+Etter kjøringen: rapporter attempts, hvor mange som ble godkjent på første forsøk, explained og failed per grunn, og kostnaden. Totaler bare. Stopp før kapitalprøven og vis meg --plan for den.
+```
+*Changed:* the threshold rule, R13 and the session file (`9a72fb8`); confirmation run 460 (19 and 1 sent, 19 explained, $0.0054) in the spec (`9c12ba5`); the capital sample's `--plan` (id 461).
+
+**16:24**: yes to the capital sample's ceiling, $0.0724.
+```
+Fra meg: Ja til taket på $0,0724. Kjør pnpm explain --sample-capital 20 --max-usd 0.08.
+
+Review-sesjonen har lest run.step2 id 460:
+- attempts [19, 1], 19 explained, 0 failed, ingen failure_reasons;
+- 70 777 tokens inn og 7 614 ut, altså $0,0054;
+- terskelen på 18 av 19 er nådd.
+I id 461 er ett selskap uendret, og taket er 3 × $0,0241.
+
+1. Ja: tell explained + unchanged i kjøring 461 mot 20. Selskapet som er uendret, ble lagret i kjøring 460 med samme digest, modell og prompt. Skriv regelen i specen der tersklene står, og la nevneren være 20.
+
+2. Ja: det høye overslaget for utdata skal aldri være lavere enn det som er målt per payloadtype. Gjør det i en egen commit etter kapitalprøven, men før --plan --all. Legg til en test som feiler hvis det høye overslaget ligger under CENTRAL for en av payloadtypene.
+
+3. Før «bedre enn 100 % av …» i deferred-work.md med eier Story 5.5, som en del av gjennomgangen av 30 tekster. Motoren regner riktig, men formuleringen leses rart når selskapet er best.
+
+Rapporter deretter attempts, hvor mange som ble godkjent på første forsøk, explained, unchanged og failed per grunn, og kostnaden. Bare totaler. Stopp før --plan --all.
+```
+*Changed:* the capital threshold counting the unchanged row, «bedre enn 100 %» to 5.5 (`1ba25f6`); capital run 462 (19, 3 and 1 sent, 19 explained and 1 unchanged, $0.0094) in the spec (`262f1ff`); the high estimate never below the central (`206a7e9`).
+
+**16:42**: «1 dag» fixed before the full run.
+```
+Fra meg: Kapitalprøven er godkjent. Review-sesjonen har lest run.step2 id 462: attempts [19, 3, 1], 19 explained, 1 unchanged, 0 failed. 90 591 tokens inn og 19 624 ut gir $0,0094. Sammen med kjøring 460 kostet bekreftelsene $0,0148.
+
+«Kundefordringsdagene er 1 dager»: rett dette nå, i 4.3b, før --plan --all. Ikke send det videre til 4.4 eller 5.5.
+Grunnen: analysisDigest i src/analysis/explanation-payload.ts regner digesten med teksten i hver slot. Retter vi formatDays (src/engine/format.ts:198) etter den fulle kjøringen, får alle selskaper med en dagverdi på ±1 en ny digest, lasteren holder tilbake tekstene deres, og de må sendes på nytt. Feilen står også på siden i dag.
+
+1. Tell først, i en --plan-kjøring uten skriving utover posten: hvor mange selskaper har en dag-slot med tekst «1 dager» eller «−1 dager»? Rapporter bare totalene.
+2. Lag én commit som retter formatDays til «1 dag» og «−1 dag». Tallleseren (src/explanation/number-parser.ts) må lære enheten «dag», og format.ts skal fortsatt være fasiten for den (test/explanation/format-coverage.test.ts). Dette svekker ikke figurtesten. Legg til et known-good-tilfelle med «1 dag». Vis at testen feiler når vernet er fjernet. Kjør enhetstestene og e2e-testene for chromium som berører dager.
+3. Før rettingen i Spec Change Log (Meinich, 2026-11-29), med grunnen ovenfor.
+4. Kjør pnpm explain --plan --all. Rapporter:
+   - subjects, with_peer_group, nothing_to_explain og tomme grupper per grunn;
+   - would send, unchanged og stale_failed;
+   - størrelsen på batchen;
+   - det sentrale, det høye og taket for én sending og over tre forsøk.
+   Stopp der. Den fulle kjøringen starter ikke før jeg har sagt ja til taket.
+```
+*Changed:* `formatDays` writes the singular for ±1 and the number reader reads «dag» (`209a497`), measured first and recorded in the Spec Change Log (`502a50f`); `--plan --all` (run.step2 id 463, ceiling $17.2029 over three attempts).
+
+**18:00**: the human's yes to the full run's ceiling.
+```
+ja kjør
+```
+*Changed:* full run 464 (4 573, 685 and 420 sent; 4 257 explained, 316 failed; $1.6383) in the spec (`31012c4`) and the README (`e4bdeb7`).
+
+**21:10**: the 316 failed rows stay, and the rows copied around full verification.
+```
+Fra meg: Review-sesjonen har lest run.step2 id 463 og 464, register.explanation, run.explain_batch og .local/explain-refused/run-464.jsonl:
+- forsøkene var [4573, 685, 420]; 4 257 explained og 316 failed;
+- feilgrunnene summerer til 316;
+- 20 247 945 tokens inn og 2 503 766 ut, altså $1,6383;
+- dekningen går opp: 4 257 + 316 + 3 724 + 59 + 2 015 = 10 371;
+- 252 avviste maler er skrevet og 64 fra det merkede settet bare talt, til sammen 316, uten orgnr;
+- alle 8 batchene er hentet inn.
+
+1. Kopien: ja, slik du foreslår, med disse tilleggene:
+   - Rett før steg 3 dumper du dataene i register.explanation og run.explain_batch til en ny mappe, .local/explanation-run-4.3b/. Den mappa skal aldri slettes, og du nevner den i sesjonsfila.
+   - Ta også med antall og en md5 over radene, sortert på (orgnr, sample), for begge tabellene.
+   - Etter steg 7 (pnpm restore:documents) legger du radene inn igjen som derive med INSERT.
+   - Sammenlign deretter antall og md5.
+   - Kjør pnpm explain --plan --all. Den sender ingenting og skriver bare posten. Forvent unchanged 4 257, failed_unchanged 316 og would send 0.
+   - Avviker noe, stopper du og rapporterer. Rapporter bare totalene.
+
+2. De 316: la dem stå som failed. Ingen --retry-failed. 93 % etter tre forsøk er det målte resultatet for 4.3b, og det står slik i specen.
+   Før dette i deferred-work.md med eier Story 4.4: 239 av de 316 feilet bare på required_slot_missing for {{mangler.dokument}}. Merknaden er en fast tekst. Etter «rules before model» kan kortet sette den inn selv, deterministisk, og R14 kan slutte å kreve den i malen. 4.4 avgjør dette, og 5.5 kjører i så fall teksten på nytt med den nye prompten.
+
+3. Kjør så full verifisering i rekkefølgen i AGENTS.md, med kopien rundt steg 3 og 7 som over. Stopp før push og vis meg utkastet til PR-en.
+```
+*Changed:* the note to Story 4.4 (`b6de4ba`), the resolved deferred entries (`55835a3`), AD-7 and FR-52 (`40651f5`), the AI log (`82a474d`), and full verification with the copy in `.local/explanation-run-4.3b/`, count and md5 matching after the rows went back, and `--plan --all` sending nothing (run.step2 id 486) (`6433594`); the PR draft.
+
+**2026-11-30 17:16**: the credits corrected before the PR.
+```
+Fra meg: Review-sesjonen har sjekket utkastet mot databasen og branchen:
+- register.explanation: full 4 257/316, prøver 38/1;
+- run.explain_batch: 8 batcher;
+- dokumentradene: 2 785 dokumenter og 5 556 kolonner;
+- manifestet i .local/explanation-run-4.3b/: 4 612 og 8 rader, med md5;
+- run.step2 id 486: unchanged 4 257, failed_unchanged 316, ingenting sendt;
+- id 485 er derive fra restore:documents;
+- specen står på in-review og storyen på review.
+Tallene i utkastet stemmer.
+
+Rett to ting i PR-teksten og i sesjonsfila (AGENTS.md: hvert funn krediteres den som gjorde det), i én commit:
+
+1. «Corrections to the starting prompt, checked by the review session» står feil vei. Skriv: found by the BMAD session in the review session's starting prompt, confirmed by the review session.
+
+2. Krediter disse funnene til review-sesjonen, hvert på én linje:
+   - «1 dag» ble rettet før den fulle kjøringen fordi analysisDigest tar med teksten i hver slot. En senere retting ville gjort de lagrede tekstene til de berørte selskapene utdaterte.
+   - Tersklene telles fra posten i run.step2: en rad som feilet i en bekreftelseskjøring, ville ellers latt 4.3a-raden stå som explained. Du hadde sagt at R13 ikke rammet noen kjøring i 4.3b.
+   - Ved godkjenningen av specen: radene for unntaket for utdaterte rader og for dekningen, og at testen for migrasjonen henter vernet ut av migrasjonsfila med en markør.
+   - Etter den fulle kjøringen: merknaden settes inn av kortet etter «rules before model» (4.4), og beviset med --plan --all etter at radene var lagt inn igjen (id 486).
+
+Deretter: kjør sesjonslogg-skillen, push branchen og opprett PR-en med den rettede teksten. Rapporter PR-nummeret og CI-kjøringen. Ikke merge.
+```
+*Changed:* the starting prompt's corrections credited to the BMAD session and four findings to the review session, in the session file and the PR text (`402b5c1`); the session log (`d2bca63`); the branch pushed and PR #97 opened.
+
+### Prompts to the review session
+
+- `gi prompt for 4.3b` (2026-11-29 14:14): the review session read Story 4.3b in `epics.md`, the deferred entries owned by 4.3b and the comments on #95, and drafted the 14:16 prompt. Two of its claims were wrong: four capital gaps, and 18 refusals in run 252.
+- The BMAD session's checkpoint 1 (2026-11-29 14:29): the review session checked run.step2 ids 252 and 268, `capitalGapOrder` and `register.explanation`, acknowledged both errors, and drafted the 14:31 prompt.
+- The BMAD session's spec for approval (2026-11-29 14:38): the review session read the spec, recommended stating R16's criterion as the API allows, reading the migration guard from its file by a marker, and adding rows for the stale-row exception and for coverage, and drafted the 14:41 prompt.
+- The BMAD session's stop before the first sample run (2026-11-29 16:09): the review session read run.step2 id 459, `CENTRAL`, the migration against the database, the document counts and the sample rows, found that a failed confirmation-run company would leave its 4.3a row explained, so the thresholds had to be counted from the run record, and drafted the 16:10 prompt.
+- The BMAD session's report on run 460 (2026-11-29 16:23): the review session read runs 460 and 461 and drafted the 16:24 prompt.
+- The BMAD session's report on run 462 (2026-11-29 16:41): the review session read run 462, found that `analysisDigest` takes each slot's text, so «1 dager» had to be fixed before the full run, and drafted the 16:42 prompt.
+- The BMAD session's report on the full run (2026-11-29 21:09): the review session read runs 463 and 464, `run.explain_batch` and the refused file, checked the cost and coverage, proposed the copy with count and md5 and the `--plan --all` proof, and the note placed by the card by "rules before model", and drafted the 21:10 prompt.
+- The BMAD session's PR draft (2026-11-30 17:15): the review session checked it against the database and the branch, found the starting prompt's corrections credited the wrong way and four of its own findings not credited, and drafted the 17:16 prompt.
+- The BMAD session's report on PR #97 (2026-11-30 17:19): the review session found its own 4.3a session log and the BMAD session's 4.3b log both numbered 942, and renumbered its own after the merge.
+- `lag review-utkast` (2026-11-30 17:19): the review session read the migration, the write rule, the batch recovery, the model client, the cost plan and the tests on the branch, and drafted the review with five line comments.
+- `post review` (2026-11-30 17:32): the review session posted it on `d2bca63`, with CI green.
+- `merget` (2026-11-30 17:35): the review session reset `main`, deleted the branch, set the spec and the story to `done`, put the review's P1–P5 in the spec's triage log and P3 and P4 in `deferred-work.md`, added the Merge section to the session file (`85eb8d9`), and wrote this section.
+
+### Result
+
+`register.explanation` is keyed `(orgnr, sample)` with no pending status, and every sent batch is recorded in `run.explain_batch` before the wait, so an interrupted run's batch is collected first and a lost one is recorded and sent again. A failed row is sent again only with `--retry-failed`, and the texts refused at their last attempt go to a gitignored file without orgnr. Both confirmation samples met their thresholds, and the full run explained 4 257 of the 4 573 companies with a peer group and something to explain (93 %); 239 of the 316 failures lacked only the fixed note, which goes to Story 4.4. The model calls of the story cost $1.6531. PR #97 was merged on 2026-11-30 as `962d043` and closed #95.
+
+### Checks before merging
+
+- CI green on `d2bca63` (run 46471742482). The run on `402b5c1` was cancelled by the next push.
+- The review session's review with five line comments, no change asked for before merge: https://github.com/IBE160-2026/G97-meinich/pull/97#pullrequestreview-6117213923
+
 ---
 
 ## Going forward

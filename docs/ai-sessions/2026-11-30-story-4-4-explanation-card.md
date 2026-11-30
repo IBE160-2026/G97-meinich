@@ -3,7 +3,7 @@
 **Date:** 2026-11-30
 **Tool:** Claude Code (Opus 5.5): the BMAD session with `bmad-build`, two investigation subagents, an implementation subagent, and three review subagents (Blind Hunter, Edge Case Hunter, Verification Gap)
 **Story / issue:** #98, Story 4.4 (FR-52)
-**Result:** commits from `013dcb3` on `story/4.4-explanation-card` (not pushed); spec `_bmad-output/implementation-artifacts/spec-4-4-the-explanation-card.md`
+**Result:** commits `013dcb3` … `73863d7` on `story/4.4-explanation-card`, PR [#99](https://github.com/IBE160-2026/G97-meinich/pull/99); spec `_bmad-output/implementation-artifacts/spec-4-4-the-explanation-card.md`
 
 ## Goal
 
@@ -74,6 +74,7 @@ Meinich's prompts are kept verbatim in `docs/ai-prompts.md` by the review sessio
   - Its first script attempts produced nothing: the console encoding, then `pnpm exec` on a path with a space. Claude Code stopped one attempt for low memory, and it was restarted only on Meinich's word.
   - The re-run found that the spec's serial mode skips the tests after the first failure. Each test it skipped was run alone with its guard removed, and every one failed.
 - **Payload growth against `main`:** at most +2.0 kB gzipped on one tab (demo A, Oversikt; spec, Implementation Notes).
+- **Found by the review session before push:** the spec's checklist said the payload was measured for demo A and the synthetic subject, but it was measured for demo A and B, both of which have a stored text in the local database. Corrected in `73863d7`.
 
 ## Verification
 
@@ -86,10 +87,12 @@ The 4 612 explanation rows were dumped before `pnpm seed` and put back after `re
 
 ## Open
 
-- **The PR,** not pushed.
+- **The human review of PR #99** on GitHub, with line comments.
+- **Merge,** after green CI.
 
 ## Links
 
-- Issue: #98
+- Issue: [#98](https://github.com/IBE160-2026/G97-meinich/issues/98)
+- PR: [#99](https://github.com/IBE160-2026/G97-meinich/pull/99)
 - Spec: `_bmad-output/implementation-artifacts/spec-4-4-the-explanation-card.md`
 - AI log: `docs/ai-log.md`, 2026-11-30

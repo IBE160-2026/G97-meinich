@@ -2,7 +2,7 @@
 title: 'Issue #100: Restore the explanation rows after pnpm seed'
 type: 'chore'
 created: '2026-12-01'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '0a713d694e164da213eda14223f6e338482a0331'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -197,6 +197,36 @@ Commits on `story/100-restore-explanations`, not pushed: `be1a70d` (format modul
 ## Spec Change Log
 
 ## Review Triage Log
+
+### Review of the diff from `0a713d6` (BMAD session, 2026-12-01)
+
+Three layers: Blind Hunter (B), Edge Case Hunter (E), Verification Gap (V). Each finding was verified by the BMAD session against the code.
+
+| # | Finding | Verdict | Route | Evidence |
+|---|---|---|---|---|
+| E1, B4 | A failed write after `mkdir` leaves a directory without `manifest.json` that blocks every later dump and restore, while the message says "nothing written" | medium | patch P1 | `dump-explanations.ts:122-138`: the directory exists before the writes, and `readDump` refuses a directory without a manifest. Fix: write into a hidden partial directory and rename it in. |
+| E2, B5 | "Identical" trusts the newest manifest without checking its CSV | medium | patch P2 | `dump-explanations.ts:107`: exits 0 even if that CSV is gone or altered, so the next `pnpm seed` would lose the only good copy. |
+| B2 | A migration that adds a column to `register.explanation` changes `row_to_json`, so every restore of an older dump rolls back on the digest, with no hint | medium | patch P3 | `explanation-dump-format.ts:163`: the digest reads every live column. Fix: digest over the dump's own header columns. |
+| B1 | AGENTS.md step 3 stops full verification on a database with no explanation rows | low | patch P4 | The dump always refuses an empty table (decision 3), and steps "stop the run if they fail". The fix edits this PR's own AGENTS.md line, so it is patched here, not deferred. |
+| B10 | The dump's host refusal says "restores only into a local database" | low | patch P5 | `dump-explanations.ts:73-80` passes `assertLocal`'s message through. A direct correction. |
+| V1 | `readerDb` (read-only, repeatable read, digests and COPY in one snapshot) is never run by a test | medium | patch P6 | Only the CLI uses it, and `test/dump-explanations.test.ts` fakes `openDb`. |
+| V2, B6 | No test sends the dump's own CSV and unkeyed digest back through the restore | medium | patch P7 | The DB test checks only the header line, and every restore test uses a hand-written CSV. |
+| V4, V5, B7 | A dump directory without `manifest.json`, a dump without `explanation.csv`, and `parseManifest`'s extra checks are untested | low | patch P8 | grep of `test/` for `incomplete dump`, `groups hold`, `has no explanation.csv`: no hits. |
+| V3 | The 23503-from-copy mapping is tested only through a fake | low | defer | Reachable only when a company is deleted between the count and the COPY in one transaction. A test needs a stub `tx` around `copyIn`'s internals. Added to `deferred-work.md`. |
+| E3 | The dump root being a file, or a broken symlink under it, gives a raw error, not a refusal | low | reject | Unlikely in everyday use, and the fix adds guards. The error still fails loudly with nothing written. |
+| E4 | Duplicate keys in the CSV give a misleading 23505 message | false | reject | The CSV comes from a table with PK (orgnr, sample), and its sha256 is checked against the manifest, so a duplicate cannot reach the copy. |
+| E5 | Restoring into a table that already holds other keys merges silently | low | reject | It only inserts, by design (decision 4). A row added after `pnpm seed`, such as `explain --sample`, is legitimate. The digest check covers what the restore wrote. |
+| E6 | A root with no dump directory and an unset `LOADER_DATABASE_URL` exits 1, not 0 | low | reject | The root exists only after a dump, and an unset URL is a setup error. |
+| E7 | Only the count is compared, so a same-sized but worse table (explained turned failed) becomes the newest dump | low | reject | Decision 3 fixed the guards (Meinich). The older dump is never touched and can be named. A legitimate rerun can also change statuses. |
+| B3 | The restore bypasses the seed's figure and phrase tests | false | reject | AD-16's check is for committed seed rows. The card runs `figureTest` and `phraseTest` on every read (`explanation-card.ts:122`), and `explain --plan` counts stale rows. The restore puts back exactly what was stored. |
+| B8 | The frozen matrix wording is out of date, and the unrequested changes are not in the Spec Change Log | low | reject (spec edit) | Rejected as a finding because its fix edits this spec. The unrequested changes are put before Meinich at the checkpoint before push, and logged once he decides. |
+| B9 | The Verification section states results that were never produced | false | reject | It lists the commands and their expected results. The results go into Implementation Notes after the run. |
+| B11 | File-system and connection errors escape as stack traces, and an unhandled postgres error could print key values | low | reject | Every database error in the restore is caught and printed as message plus code. The dump only SELECTs, and a SELECT error carries no key detail. A stack trace for a missing file is loud, not silent. |
+| B12 | The restore does not compare the CSV's key count with the manifest before connecting | low | reject | The sha256 check already ties the CSV to its manifest. The fix adds a guard against hand-edited files only. |
+| B13 | Restored rows may name batches `run.explain_batch` no longer holds | low | reject | Decision 5 (Meinich): nothing truncates `run`. There is no FK. The reserves hold `explain_batch.json`. |
+| B14 | No session file, ai-log entry, sesjonslogg or "Planning documents:" line | — | not a code finding | These are written before the PR (step 5), as AGENTS.md requires. |
+| B15 | The README leaves out that the restore fails on companies only the document dump brought in | false | reject | The document dump holds no `register.company` rows (`restore-documents.ts` `DUMP_TABLES`). Every company comes from the seed. |
+| B16 | The Code Map and the guard harness rest on gitignored scratch files | low | reject | The md5 expression is pinned by the DB test's `OLD_EXPRESSION`. The guard-removal table records each test's output in the spec. |
 
 ## Verification
 

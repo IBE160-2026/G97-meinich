@@ -36,7 +36,9 @@
     "explain": "node scripts/explain.ts",
     "analysis:spread": "node scripts/fingerprint-spread.ts",
     "analysis:layers": "node scripts/layer-measurement.ts",
-    "restore:documents": "node scripts/restore-documents.ts"
+    "restore:documents": "node scripts/restore-documents.ts",
+    "dump:explanations": "node scripts/dump-explanations.ts",
+    "restore:explanations": "node scripts/restore-explanations.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",

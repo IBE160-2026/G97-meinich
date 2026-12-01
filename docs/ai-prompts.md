@@ -6342,6 +6342,278 @@ Oversikt shows the stored explanation of Story 4.3b's full run beside the standa
 - CI green on `142caf3` (run 46515032157). The run on `73863d7` was cancelled by the next push.
 - The review session's review with five line comments, no change asked for before merge: https://github.com/IBE160-2026/G97-meinich/pull/99#pullrequestreview-6137693786
 
+## Epic 4 retrospective (commits on `main`)
+
+Both `Fra meg:` prompts below were drafted by the review session and pasted by the human, who made the decisions in them. The BMAD session started a new transcript with `/clear` before the first. The retrospective is documentation and went straight to `main`; the BMAD session committed it locally, and the review session pushed it without the local log commits, which gave the commits new hashes.
+
+### Prompts to the BMAD session
+
+**2026-12-01 18:49**: the prompt that opened the retrospective.
+```
+Fra meg:
+
+/bmad-retrospective Epic 4: «Understand the gaps — the explanation» (epics.md, linje 2341–2532). Retroen er dokumentasjon og committes rett på main. Det trengs ingen branch.
+
+Tallene og påstandene nedenfor er hentet fra kildene som er nevnt. Sjekk dem selv, og si fra hvis noe ikke stemmer.
+
+Grunnlag:
+- Storyene og PR-ene (gh pr list --state merged):
+  - 4.1: PR #91, merget 2026-11-27.
+  - 4.2: PR #93, 2026-11-28.
+  - 4.3a: PR #96, 2026-11-29.
+  - 4.3b: PR #97, 2026-11-30.
+  - 4.4: PR #99, 2026-12-01.
+  - Alle står som done i sprint-status.yaml. Epic-4 står som in-progress, og epic-4-retrospective som optional.
+- Til hver story finnes en spec under _bmad-output/implementation-artifacts/, en sesjonsfil i docs/ai-sessions/ og en seksjon i docs/ai-prompts.md. Reviewene fra review-sesjonen ligger på PR-ene, og triagen står i specens Review Triage Log.
+- Forrige retro: _bmad-output/implementation-artifacts/epic-3-retro-2026-11-22.md. Gå gjennom handlingspunktene derfra og i action_items i sprint-status.yaml: hvilke ble fulgt i Epic 4, og hvilke ble det ikke? Bruk bevis, ikke inntrykk.
+
+Det retroen skal dekke:
+1. PRD-drift (krav i AGENTS.md):
+   - Gå gjennom FR-ene som Epic 4 dekker i epics.md sitt coverage map, FR for FR, mot koden på main (46d31ef eller nyere).
+   - Gjelder minst FR-52, FR-53 og FR-54, og AD-7 og AD-13 i det tekniske notatet.
+   - Rett avvik i PRD-en med en (change)-linje i .memlog.md, og i det tekniske notatet og epics.md, i samme commit som retroen.
+2. Utsatt arbeid:
+   - Tell oppføringene i deferred-work.md med owner Story 5.5. Jeg talte 16 med «owner: Story 5.5». Sjekk tallet.
+   - Lag en kort oversikt over hva 5.5 da må ta:
+     - payload-endringer: vare ved 0 % og merknaden;
+     - prompt og R14;
+     - CENTRAL;
+     - defaultAnalysis på siden;
+     - tellingen av forkortelser;
+     - eventuelt annet.
+   - Si hvilke oppføringer som endrer digesten og dermed skjuler lagrede tekster, og hvilke som bare er kode.
+   - Er 5.5 blitt for stor for én story, foreslå en deling med begrunnelse. Ikke gjør delingen uten mitt ja.
+3. Modellkall og kostnad:
+   - Summer hvert modellkall i Epic 4 fra run.step2 (mode explain og classify, hvis noen), med tokens inn og ut og pris.
+   - Oppgi id-ene og spørringen du brukte. Bare totaler.
+4. Prosess:
+   - Hvor mange vern besto testen med vernet fjernet, per story (fra Implementation Notes)?
+   - Hvilke funn kom fra review-sesjonen, hvilke fra BMAD-sesjonen, og hvilke fra en subagent?
+   - Hvor tok review-sesjonens prompter feil? Minst: 4.3b startprompten (fire kapitalgap, 18 avvisninger) og 4.4 (krediteringen av feilen i vern-skriptet, demo B mot det syntetiske selskapet). Krediter hvert funn riktig.
+   - Hvor slettet eller endret noen data uten å spørre?
+5. Handlingspunkter:
+   - Hvert punkt skal ha eier, en sjekk som viser at det er gjort, og hvilken story det gjelder (særlig 5.5).
+   - Før dem inn i action_items i sprint-status.yaml på samme måte som tidligere retroer.
+   - Sett epic-4 og epic-4-retrospective til done.
+
+Regler:
+- Ingen modellkall. API-nøkkelen skal ikke brukes.
+- Ingen rader slettes, og du kjører verken pnpm seed eller restore:documents. Retroen leser bare fra databasen.
+- Blinding: ingen tekst, klassifisering eller orgnr for de 845 selskapene i analysis/labelled-set/document-run.json. Bare totaler.
+- Hver påstand i retroen navngir fila, spørringen, PR-en eller committen den bygger på (Epic 3 retro, handling 7).
+- Stopp før commit og vis meg retroen, PRD-endringene og forslagene til handlingspunkter.
+```
+*Changed:* the retrospective `epic-4-retro-2026-12-01.md` with 13 drift corrections in the PRD, the technical note and `epics.md`, Epic 4's model calls summed from `run.step2` (13 explain runs, $1.7315), the 16 entries owned by Story 5.5 sorted by effect, and 11 proposed actions. The BMAD session found that the «18 refusals» was not in the review session's 4.3b prompt but came from the Story 4.3a session, and that `docs/ai-prompts.md` credited it wrongly.
+
+**19:09**: the answers to the retrospective's five questions.
+```
+Fra meg: Svar på retroen for Epic 4. Review-sesjonen har sjekket:
+- kostnaden selv fra run.step2: 13 kjøringer, id 181–464, 21 071 801 inn og 2 711 750 ut, $1,7315;
+- classify-kjøringene 14, 17 og 18 er fra 8. og 11. november (Epic 2);
+- 16 oppføringer med «owner: Story 5.5»;
+- «18» står i spec-4-3a-the-phrase-test.md:263, ikke i 4.3b-prompten. Det har du rett i.
+
+Én rettelse: .memlog.md-linjen viser til a6d3520. Det er en lokal loggcommit som ikke finnes på origin. Bruk d652a50 (origin/main, samme kode). Gjør det samme overalt ellers i retroen og driftrettelsene der a6d3520 står.
+
+1. 5.5 deles i 5.5a og 5.5b, som du foreslår.
+   - 5.5a: alt som endrer digesten, prompten eller R14, ny måling av CENTRAL, og ny fullkjøring.
+   - 5.5b: lesingen av 30 tekster og seed-eksporten.
+   - Begrunnelse: de 30 tekstene må leses etter siste kjøring.
+   - Skriv begge i epics.md med AC-er, oppdater sprint-status.yaml og delivery_order, og fordel de 16 oppføringene i deferred-work.md på 5.5a eller 5.5b etter tabellen din.
+2. Merknaden avgjøres ved sjekkpunktet i 5.5a, med tallene. Skriv i oppføringene på linje 474 og 485 at retningen er: kortet setter inn merknaden selv, slotten fjernes fra det modellen får, og frasetesten fortsatt avviser omskrivinger av merknaden.
+3. FR-54: ikke en fullstendig liste. La PRD-en navngi kategoriene, si uttrykkelig at lista er eksempler, og vise til PHRASE_TEST_REASONS i src/explanation/phrase-test.ts og known-bad-settet som den fullstendige lista. Legg til en (change)-linje.
+4. Ja, sett regelen om sletting av rader i AGENTS.md under «Things not to do» i denne committen, som i handlingspunkt 5.
+5. Sett epic-3-retro-action-items-table til done, ikke in-progress, med en merknad om at punkt 6, 9 og 10 føres videre som punkt 6 og 7 i Epic 4. Da finnes hvert åpent punkt bare ett sted.
+
+Handlingspunkt 4 (gjenoppretting av forklaringsradene etter pnpm seed) blir et eget issue og en liten PR før 5.5a. Lag issuet nå og pek på det fra punkt 4.
+
+Handlingspunkt 9: docs/ai-prompts.md:6135 retter review-sesjonen selv. Ikke rør den fila. Ta de andre linjene i punkt 9.
+
+Commit på main, men ikke push. Lokal main har loggcommits som skal bli lokale, så review-sesjonen pusher. Skriv sesjonsloggen som før, og si fra med hashene når du er ferdig.
+```
+*Changed:* Story 5.5 split into 5.5a and 5.5b, the note's direction recorded for 5.5a's checkpoint, FR-54's list named as examples with `PHRASE_TEST_REASONS` as the full list, the row rule in AGENTS.md, the Epic 3 table closed with its open actions carried into Epic 4's, and issue #100 for action 4: `111f3cc`, `1317035`, `ae866d2`, `b313b56`, `13339b4`. The memlog's reference to the local log commit `a6d3520` was replaced by `d652a50`.
+
+### Prompts to the review session
+
+- `gi prompt for 4.5` (2026-12-01 18:47): the review session found that Epic 4 has no Story 4.5, that `delivery_order` in `sprint-status.yaml` goes on to 5.5, and that AGENTS.md asks for the epic's retrospective first, and drafted the 18:49 prompt. While it worked, the human asked: «er det 4.5 som er neste i rekken nå i v1?», which its answer covered.
+- `okei limt inn retro for 4` (2026-12-01 18:49): the review session listed what it would check in the report.
+- The BMAD session's retrospective (2026-12-01 19:06): the review session summed the explain runs' tokens from `run.step2` itself, found the classify runs to be Epic 2's, confirmed the BMAD session's finding on the «18 refusals», found the memlog citing the local commit `a6d3520` and that a push from the BMAD session would carry the local log commits, recommended answers to the five questions, and drafted the 19:09 prompt.
+- The BMAD session's note that the retrospective was done (2026-12-01 19:20): the review session cherry-picked the five commits onto `origin/main`, corrected `docs/ai-prompts.md` for the «18 refusals» and the retrospective's session file for the new hashes (`0a713d6`), and pushed.
+
+### Result
+
+Epic 4 is `done`. The PRD, the technical note and `epics.md` match the code on `main`; Story 5.5 is split into 5.5a, which takes every change to the digest, the prompt or R14 and the new full run, and 5.5b, which takes the 30-text reading and the seed. The row rule is in AGENTS.md, and the one risk to paid rows, that `pnpm seed` empties `register.explanation`, became issue #100.
+
+## Issue #100: restore the explanation rows after `pnpm seed` (PR #101)
+
+Every `Fra meg:` prompt below was drafted by the review session and pasted by the human, who made the decisions in it. The BMAD session started a new transcript with `/clear` before the first prompt. The 19:50 prompt opens with a wrong claim of the review session's: that the starting prompt had been pasted twice. Nothing was pasted twice; the message the BMAD session had answered was a `/loop` reminder from the retrospective, «Fortsett Epic 4-retroen når agentene er ferdige.», which fired in this session at 19:37 after the `/clear` (transcript, `scheduled_task_fire`). The review on PR #101 repeats the wrong claim.
+
+### Prompts to the BMAD session
+
+**2026-12-01 19:26**: the prompt that opened the issue.
+```
+Fra meg:
+
+/bmad-build Issue #100: «Restore the explanation rows after pnpm seed» (Epic 4 retro, action 4). Les issuet og retroen (_bmad-output/implementation-artifacts/epic-4-retro-2026-12-01.md, X2 og action 4). Lag branchen story/100-restore-explanations fra origin/main (0a713d6).
+
+Stopp ved sjekkpunktet før du endrer kode. Les tallene og påstandene nedenfor selv, og si fra hvis noe ikke stemmer. Kildene står ved hvert punkt.
+
+Det review-sesjonen har lest:
+- Constraints på register.explanation (pg_constraint i den lokale databasen):
+  - FK til register.company med ON DELETE CASCADE;
+  - ingen FK til run.explain_batch;
+  - explanation_batch_check krever batch_id for explained-rader, med unntak for prøverader fra før 2026-11-29.
+- .local/ har dumpene explanation-run-4.3b/ og explanation-run-4.4/ (JSON og manifest.json), og i tillegg explanation-backup-4.3b-before-full/ og explanation-samples-4.3b/.
+  - Ingen av dem slettes eller skrives over.
+  - Skriptene ligger i .local/scratch-4.4/explanation-run-dump.mts og explanation-run-insert.mts.
+- package.json har bare restore:documents (scripts/restore-documents.ts).
+
+Sjekkpunktet:
+(a) Format og plassering:
+   - CSV med header, som restore:documents, eller JSON, som de manuelle dumpene? Foreslå med begrunnelse.
+   - Skal pnpm restore:explanations kunne lese de eksisterende JSON-dumpene, eller tas en ny dump fra databasen slik den er nå (4 612 rader)?
+(b) Vern mot tap. Dette er det viktigste:
+   - Dumpen skriver aldri over en eksisterende dump. Bruk en ny katalog per dump, eller nekt å skrive når katalogen finnes.
+   - Den nekter å dumpe en tom register.explanation, og en tabell med færre rader enn siste dump, med mindre et eget flagg sier noe annet.
+   - Begrunnelse: en dump tatt etter pnpm seed må aldri kunne ta plassen til en god dump.
+   - Foreslå hvordan restore velger dump. Navngitt katalog, eller den nyeste med flest rader?
+(c) Rolle og transaksjon:
+   - Gjenopprett som loader eller derive, i én transaksjon.
+   - Nekt alle verter utenom localhost og 127.0.0.1.
+   - En nøkkel (orgnr, sample) som allerede finnes, ruller alt tilbake og ber deg kjøre pnpm seed først.
+   - Si hvilken rolle du velger og hvorfor, og om den trenger nye grants (test/db/grants.test.ts).
+(d) run.explain_batch:
+   - Bekreft i scripts/seed-load.ts at pnpm seed ikke rører schema run.
+   - Bekreft at dumpen derfor bare trenger register.explanation, eller foreslå å ta med run.explain_batch som en ren kopi uten restore.
+(e) Etter restore:
+   - Skriv ut antall og md5 per (sample, status).
+   - Si om restore skal kjøre pnpm explain --plan --all selv, eller om det står som eget steg i AGENTS.md. --plan skriver en run.step2-rad.
+(f) Dokumentasjon:
+   - AGENTS.md «Full verification»: dumpen før steg 3, og gjenopprettingen i steg 7 etter restore:documents.
+   - Si om README trenger noe. En sensor har ingen forklaringsrader før 5.5b.
+
+Regler:
+- Ingen modellkall. API-nøkkelen skal ikke brukes.
+- Ingen rader slettes. Dumpen leser, og restore setter bare inn. Spør meg før noe annet sletter eller endrer rader, også i tester (de ruller tilbake som test/db gjør). Ta regelen med i alle prompter til subagenter.
+- Verifiser til slutt med de radene vi faktisk har. Først ny dump (4 612 rader). Kjør deretter full verifisering i rekkefølgen i AGENTS.md, med pnpm seed to ganger, og så restore:documents og restore:explanations. Vis antall og md5 før og etter, og pnpm explain --plan --all med unchanged 4 257 og failed_unchanged 316.
+- Ta også en manuell kopi med det gamle skriptet til en ny katalog før du begynner, så vi har en reserve hvis den nye koden feiler.
+- Blinding: ingen tekst, klassifisering eller orgnr fra de 845 selskapene i analysis/labelled-set/document-run.json. Bare totaler.
+- Hver rad i I/O-matrisen navngir testen som feiler når vernet fjernes. Rapporten viser hvert vern fjernet og testen som feilet, i specens Implementation Notes.
+- Commit i logiske steg. Ikke push før jeg sier fra. Lokal main har loggcommits som ikke skal pushes. Branchen lages fra origin/main.
+```
+*Changed:* the branch `story/100-restore-explanations` from `0a713d6`, a reserve copy of the 4 612 rows in `.local/explanation-reserve-100/` with the old script, and the draft spec with seven open questions.
+
+**19:50**: the answers at checkpoint 1.
+```
+Fra meg: Startprompten for #100 ble limt inn to ganger. Se bort fra den andre. Her er svarene på sjekkpunktet. Review-sesjonen har lest spec-gh-100-restore-explanations.md og sjekket at .local/explanation-reserve-100/ har 4 612 rader med md5 6e19c00fffebe8ec33351cfef22e34ae, som i .local/explanation-run-4.4/manifest.json.
+
+1. Format: CSV med header, med COPY i begge retninger, som du anbefaler. De fire JSON-dumpene ligger urørt som reserve.
+2. Kataloger: .local/explanation-dumps/<UTC>/, laget ikke-rekursivt og med wx. Restore bruker den nyeste dumpen hvis ingen katalog er oppgitt. Den skriver alltid ut hvilken katalog den bruker, og antallet fra manifestet, før den kobler til.
+3. Vernene i dumpen: som foreslått. En tom tabell nektes alltid. Færre rader enn den nyeste dumpen nektes uten --allow-fewer. En identisk tabell gir exit 0 uten ny kopi. Et manifest som ikke kan leses, gir nekt.
+4. Restore kjøres som loader, uten nye grants. sha256 sjekkes før tilkobling. Alt skjer i én transaksjon, og telling og md5 per (sample, status) kontrolleres mot manifestet. Ett tillegg: et orgnr i dumpen som ikke finnes i register.company etter seed (23503), ruller tilbake med en klar melding. Meldingen gir bare antallet, ikke orgnr. Lag en test for dette.
+5. Bare register.explanation, lest som reader i en read-only-transaksjon.
+6. pnpm explain --plan --all blir et eget steg i AGENTS.md, steg 7, etter begge restore-kommandoene.
+7. AGENTS.md og README som foreslått, også rettelsen av «until Story 5.5» til 5.5b.
+
+Notatet om 5.5b: ja. Før det inn i deferred-work.md med eier 5.5b. Når seeden har forklaringer, ruller restore tilbake på 23505 for nøkler som allerede er seedet. 5.5b må derfor avgjøre om identiske rader skal hoppes over, eller om dumpen ikke trengs lenger.
+
+Før svarene inn som beslutninger, fyll ut I/O-matrisen med en test per vern, og legg specen frem for godkjenning. Reglene fra startprompten gjelder fortsatt: ingen modellkall, ingen sletting, bare totaler, ikke push.
+```
+*Changed:* decisions 1–8 in the spec, the missing-company count before the copy with its own matrix row, the 5.5b entry in `deferred-work.md`, and the spec put forward for approval (`f1e92a0`).
+
+**19:53**: approved, with the TimeZone guard and the `READER_DATABASE_URL` list.
+```
+Fra meg: Godkjenn og fortsett, med to tillegg. Review-sesjonen har lest specen: beslutning 1–8, 18 rader i matrisen og oppføringen for 5.5b i deferred-work.md.
+
+1. Tidssone: md5 regnes med row_to_json over timestamptz, så resultatet avhenger av TimeZone i sesjonen.
+   - Både dumpen og restore skal sette TimeZone til UTC i transaksjonen.
+   - Legg til en rad i matrisen: DB-testen setter TimeZone til Europe/Oslo før kallet og viser at md5 er lik den i UTC. Testen skal feile hvis UTC-innstillingen fjernes.
+2. READER_DATABASE_URL: AGENTS.md lister skriptene som leser variabelen. Sjekk test/reader-url.test.ts. Står lista der, legg dump-explanations til både i testen og i AGENTS.md, og vis at testen feiler uten den.
+
+Sett deretter specen til ready-for-dev og implementer som planlagt, med logiske commits.
+- Hver subagent-prompt tar med regelen om rader, forbudet mot modellkall og blindingen, og sier at det ikke skal pushes.
+- Fjern hvert vern i tur og orden og vis testen som feiler, i Implementation Notes.
+- Kjør code review-steget med rettelsene i egne commits og triagen i specen.
+
+Full verifisering i rekkefølgen i AGENTS.md, med de nye kommandoene selv:
+- pnpm dump:explanations (4 612 rader, total md5 6e19c00fffebe8ec33351cfef22e34ae);
+- pnpm seed to ganger, seed:export og git status seed/;
+- de øvrige stegene;
+- pnpm restore:documents og pnpm restore:explanations;
+- pnpm explain --plan --all, som skal gi unchanged 4 257 og failed_unchanged 316.
+
+Vis antall og md5 per (sample, status) før og etter. Feiler restore, bruk reserven i .local/explanation-reserve-100/ med det gamle skriptet, og si fra til meg.
+
+Stopp før push og vis meg resultatet og PR-utkastet.
+```
+*Changed:* the format module, the dump, the restore and their tests (`be1a70d`, `e040bc9`, `2c58a95`, `f936f6d`), `package.json` (`d6369be`), AGENTS.md and the README (`ef2a35f`), the guard removals, one of which passed at first and was fixed (`804d3fd`), the report (`b763f06`), the review's triage and its fixes P1–P8 (`b452b9c`, `9c5c3e9`, `ef5a84a`, `72022d1`). `test/reader-url.test.ts` held no script list, so `dump-explanations.ts` went into AGENTS.md's list only. Full verification stopped after the seed: the first e2e run was stopped for low memory.
+
+**20:32**: e2e against the seeded state, then step 7.
+```
+Fra meg: Kjør e2e nå, mot den seedede tilstanden uten forklaringer. Jeg har lukket VS Code og Vivaldi for å frigjøre minne. Review-sesjonen har sjekket:
+- .local/explanation-dumps/20261201T202112Z/manifest.json har 4 612 rader med total md5 6e19c00fffebe8ec33351cfef22e34ae, og de fire md5-ene per gruppe stemmer med tallene dine;
+- register.explanation er tom, og register.document har 1 595 rader etter seed.
+
+1. Kjør pnpm build hvis det ikke er bygget etter siste kodeendring, og deretter pnpm check:routes.
+2. E2e med én worker og ett prosjekt om gangen, i forgrunnen:
+   - --project=chromium (del opp som før hvis minnet tar slutt);
+   - --project=db-down;
+   - --project=synthetic --no-deps.
+3. Steg 7:
+   - pnpm restore:documents;
+   - pnpm restore:explanations uten katalog, slik at standardvalget også blir testet. Den skal velge 20261201T202112Z og skrive det ut før den kobler til;
+   - pnpm explain --plan --all.
+4. Rapporter:
+   - antall og md5 per (sample, status) etter restore mot tallene før seed;
+   - run.step2-id-en til planen, med unchanged 4 257 og failed_unchanged 316;
+   - register.document 2 785.
+
+Feiler restore, ikke prøv deg frem. Si fra med feilmeldingen, så tar vi reserven sammen.
+Stopp etterpå og vis meg resultatet og PR-utkastet.
+```
+*Changed:* e2e green in all three projects, `restore:documents`, `restore:explanations` with no directory, which chose `20261201T202112Z`, and `--plan --all` (run.step2 id 570: `unchanged` 4 257, `failed_unchanged` 316), the counts and md5 per group equal before and after (`eb7edf5`); the AI log and session file (`4becf22`).
+
+**20:50**: the Spec Change Log, then push and the PR.
+```
+Fra meg: Ja til begge. Review-sesjonen har sjekket:
+- branchen har 15 commits etter 0a713d6 og ingen av loggcommitene fra lokal main;
+- register.explanation har 4 257/316 fra hele kjøringen og 38/1 fra prøvene;
+- register.document har 2 785 rader;
+- run.step2 id 570 gir unchanged 4 257, failed_unchanged 316 og 0 sendt;
+- .local/explanation-dumps/ har én katalog, 20261201T202112Z.
+
+1. Spec Change Log: ja. Lag én oppføring datert 2026-12-01, «Meinich, before push, recommended by the review session», med:
+   - de syv endringene specen ikke ba om (fra «Changes the spec did not ask for»), hver med grunnen sin;
+   - vernene fra P1–P8 (partial-katalogen, CSV-sjekken ved identisk dump, digest over dumpens header, readExplanations i ett read-only-snapshot, rundturen med dumpens egen CSV, og de manglende fil- og manifest-tilfellene), med testen hvert vern har.
+   Ikke rediger den låste matrisen. Oppføringen sier at disse radene kommer i tillegg. Sett B8 i triagen til «resolved in the Spec Change Log».
+2. Push: git push -u origin story/100-restore-explanations, og opprett PR-en med utkastet ditt. Bare branchen pushes.
+3. Skriv sesjonsloggen etter push, commit den på branchen og push den, så den kommer med i PR-en. Den skal ikke på lokal main.
+
+Rapporter PR-nummeret og CI-kjøringen. Ikke merge.
+```
+*Changed:* the unrequested changes and the review's guards in the Spec Change Log (`4ad5357`), the session log (`f82570c`), the branch pushed and PR #101 opened.
+
+### Prompts to the review session
+
+- `gi prompt for #100` (2026-12-01 19:25): the review session read issue #100, the constraints of `register.explanation` in `pg_constraint`, the dumps in `.local/` and `package.json`, named the risk of a dump taken after `pnpm seed` replacing a good one, and drafted the 19:26 prompt.
+- The BMAD session's reply that a message seemed meant for another session (2026-12-01 19:50): the review session read the draft spec, recommended its seven proposals with a count-only message for missing companies, and drafted the 19:50 prompt, wrongly taking the reply to mean the starting prompt had been pasted twice.
+- The BMAD session's checkpoint with the spec (2026-12-01 19:52): the review session read the decisions and the matrix, found that no row failed without the TimeZone setting, and drafted the 19:53 prompt.
+- The BMAD session's stop after the seed (2026-12-01 20:32): the review session checked the dump's manifest, the empty table and the machine's free memory, named the programs using it, and drafted the 20:32 prompt.
+- The BMAD session's PR draft (2026-12-01 20:49): the review session checked the branch, the restored rows, run.step2 id 570 and the dump directory, and drafted the 20:50 prompt.
+- The BMAD session's report on PR #101 (2026-12-01 20:53): the review session found that the CI run it named had been cancelled by the session log's push, and named the run that counted.
+- `lag review-utkast` (2026-12-01 20:54): the review session read the dump, the restore and the format module on the branch, counted the labelled-set companies' rows in the table (a total only), and drafted the review with five line comments.
+- `post review` (2026-12-01 21:06): the review session posted it on `f82570c`, with CI green.
+- `merget` (2026-12-01 21:07): the review session reset `main`, deleted the branch, set the spec to `done`, put the review's P1–P5 in its triage log, added the Merge section to the session file, where it also credited the approval prompt to the review session (`4102494`), and wrote these two sections.
+
+### Result
+
+`pnpm dump:explanations` writes `register.explanation` to a new local dump with counts and md5 per (sample, status) and refuses any dump that could replace a better one; `pnpm restore:explanations` puts the newest dump, or a named one, back as `loader` in one transaction and checks the digests. AGENTS.md's full verification runs both. Full verification ran with the real rows and gave the same counts and md5 before and after. No model call was made. PR #101 was merged on 2026-12-01 as `f12a0e5` and closed #100.
+
+### Checks before merging
+
+- CI green on `f82570c` (run 46742438131). The run on `4ad5357` was cancelled by the next push.
+- The review session's review with five line comments, no change asked for before merge: https://github.com/IBE160-2026/G97-meinich/pull/101#pullrequestreview-6140170998. Its triage went into the spec after the merge, not before it as Epic 4 retro action 10 asks.
+
 ---
 
 ## Going forward

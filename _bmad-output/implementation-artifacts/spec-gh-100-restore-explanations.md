@@ -192,7 +192,41 @@ Commits on `story/100-restore-explanations`, not pushed: `be1a70d` (format modul
 - A 23503 from the copy prints "Some orgnr in the dump are not in register.company; …", the same message with "Some" in place of the count.
 - `parseManifest` also refuses a manifest whose groups do not sum to its total, an `at` that is not UTC, and a malformed md5 or sha256.
 - AGENTS.md step 7 is written as three sub-bullets (restore:documents, restore:explanations, explain --plan --all) so the plan is its own line inside step 7 (decision 6); the "Things not to do" rule now names `pnpm dump:explanations` for the dump.
-- The `assertLocal` message reads "restores only into a local database" for the dump too, since `assertLocal` is imported unchanged.
+- The `assertLocal` message reads "restores only into a local database" for the dump too, since `assertLocal` is imported unchanged. (Changed by review P5, below.)
+
+### Review fixes (implementation subagent, 2026-12-01)
+
+These are commits `9c5c3e9` (code and tests) and `ef5a84a` (AGENTS.md step 3). Only the tests covering the edited files were run:
+- `test/dump-explanations.test.ts` and `test/restore-explanations.test.ts`: 35 passed.
+- `test/db/restore-explanations.test.ts`: 11 passed.
+- `typecheck` and `eslint` on the edited files: clean.
+
+After the DB tests, the live table (read as owner) still held 4 612 rows with md5 `6e19c00f…`, and no `review_100%` column existed.
+
+- **P1:** the dump writes into `.<name>.partial`, created without recursive and filled with `wx`, then renames it to `<name>`. It refuses if `<name>` exists, both before and after the write. `newestDump` skips names that start with ".". A failed write says "the partial directory … is left behind, nothing deleted", and the refusal prefix is now "no dump written".
+- **P2:** an identical md5 exits 0 only when the newest dump's CSV exists and has its manifest's sha256. Otherwise the dump writes a new dump and says "but its explanation.csv is missing" or "has sha256 …, not its manifest's".
+- **P3:** `groupDigests(tx, columns, keys?)` reads `row_to_json` over `(select <columns> from register.explanation) x`.
+  - The dump passes its CSV's header, and the restore passes the dump's header.
+  - The OLD_EXPRESSION test still passes with the full header in table order.
+- **P5:** `local()` turns the message into "dumps only from a local database (localhost or 127.0.0.1) …". The unset-URL case got its own test, since its message has no host wording.
+- **P6:** `readExplanations(sql, probe?)` is exported and used by `readerDb`. `probe` runs inside the transaction. The digests are taken after the COPY, over its header.
+- **P7:** a DB round trip covers the dump's own `copyExplanationsOut` CSV and its digests. The CSV is restricted to the synthetic orgnrs' records, split at line ends outside quotes, with the header kept.
+- **P8:** new tests cover:
+  - a dump directory without `manifest.json`: the dump refuses, and the restore refuses for both the newest and a named directory, with no `openDb`;
+  - a dump without `explanation.csv`: the restore refuses;
+  - a hidden partial directory: the restore skips it;
+  - `parseManifest` refusing groups that do not sum to the total.
+- **P4:** AGENTS.md step 3 runs `pnpm dump:explanations` when `register.explanation` holds rows. The step says it refuses an empty table, and that there is then nothing to keep.
+
+**Guard removal for the new guards** (`.local/scratch-100/guards2.py`; each file was restored after its run):
+
+| Guard removed | Failing test and output |
+|---|---|
+| P1: `const partial = dir;` | "a failed manifest write leaves no dump directory and blocks no later dump or restore". It expected the partial directory `.20261201T123456Z.partial` in the message and received `…\20261201T123456Z is left behind`. Four other dump tests also fail, because the pre-rename existence check then trips on every write. |
+| P2: `if (intact === true \|\| intact !== true)` | Both "an identical table whose newest dump lost its csv / has a changed csv writes a new dump and says why". Received "…(3 rows, md5 aaaa…); nothing written." |
+| P3: `rows = register.explanation x` | "a dump taken before a column was added restores with the manifest's digests (owner, rolled back)". `Error: the restored rows differ from the manifest: 3 rows, md5 5682d477…; the manifest 3 rows, md5 a61580d7…` |
+| P5: `.message` without the replace | "refuses a host other than localhost and 127.0.0.1" (2 cases). Received "restores only into a local database (localhost or 127.0.0.1), not db.example.com (READER_DATABASE_URL)" |
+| P6: `sql.begin('read only', …)` | "readExplanations reads as reader in one read-only repeatable-read snapshot, its count the csv's rows". Expected `iso: "repeatable read"`, received `iso: "read committed"` |
 
 ## Spec Change Log
 

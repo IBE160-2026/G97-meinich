@@ -209,7 +209,7 @@ export async function restoreExplanationsInto(tx: postgres.TransactionSql, dump:
     if (codeOf(error) === '23503') throw new MissingCompanies(undefined);
     throw error;
   }
-  const digests = await groupDigests(tx, dump.keys);
+  const digests = await groupDigests(tx, dump.columns, dump.keys);
   if (!sameDigests(digests, dump.manifest)) {
     throw new DigestMismatch(
       `the restored rows differ from the manifest: ${digests.total.count} rows, md5 ${digests.total.md5}; the manifest ${dump.manifest.total.count} rows, md5 ${dump.manifest.total.md5}`,

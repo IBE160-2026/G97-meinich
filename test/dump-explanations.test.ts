@@ -3,12 +3,12 @@
 // database, so nothing here connects to a database. The read itself, as
 // reader in a read-only transaction, is test/db/restore-explanations.test.ts.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type DumpDeps, type DumpRead, dumpExplanations } from '../scripts/dump-explanations.ts';
-import { DUMP_ROOT, type ExplanationManifest, nodeFs } from '../scripts/explanation-dump-format.ts';
+import { DUMP_ROOT, type ExplanationManifest, newestDump, nodeFs, parseManifest } from '../scripts/explanation-dump-format.ts';
 
 const LOCAL_URL = 'postgresql://reader:secret@127.0.0.1:54322/postgres';
 const NOW = new Date('2026-12-01T12:34:56.789Z');
@@ -49,24 +49,33 @@ afterEach(() => {
   rmSync(repo, { recursive: true, force: true });
 });
 
-/** A dump directory written by hand: manifest with the given total and `at`. */
-function existingDump(name: string, total: { count: number; md5: string }, at: string, extra: Record<string, string> = {}): string {
+const OLD_CSV = 'orgnr,status,template,sample\n999999999,failed,,f\n';
+
+/** A dump directory written by hand: its CSV and a manifest with the given total and `at`, the CSV's sha256. */
+function existingDump(name: string, total: { count: number; md5: string }, at: string): string {
   const dir = path.join(root, name);
   mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'explanation.csv'), OLD_CSV);
   const manifest: ExplanationManifest = {
     at,
-    sha256: 'f'.repeat(64),
+    sha256: createHash('sha256').update(OLD_CSV).digest('hex'),
     total,
     groups: [{ sample: false, status: 'explained', ...total }],
   };
   writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
-  for (const [file, text] of Object.entries(extra)) writeFileSync(path.join(dir, file), text);
   return dir;
 }
 
 type Fake = { readonly deps: DumpDeps; readonly calls: string[]; readonly out: string[]; readonly err: string[] };
 
-function fake(options: { readonly url?: string | undefined; readonly read?: DumpRead } = {}): Fake {
+function fake(
+  options: {
+    readonly url?: string | undefined;
+    readonly read?: DumpRead;
+    readonly now?: Date;
+    readonly writeNew?: DumpDeps['writeNew'];
+  } = {},
+): Fake {
   const calls: string[] = [];
   const out: string[] = [];
   const err: string[] = [];
@@ -77,7 +86,8 @@ function fake(options: { readonly url?: string | undefined; readonly read?: Dump
     mkdir: (dir, recursive) => {
       mkdirSync(dir, { recursive });
     },
-    writeNew: (file, bytes) => writeFileSync(file, bytes, { flag: 'wx' }),
+    writeNew: options.writeNew ?? ((file, bytes) => writeFileSync(file, bytes, { flag: 'wx' })),
+    rename: renameSync,
     openDb: (url) => {
       calls.push(`open ${url}`);
       return {
@@ -90,7 +100,7 @@ function fake(options: { readonly url?: string | undefined; readonly read?: Dump
         },
       };
     },
-    now: () => NOW,
+    now: () => options.now ?? NOW,
     out: (line) => out.push(line),
     err: (line) => err.push(line),
   };
@@ -187,18 +197,26 @@ describe('dump, guards', () => {
     const f = fake();
     expect(await dumpExplanations([], f.deps)).toBe(1);
     expect(f.err.join('\n')).toContain(`cannot create ${path.join(DUMP_ROOT, DIR_NAME)}`);
-    expect(readdirSync(dir)).toEqual(['manifest.json']);
+    expect(readdirSync(dir).sort()).toEqual(['explanation.csv', 'manifest.json']);
     expect(readFileSync(path.join(dir, 'manifest.json')).equals(before)).toBe(true);
   });
 
   it.each([
     'postgresql://reader:secret@db.example.com:5432/postgres',
     'postgresql://reader:secret@localhost:5432/postgres?host=db.example.com',
-    undefined,
   ])('refuses a host other than localhost and 127.0.0.1 (%s)', async (url) => {
     const f = fake({ url });
     expect(await dumpExplanations([], f.deps)).toBe(1);
     expect(f.err.join('\n')).toContain('READER_DATABASE_URL');
+    expect(f.err.join('\n')).toContain('dumps only from a local database (localhost or 127.0.0.1)');
+    expect(f.calls).toEqual([]);
+    expect(existsSync(root)).toBe(false);
+  });
+
+  it('refuses when READER_DATABASE_URL is not set, connecting to nothing', async () => {
+    const f = fake({ url: undefined });
+    expect(await dumpExplanations([], f.deps)).toBe(1);
+    expect(f.err.join(' ')).toContain('READER_DATABASE_URL is not set');
     expect(f.calls).toEqual([]);
     expect(existsSync(root)).toBe(false);
   });
@@ -207,5 +225,69 @@ describe('dump, guards', () => {
     const f = fake();
     expect(await dumpExplanations(['--force'], f.deps)).toBe(1);
     expect(f.calls).toEqual([]);
+  });
+});
+
+describe('dump, review fixes', () => {
+  // P1: a failed write leaves only a hidden partial directory.
+  it('a failed manifest write leaves no dump directory and blocks no later dump or restore', async () => {
+    const failing = fake({
+      writeNew: (file, bytes) => {
+        if (path.basename(file) === 'manifest.json') throw new Error('disk full');
+        writeFileSync(file, bytes, { flag: 'wx' });
+      },
+    });
+    expect(await dumpExplanations([], failing.deps)).toBe(1);
+    const partial = path.join(DUMP_ROOT, `.${DIR_NAME}.partial`);
+    expect(failing.err).toEqual([
+      `dump: refused, no dump written: cannot write ${path.join(DUMP_ROOT, DIR_NAME)}: disk full; the partial directory ${partial} is left behind, nothing deleted`,
+    ]);
+    expect(dirsUnderRoot()).toEqual([`.${DIR_NAME}.partial`]);
+    expect(newestDump(nodeFs, root)).toBeUndefined();
+
+    const later = fake({ now: new Date('2026-12-01T12:35:10.000Z') });
+    expect(await dumpExplanations([], later.deps)).toBe(0);
+    expect(dirsUnderRoot()).toEqual([`.${DIR_NAME}.partial`, '20261201T123510Z']);
+    expect(newestDump(nodeFs, root)?.dir).toBe(path.join(root, '20261201T123510Z'));
+  });
+
+  // P2: an identical digest is no reason to trust a damaged dump.
+  it('an identical table whose newest dump lost its csv writes a new dump and says why', async () => {
+    const dir = existingDump('20261130T100000Z', { count: 3, md5: 'a'.repeat(32) }, '2026-11-30T10:00:00.000Z');
+    rmSync(path.join(dir, 'explanation.csv'));
+    const f = fake();
+    expect(await dumpExplanations([], f.deps)).toBe(0);
+    expect(f.out[0]).toBe(
+      `dump: the table is identical to ${path.join(DUMP_ROOT, '20261130T100000Z')}, but its explanation.csv is missing; writing a new dump.`,
+    );
+    expect(dirsUnderRoot()).toEqual(['20261130T100000Z', DIR_NAME]);
+  });
+
+  it('an identical table whose newest dump has a changed csv writes a new dump and says why', async () => {
+    const dir = existingDump('20261130T100000Z', { count: 3, md5: 'a'.repeat(32) }, '2026-11-30T10:00:00.000Z');
+    writeFileSync(path.join(dir, 'explanation.csv'), `${OLD_CSV}999999987,failed,,f\n`);
+    const f = fake();
+    expect(await dumpExplanations([], f.deps)).toBe(0);
+    expect(f.out[0]).toMatch(/but its explanation\.csv has sha256 [0-9a-f]{64}, not its manifest's; writing a new dump\.$/);
+    expect(dirsUnderRoot()).toEqual(['20261130T100000Z', DIR_NAME]);
+  });
+
+  // P8.
+  it('refuses a dump directory without manifest.json, opening nothing', async () => {
+    mkdirSync(path.join(root, '20261130T100000Z'), { recursive: true });
+    const f = fake();
+    expect(await dumpExplanations([], f.deps)).toBe(1);
+    expect(f.err.join('\n')).toContain('manifest.json is missing');
+    expect(f.calls).toEqual([]);
+  });
+
+  it('parseManifest refuses groups that do not sum to the total', () => {
+    const manifest = {
+      at: '2026-12-01T12:00:00.000Z',
+      sha256: 'f'.repeat(64),
+      total: { count: 3, md5: 'a'.repeat(32) },
+      groups: [{ sample: false, status: 'explained', count: 2, md5: 'b'.repeat(32) }],
+    };
+    expect(() => parseManifest('manifest.json', JSON.stringify(manifest))).toThrow('manifest.json: the groups hold 2 rows, the total 3');
   });
 });

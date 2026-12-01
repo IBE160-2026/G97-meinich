@@ -116,15 +116,17 @@ export function readDump(fs: DumpFs, dir: string): FoundDump {
 /**
  * The dump under `root` whose manifest has the latest `at`, or undefined when
  * the root is missing or holds no directory. Every directory's manifest is
- * read, and one that is missing or cannot be read or parsed refuses: a
- * damaged dump must not make an older one look newest.
+ * read, but a hidden directory's (a partial write), and one that is missing
+ * or cannot be read or parsed refuses: a damaged dump must not make an
+ * older one look newest.
  */
 export function newestDump(fs: DumpFs, root: string): FoundDump | undefined {
   if (!fs.exists(root)) return undefined;
   let newest: FoundDump | undefined;
   for (const name of [...fs.list(root)].sort()) {
     const dir = path.join(root, name);
-    if (!fs.isDirectory(dir)) continue;
+    // A hidden directory is a dump's partial write (scripts/dump-explanations.ts), never a dump.
+    if (name.startsWith('.') || !fs.isDirectory(dir)) continue;
     const dump = readDump(fs, dir);
     if (newest === undefined || Date.parse(dump.manifest.at) > Date.parse(newest.manifest.at)) newest = dump;
   }
@@ -165,14 +167,30 @@ const DIGEST = `count(*)::int as count, md5(coalesce(string_agg(row_to_json(x)::
 /**
  * Count and md5 of register.explanation, total and per (sample, status), in
  * the caller's transaction, with TimeZone set to UTC for the rest of it.
+ *
+ * row_to_json reads only `columns`, in their order: the dump passes its
+ * CSV's header (every column, in table order, so the total equals the
+ * 4.3b/4.4 expression), and the restore the dump's header, so a column a
+ * later migration added does not change the digest of an older dump's rows.
  * With `keys`, only those rows (the restore's check of what it copied).
  */
-export async function groupDigests(tx: postgres.TransactionSql, keys?: readonly ExplanationKey[]): Promise<Digests> {
+export async function groupDigests(
+  tx: postgres.TransactionSql,
+  columns: readonly string[],
+  keys?: readonly ExplanationKey[],
+): Promise<Digests> {
+  for (const column of columns) {
+    if (!/^[a-z_][a-z0-9_]*$/.test(column)) throw new DumpRefusal(`column "${column}" is not a plain name`);
+  }
+  for (const needed of ['orgnr', 'sample', 'status']) {
+    if (!columns.includes(needed)) throw new DumpRefusal(`the columns hold no ${needed}`);
+  }
   await tx.unsafe(`SET LOCAL TimeZone = 'UTC'`);
+  const rows = `(select ${columns.map((c) => `"${c}"`).join(', ')} from register.explanation) x`;
   const from =
     keys === undefined
-      ? `register.explanation x`
-      : `register.explanation x join unnest($1::text[], $2::text[]) as k(orgnr, sample) on x.orgnr = k.orgnr and x.sample = k.sample::boolean`;
+      ? rows
+      : `${rows} join unnest($1::text[], $2::text[]) as k(orgnr, sample) on x.orgnr = k.orgnr and x.sample = k.sample::boolean`;
   // The samples go as text: postgres.js 3.4.9 sends a boolean array the
   // server cannot cast to boolean[].
   const params = keys === undefined ? [] : [keys.map((k) => k.orgnr), keys.map((k) => (k.sample ? 'true' : 'false'))];

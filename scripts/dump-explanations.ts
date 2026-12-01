@@ -11,22 +11,26 @@
 //   2. Every manifest under the root is read first; one that cannot be read
 //      or parsed refuses the dump.
 //   3. As `reader`, in one read-only repeatable-read transaction with
-//      TimeZone UTC, the CSV and the digests are read from one snapshot.
+//      TimeZone UTC, the CSV and the digests are read from one snapshot,
+//      the digests over the CSV's header columns.
 //   4. Guards, against the dump whose manifest has the latest `at`:
 //      - an empty table is refused, always;
 //      - fewer rows than that dump are refused unless `--allow-fewer`;
 //      - a total md5 equal to that dump's writes nothing, names the dump,
-//        and exits 0.
-//   5. The root is created if missing; the dump's own directory is created
-//      without `recursive`, so one that exists is refused, and each file is
-//      opened with `wx`.
+//        and exits 0, unless that dump's CSV is missing or no longer has its
+//        manifest's sha256: then a new dump is written, and it says why.
+//   5. A dump directory that exists is refused. Both files are written,
+//      with `wx`, into a hidden `.<name>.partial` directory created without
+//      `recursive`, which is renamed to `<name>` only after both are
+//      written; a failed write leaves only the partial directory, which it
+//      names and does not delete, and which no later dump or restore reads.
 //
 // It prints counts and digests only, never an orgnr or a text. It deletes and
 // overwrites nothing, and writes nothing to the database.
 //
 // Run: node scripts/dump-explanations.ts [--allow-fewer]   (from the repository root)
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import postgres from 'postgres';
@@ -44,7 +48,7 @@ import {
   newestDump,
   nodeFs,
 } from './explanation-dump-format.ts';
-import { assertLocal } from './restore-documents.ts';
+import { assertLocal, headerColumns } from './restore-documents.ts';
 import { setting } from './run-ingest.ts';
 
 /** What the dump reads from the database, from one snapshot. */
@@ -63,19 +67,21 @@ export type DumpDeps = {
   readonly mkdir: (dir: string, recursive: boolean) => void;
   /** Writes a new file; throws if it exists (`wx`). */
   readonly writeNew: (file: string, bytes: Buffer | string) => void;
+  /** Renames a directory. */
+  readonly rename: (from: string, to: string) => void;
   readonly openDb: (url: string) => DumpDb;
   readonly now: () => Date;
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
 };
 
-/** assertLocal's refusal, as this command's. */
+/** assertLocal's refusal, as this command's, worded for a dump. */
 function local(name: string, url: string | undefined): string {
   try {
     assertLocal(name, url);
     return url;
   } catch (error) {
-    throw new DumpRefusal((error as Error).message);
+    throw new DumpRefusal((error as Error).message.replace('restores only into a local database', 'dumps only from a local database'));
   }
 }
 
@@ -105,8 +111,12 @@ export async function dumpExplanations(args: readonly string[], deps: DumpDeps):
     if (newest !== undefined) {
       const relative = path.relative(deps.root, newest.dir);
       if (total.md5 === newest.manifest.total.md5) {
-        out(`dump: the table is identical to ${relative} (${total.count} rows, md5 ${total.md5}); nothing written.`);
-        return 0;
+        const intact = csvIntact(deps.fs, newest.dir, newest.manifest.sha256);
+        if (intact === true) {
+          out(`dump: the table is identical to ${relative} (${total.count} rows, md5 ${total.md5}); nothing written.`);
+          return 0;
+        }
+        out(`dump: the table is identical to ${relative}, but its ${CSV_FILE} ${intact}; writing a new dump.`);
       }
       if (total.count < newest.manifest.total.count && !allowFewer) {
         throw new DumpRefusal(
@@ -116,13 +126,20 @@ export async function dumpExplanations(args: readonly string[], deps: DumpDeps):
     }
 
     const at = deps.now();
-    const dir = path.join(root, dumpDirName(at));
+    const name = dumpDirName(at);
+    const dir = path.join(root, name);
     const relative = path.relative(deps.root, dir);
+    // Both files go into a hidden partial directory, renamed to its name
+    // only once both are written: a failed write leaves no directory that
+    // looks like a dump (newestDump skips names starting with ".").
+    const partial = path.join(root, `.${name}.partial`);
+    const partialRelative = path.relative(deps.root, partial);
+    if (deps.fs.exists(dir)) throw new DumpRefusal(`cannot create ${relative}: it exists`);
     deps.mkdir(root, true);
     try {
-      deps.mkdir(dir, false);
+      deps.mkdir(partial, false);
     } catch (error) {
-      throw new DumpRefusal(`cannot create ${relative}: ${(error as Error).message}`);
+      throw new DumpRefusal(`cannot create ${partialRelative}: ${(error as Error).message}`);
     }
     const manifest: ExplanationManifest = {
       at: at.toISOString(),
@@ -131,17 +148,21 @@ export async function dumpExplanations(args: readonly string[], deps: DumpDeps):
       groups: read.digests.groups,
     };
     try {
-      deps.writeNew(path.join(dir, CSV_FILE), read.csv);
-      deps.writeNew(path.join(dir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 1)}\n`);
+      deps.writeNew(path.join(partial, CSV_FILE), read.csv);
+      deps.writeNew(path.join(partial, MANIFEST_FILE), `${JSON.stringify(manifest, null, 1)}\n`);
+      if (deps.fs.exists(dir)) throw new Error(`${relative} exists`);
+      deps.rename(partial, dir);
     } catch (error) {
-      throw new DumpRefusal(`cannot write into ${relative}: ${(error as Error).message}`);
+      throw new DumpRefusal(
+        `cannot write ${relative}: ${(error as Error).message}; the partial directory ${partialRelative} is left behind, nothing deleted`,
+      );
     }
     out(`dump: wrote ${relative} (${CSV_FILE}, ${MANIFEST_FILE}), sha256 ${manifest.sha256}`);
     for (const line of digestLines('dump', read.digests)) out(line);
     return 0;
   } catch (error) {
     if (error instanceof DumpRefusal) {
-      err(`dump: refused, nothing written: ${error.message}`);
+      err(`dump: refused, no dump written: ${error.message}`);
       return 1;
     }
     throw error;
@@ -173,18 +194,35 @@ export async function copyExplanationsOut(tx: postgres.TransactionSql): Promise<
   return Buffer.concat(chunks);
 }
 
+/**
+ * The dump's read: the CSV and its digests from one snapshot, the digests
+ * over the CSV's own header columns. `probe` runs inside the transaction
+ * (test/db/restore-explanations.test.ts checks its settings there).
+ */
+export function readExplanations(sql: postgres.Sql, probe?: (tx: postgres.TransactionSql) => Promise<void>): Promise<DumpRead> {
+  return dumpTransaction(sql, async (tx) => {
+    if (probe !== undefined) await probe(tx);
+    const csv = await copyExplanationsOut(tx);
+    const digests = await groupDigests(tx, headerColumns(CSV_FILE, csv));
+    return { csv, digests };
+  });
+}
+
 /** The local database as `reader`. */
 function readerDb(url: string): DumpDb {
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   return {
-    read: () =>
-      dumpTransaction(sql, async (tx) => {
-        const digests = await groupDigests(tx);
-        const csv = await copyExplanationsOut(tx);
-        return { csv, digests };
-      }),
+    read: () => readExplanations(sql),
     end: () => sql.end(),
   };
+}
+
+/** True when `dir`'s CSV exists and has `sha256`; otherwise what is wrong with it. */
+function csvIntact(fs: DumpFs, dir: string, sha256: string): true | string {
+  const file = path.join(dir, CSV_FILE);
+  if (!fs.exists(file)) return 'is missing';
+  const actual = createHash('sha256').update(fs.readFile(file)).digest('hex');
+  return actual === sha256 ? true : `has sha256 ${actual}, not its manifest's`;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
@@ -197,6 +235,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       mkdirSync(dir, { recursive });
     },
     writeNew: (file, bytes) => writeFileSync(file, bytes, { flag: 'wx' }),
+    rename: renameSync,
     openDb: readerDb,
     now: () => new Date(),
     out: (line) => process.stdout.write(`${line}\n`),

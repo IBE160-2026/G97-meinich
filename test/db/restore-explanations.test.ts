@@ -6,8 +6,15 @@
 // only: the companies are inserted inside the rolled-back transactions.
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
-import { copyExplanationsOut, dumpTransaction } from '../../scripts/dump-explanations.ts';
-import { type Digests, type ExplanationKey, type ExplanationManifest, groupDigests } from '../../scripts/explanation-dump-format.ts';
+import { copyExplanationsOut, dumpTransaction, readExplanations } from '../../scripts/dump-explanations.ts';
+import {
+  type Digests,
+  type ExplanationKey,
+  type ExplanationManifest,
+  csvKeys,
+  groupDigests,
+  sameDigests,
+} from '../../scripts/explanation-dump-format.ts';
 import { headerColumns } from '../../scripts/restore-documents.ts';
 import {
   DigestMismatch,
@@ -16,8 +23,9 @@ import {
   missingCompanies,
   restoreExplanationsInto,
 } from '../../scripts/restore-explanations.ts';
+import { parseCsv } from '../../scripts/seed-format.ts';
 import { copyIn } from '../../scripts/seed-load.ts';
-import { setting } from './db-env.ts';
+import { setting, supabaseDbUrl } from './db-env.ts';
 
 const A = '999999999';
 const B = '999999980';
@@ -48,18 +56,45 @@ if (readerUrl === undefined) throw new Error('READER_DATABASE_URL is not set; ru
 const sql = postgres(loaderUrl, { max: 1, onnotice: () => {} });
 const reader = postgres(readerUrl, { max: 1, onnotice: () => {} });
 
+// The owner, for the one test that alters the table (rolled back): local only.
+const ownerUrl = supabaseDbUrl();
+if (!['localhost', '127.0.0.1'].includes(new URL(ownerUrl).hostname)) throw new Error('SUPABASE_DB_URL is not a local database');
+const owner = postgres(ownerUrl, { max: 1, onnotice: () => {} });
+
 afterAll(async () => {
   await sql.end();
   await reader.end();
+  await owner.end();
 });
+
+/**
+ * The header and the records of `csv` whose orgnr is one of `orgnrs`, as the
+ * bytes COPY wrote them: records are split at line ends outside quotes.
+ */
+function onlyRecordsOf(csv: Buffer, orgnrs: readonly string[]): Buffer {
+  const text = csv.toString('utf8');
+  const records: string[] = [];
+  let start = 0;
+  let quoted = false;
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === '"') quoted = !quoted;
+    else if (text[i] === '\n' && !quoted) {
+      records.push(text.slice(start, i + 1));
+      start = i + 1;
+    }
+  }
+  const [header, ...body] = records;
+  if (header === undefined) throw new Error('onlyRecordsOf: no header');
+  return Buffer.from([header, ...body.filter((r) => orgnrs.some((o) => r.startsWith(`${o},`)))].join(''));
+}
 
 class Rollback extends Error {}
 
-/** Runs `body` in a transaction that is always rolled back; what it returns. */
-async function rolledBack<T>(body: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
+/** Runs `body` in a transaction on `client` (loader by default) that is always rolled back; what it returns. */
+async function rolledBack<T>(body: (tx: postgres.TransactionSql) => Promise<T>, client: postgres.Sql = sql): Promise<T> {
   let result: T | undefined;
   try {
-    await sql.begin(async (tx) => {
+    await client.begin(async (tx) => {
       result = await body(tx);
       throw new Rollback();
     });
@@ -87,7 +122,7 @@ const columns = headerColumns('explanation.csv', bytes);
 async function manifestOf(tx: postgres.TransactionSql): Promise<ExplanationManifest> {
   await tx.unsafe('SAVEPOINT manifest');
   await copyIn(tx, 'explanation', columns, bytes);
-  const digests = await groupDigests(tx, KEYS);
+  const digests = await groupDigests(tx, columns, KEYS);
   await tx.unsafe('ROLLBACK TO SAVEPOINT manifest');
   return { at: '2026-12-01T12:00:00.000Z', sha256: HEX('d'), ...digests };
 }
@@ -120,7 +155,7 @@ describe('the dump', () => {
     const [ours, old] = await rolledBack(async (tx) => {
       await companies(tx);
       await copyIn(tx, 'explanation', columns, bytes);
-      const digests = await groupDigests(tx);
+      const digests = await groupDigests(tx, columns);
       await tx.unsafe(`SET LOCAL TimeZone = 'UTC'`);
       const [total] = await tx.unsafe<{ count: number; md5: string }[]>(OLD_EXPRESSION);
       return [digests, total] as const;
@@ -141,11 +176,61 @@ describe('the dump', () => {
           group by x.sample, x.status order by x.sample, x.status`,
       );
       await tx.unsafe(`SET LOCAL TimeZone = 'Europe/Oslo'`);
-      const oslo = await groupDigests(tx, KEYS);
+      const oslo = await groupDigests(tx, columns, KEYS);
       return [utc.map((g) => ({ ...g })), oslo] as const;
     });
     expect(inUtc).toHaveLength(3);
     expect(inOslo.groups).toEqual(inUtc);
+  });
+});
+
+describe('the dump, review fixes', () => {
+  // P6: the read pnpm dump:explanations runs, as reader.
+  it('readExplanations reads as reader in one read-only repeatable-read snapshot, its count the csv\'s rows', async () => {
+    const settings: { ro: string; iso: string; who: string }[] = [];
+    const read = await readExplanations(reader, async (tx) => {
+      settings.push(
+        ...(await tx<{ ro: string; iso: string; who: string }[]>`
+          select current_setting('transaction_read_only') as ro, current_setting('transaction_isolation') as iso,
+                 current_user::text as who`),
+      );
+    });
+    expect(settings).toEqual([{ ro: 'on', iso: 'repeatable read', who: 'reader' }]);
+    const rows = parseCsv(read.csv.toString('utf8'));
+    expect(rows[0]?.join(',')).toBe(HEADER);
+    expect(read.digests.total.count).toBe(rows.length - 1);
+  });
+
+  // P7: the dump's own CSV and digests, restored.
+  it('the dump\'s own csv and digests of the synthetic rows restore with the same digests', async () => {
+    const [manifest, restored] = await rolledBack(async (tx) => {
+      await companies(tx);
+      await tx.unsafe('SAVEPOINT dumped');
+      await copyIn(tx, 'explanation', columns, bytes);
+      const csv = onlyRecordsOf(await copyExplanationsOut(tx), [A, B]);
+      const header = headerColumns('explanation.csv', csv);
+      const keys = csvKeys(parseCsv(csv.toString('utf8')));
+      const digests = await groupDigests(tx, header, keys);
+      await tx.unsafe('ROLLBACK TO SAVEPOINT dumped');
+      const m: ExplanationManifest = { at: '2026-12-01T12:00:00.000Z', sha256: HEX('d'), ...digests };
+      const d = await restoreExplanationsInto(tx, { columns: header, bytes: csv, keys, manifest: m });
+      return [m, d] as const;
+    });
+    expect(manifest.total.count).toBe(3);
+    expect(sameDigests(restored, manifest)).toBe(true);
+  });
+
+  // P3: a column added after the dump does not change the restored rows' digests.
+  it('a dump taken before a column was added restores with the manifest\'s digests (owner, rolled back)', async () => {
+    const [manifest, restored] = await rolledBack(async (tx) => {
+      await companies(tx);
+      const m = await manifestOf(tx);
+      await tx.unsafe('ALTER TABLE register.explanation ADD COLUMN review_100_added text');
+      const d = await restoreExplanationsInto(tx, dumpOf(m));
+      return [m, d] as const;
+    }, owner);
+    expect(manifest.total.count).toBe(3);
+    expect(sameDigests(restored, manifest)).toBe(true);
   });
 });
 

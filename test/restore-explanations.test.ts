@@ -195,6 +195,44 @@ describe('restore, choosing the dump', () => {
   });
 });
 
+describe('restore, damaged dumps (review P8)', () => {
+  it('refuses a dump directory without manifest.json, opening nothing', async () => {
+    dump('20261130T000000Z', '2026-11-30T09:00:00.000Z');
+    mkdirSync(path.join(root, '20261201T000000Z'));
+    const f = fake();
+    expect(await restoreExplanations([], f.deps)).toBe(1);
+    expect(f.err.join(' ')).toContain('manifest.json is missing');
+    expect(opened(f)).toEqual([]);
+  });
+
+  it('refuses a named dump directory without manifest.json, opening nothing', async () => {
+    mkdirSync(path.join(root, '20261201T000000Z'), { recursive: true });
+    const f = fake();
+    expect(await restoreExplanations([path.join(DUMP_ROOT, '20261201T000000Z')], f.deps)).toBe(1);
+    expect(f.err.join(' ')).toContain('manifest.json is missing');
+    expect(opened(f)).toEqual([]);
+  });
+
+  it('refuses a dump without explanation.csv, opening nothing', async () => {
+    const dir = dump('20261201T000000Z', '2026-12-01T09:00:00.000Z');
+    rmSync(path.join(dir, 'explanation.csv'));
+    const f = fake();
+    expect(await restoreExplanations([], f.deps)).toBe(1);
+    expect(f.err).toEqual([
+      `restore: refused, nothing restored: ${path.join(DUMP_ROOT, '20261201T000000Z')} has no explanation.csv`,
+    ]);
+    expect(opened(f)).toEqual([]);
+  });
+
+  it('skips a hidden partial directory a failed dump left behind', async () => {
+    dump('20261201T000000Z', '2026-12-01T09:00:00.000Z');
+    mkdirSync(path.join(root, '.20261201T120000Z.partial'));
+    const f = fake();
+    expect(await restoreExplanations([], f.deps)).toBe(0);
+    expect(f.restored).toHaveLength(1);
+  });
+});
+
 describe('restore, the transaction', () => {
   it('prints count and md5 per group and the total', async () => {
     dump('20261201T000000Z', '2026-12-01T09:00:00.000Z');

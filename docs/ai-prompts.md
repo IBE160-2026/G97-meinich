@@ -6154,6 +6154,194 @@ Deretter: kjør sesjonslogg-skillen, push branchen og opprett PR-en med den rett
 - CI green on `d2bca63` (run 46471742482). The run on `402b5c1` was cancelled by the next push.
 - The review session's review with five line comments, no change asked for before merge: https://github.com/IBE160-2026/G97-meinich/pull/97#pullrequestreview-6117213923
 
+## Story 4.4: the explanation card (#98, PR #99)
+
+Every `Fra meg:` prompt below was drafted by the review session and pasted by the human, who made the decisions in it. The BMAD session started a new transcript with `/clear` before the first prompt.
+
+### Prompts to the BMAD session
+
+**2026-11-30 17:47**: the prompt that opened the story.
+```
+Fra meg:
+
+/bmad-build Story 4.4: «The explanation card» (epics.md, Story 4.4, linje 2492–2532). Det finnes ikke noe issue ennå. Opprett et som navngir storyen og FR-52, og lag branchen story/4.4-explanation-card fra origin/main (886ef3a).
+
+Stopp ved sjekkpunktet før du endrer kode eller data. Les tallene og påstandene nedenfor selv, og si fra hvis noe ikke stemmer. Jeg har dem fra kildene som er nevnt.
+
+(a) Utsatt arbeid. deferred-work.md har fem åpne oppføringer med 4.4 som eier (linje 278, 288, 328, 468 og 478):
+- kortet leser bare `not sample`, med en test som feiler når betingelsen fjernes;
+- om en varekostnadsandel på 0 % er en styrke (NEVER_STRENGTH i src/analysis/oversikt-cards.ts);
+- stor forbokstav når en slot står først i teksten eller etter «.», «!» eller «?», med en upperFirst ved siden av lowerFirst i src/engine/format.ts;
+- merknaden {{mangler.dokument}}: kortet setter den inn selv, etter «rules before model»;
+- R14 endres i så fall med egne known-bad- og known-good-tilfeller, og kortet viser alltid merknaden når payloaden har en.
+Søk også etter «4.4» ellers i fila. For hver oppføring: tas den inn, eller flyttes den til en navngitt story, og hvorfor?
+
+(b) Utdaterte tekster. Etter Story 4.3b har den lokale databasen 4 257 explained og 316 failed rader fra hele kjøringen (run.step2 id 464 og 486). analysisDigest (src/analysis/explanation-payload.ts) regner digesten med teksten i hver slot. Enhver endring i payloaden eller slot-tekstene gir de berørte selskapene ny digest, og da skjules tekstene deres.
+- For hvert forslag som endrer payloaden (særlig NEVER_STRENGTH): tell først, med --plan og uten modellkall, hvor mange lagrede tekster som blir utdaterte. Rapporter bare totaler.
+- Ny tekst krever en ny kjøring med modellen. Den hører til 5.5, ikke 4.4, med mindre du foreslår noe annet med en begrunnelse.
+
+(c) Merknaden. 3 951 av de 4 257 lagrede malene har allerede {{mangler.dokument}}. Hvis kortet skal sette inn merknaden selv:
+- hvordan unngår du at den står to ganger i de lagrede malene?
+- hva skjer med de 239 som feilet bare på merknaden?
+Foreslå enten (A) at kortet setter inn merknaden bare når malen mangler slotten, eller (B) at regelen endres i 5.5 sammen med en ny prompt og kortet ikke endres nå. Si hva hver løsning betyr for frasetesten.
+
+(d) Visningen i request-pathen (AD-13):
+- Kortet viser en tekst bare når digesten stemmer med standardanalysen for selskapet og datasettet.
+- Mitt forslag: kjør også figureTest og phraseTest i request-pathen før teksten vises. Begge er rene og raske. En rad som feiler, vises som «Det finnes ingen lagret forklaring …», og grunnen logges gjennom src/logger.ts uten orgnr, så det ikke blir en stille fallback. Si om du er uenig, og hva det koster i tid mot NFR1.
+- Hver slot fylles på serveren. Klienten får bare den ferdige teksten og «Les mer». Payload-skanningen i e2e skal fortsatt bestå.
+
+(e) Lenkene. «Every figure in the text is a link to its calculation» (Story 3.7): Story 3.7 ga en forklaring bare til kronebeløp.
+- Lag en tabell over hvert slot-felt (egen, median, beste, plassering, gap, retning, rang, antall, aar, mangler.dokument) med lenkemål: en eksisterende forklaring, en rad i nøkkeltalltabellen, eller ingen lenke, med grunn.
+- Foreslå formuleringen av AC-en hvis den ikke kan holdes som skrevet. Det skal stå i Spec Change Log og i epics.md.
+
+(f) E2e. Seeden har ingen forklaringer før 5.5 (seed:export skriver WHERE false). Foreslå hvordan tilstanden med tekst testes i CI uten modellkall. For eksempel kan e2e/synthetic-documents.spec.ts legge inn en håndskrevet mal for sitt syntetiske selskap, med digesten regnet ut av den samme koden som request-pathen bruker. Da kommer det ingen fjerde spec som committer rader, og AGENTS.md trenger bare en setning om dette. Si om du har en bedre måte.
+
+(g) De andre AC-ene, hver med en test som feiler når vernet fjernes:
+- når peer-gruppen er justert, skjules teksten, «Tilbakestill» beholder andel og multippel, og fokus flyttes til overskriften;
+- tilstanden «nothing_to_explain»: samme tekst som når ingen forklaring er lagret, eller en egen. Foreslå;
+- ✦ er aria-hidden, og «KI-generert» leses én gang;
+- bredden 375 og 320 px, «Les mer» minst 24 × 24 px;
+- veksten i payload etter gzip per fane mot main. Over 30 kB legges frem for meg.
+Les UX-DR6, 14, 33, 40, 52, 65 og 66 i epics.md og EXPERIENCE.md/DESIGN.md under _bmad-output/planning-artifacts/ux-designs/.
+
+(h) Lokale data og verifisering. Full verifisering kjører pnpm seed, som tømmer register.explanation. Bruk prosedyren fra 4.3b: kopien i .local/explanation-run-4.3b/ (manifest med antall og md5) legges inn igjen som derive med INSERT etter steg 7. Sammenlign antall og md5, og bekreft med --plan --all at ingenting ville blitt sendt. Med payload-endringer etter (b) blir tallene for «unchanged» andre. Forutsi dem først, og forklar avviket.
+
+Regler:
+- Ingen modellkall i denne storyen. API-nøkkelen trengs ikke og skal ikke brukes.
+- Ingen rader slettes utenom pnpm seed og pnpm restore:documents. Spør meg før noe annet sletter rader. Ingen dump slettes.
+- Blinding: ingen tekst, klassifisering eller orgnr for de 845 selskapene i analysis/labelled-set/document-run.json i terminalen, specen, PR-en, AI-loggen, skjermbilder eller noen committet fil. Demo A (922425620) og B (912159329) er ikke med i settet. Tekstene deres kan vises.
+- seed:export skriver fortsatt WHERE false. 5.5 committer forklaringene.
+- Hver rad i I/O-matrisen navngir testen som feiler når vernet fjernes, og rapporten viser hvert vern fjernet og testen som feilet.
+- Rapporten lister hver endring specen ikke ba om, med utskriften som viser at den trengtes.
+- Endres FR-52, AD-7 eller AD-13, endres PRD-en, det tekniske notatet og epics.md i samme PR, med en (change)-linje i .memlog.md.
+- Tester følger AGENTS.md «Testing». Siden skal fungere ned til 320 px.
+- Full verifisering i rekkefølgen i AGENTS.md, med e2e i forgrunnen, ett prosjekt om gangen.
+- Commit i logiske steg. Ikke push før jeg sier fra.
+```
+*Changed:* issue #98, the branch `story/4.4-explanation-card` from `886ef3a` and the draft spec; checkpoint 1 with no code: the five deferred entries owned by 4.4 routed, `vare` at 0 % measured (49 analyses with a new digest, 47 stored texts hidden), the note's counts, the link table, the request-path tests timed (0.6 ms and 16 ms median), all with no model call.
+
+**18:06**: the answers at checkpoint 1.
+```
+Fra meg: Svar på sjekkpunkt 1 for 4.4. Review-sesjonen har sjekket:
+- issue #98;
+- deferred-work.md linje 232 (AiMark) og linje 404 (eier 5.5);
+- AD-7 «Display» i technical-note-architecture.md, linje 138, mot UX-DR52 i epics.md, linje 304.
+Tallene dine stemmer med det jeg har sett i run.step2 id 464 og 486.
+
+1. 0 % varer: ingen endring i 4.4. Flytt oppføringen til 5.5, før den nye kjøringen, med tallene dine: 49 analyser med ny digest og 47 lagrede tekster som ville blitt skjult.
+2. Merknaden: (B). Plasseringen i kortet, endringen i R14 og den nye prompten tas samlet i 5.5, med known-bad- og known-good-tilfeller. Oppdater oppføringene på linje 468 og 478 med begrunnelsen din: med phraseTest i request-pathen kan en mal uten merknaden aldri vises.
+3. Justert gruppe uten en gyldig standardtekst: vis setningen om at ingen forklaring er lagret. Det samme gjelder når standardteksten finnes, men feiler testene i request-pathen. Lag en test for hvert av de to tilfellene.
+4. nothing_to_explain: ja, en egen setning, «Analysen mot standard peer-gruppe har ingen gap og ingen styrke å forklare.» Legg den i nb.json og lag en test.
+5. Lenkene: ja, som i tabellen din. Hver lenke bygges med AnalysisLink/useAnalysisUrl, så ingen ny «/analyse/»-streng kommer utenfor src/url/analysis-state.ts (test/url-module-boundary.test.ts). Lag en test som går over hver rad i tabellen. Ingen lenke får ✦. Formuleringen føres i Spec Change Log, epics.md og FR-52, med en (change)-linje.
+6. figureTest og phraseTest i request-pathen: ja, med hendelsen analysis.explanationWithheld og et lukket reason-felt, uten orgnr (test/logger.test.ts).
+7. E2e: ja. Oppdater også AGENTS.md der de tre specene som committer rader står beskrevet: synthetic-documents.spec.ts committer nå også en forklaringsrad for sitt syntetiske selskap. Den fjernes med kaskaden før og etter, og i global setup.
+8. AD-7: ja. Rett det i technical-note-architecture.md og epics.md slik at det stemmer med FR-52 og UX-DR52, med en (change)-linje.
+
+AiMark: bruk den i kortet i stedet for å lage et eget ✦-tegn. Den gjør allerede det AC-en krever (aria-hidden ✦ og «KI-generert» én gang). Flytt Mark ut av peer-card.tsx og fjern bare det som fortsatt ikke brukes etter det. Er det en grunn til ikke å bruke AiMark, så si den.
+
+Specens lengde: godtatt, og den holdes samlet.
+
+(h): forvent 0 som sendes, 4 257 uendrede og 316 failed_unchanged, siden 4.4 ikke endrer payloaden.
+
+Før svarene inn som beslutninger og legg specen frem for godkjenning.
+```
+*Changed:* decisions 1–11 in the spec: `vare` and the note to Story 5.5, the no-text sentence for an adjusted group without a valid text, the `nothing_to_explain` sentence, the link table, both tests in the request path with `analysis.explanationWithheld`, the synthetic explanation row, AD-7 corrected and `AiMark` reused; the spec put forward for approval.
+
+**18:08**: approved, with the links under the clamped text and what the hero's and capital card's links do.
+```
+Fra meg: Godkjenn og fortsett, med ett tillegg. Review-sesjonen har lest specen: 19,2 kB, beslutning 1–11 og 19 rader i matrisen.
+
+Tillegg: lenkene i den kuttede teksten. Når teksten er kuttet til to linjer, kan lenkene i den skjulte delen fortsatt nås med Tab. Da havner fokus på noe som ikke synes (WCAG 2.4.7 og 2.4.3). Velg én av to løsninger og før den i specen:
+- den skjulte delen er inert så lenge teksten er kuttet;
+- eller teksten utvides når fokus går inn i den.
+Legg til en rad i matrisen med en e2e-test (chromium, på det syntetiske selskapet) som tabber gjennom kortet mens teksten er kuttet. Testen skal feile når vernet fjernes. Skriv også i beslutning 5 hva lenkene til hero-prov-trigger og card-capital-prov-trigger gjør: flytter de fokus, eller åpner de drill-downen? Målet må få synlig fokus ved 320 px.
+
+Sett deretter specen til ready-for-dev og implementer én oppgave om gangen i rekkefølgen i Tasks, med logiske commits. Kjør code review-steget i bmad-build, med rettelsene i egne commits og triage i specen. Deretter full verifisering i rekkefølgen i AGENTS.md, med prosedyren for radene fra (h) rundt steg 3 og 7. Rapporter veksten i payload etter gzip per fane mot main. Stopp før push og vis meg resultatet og PR-utkastet. Ingen modellkall.
+```
+*Changed:* decision 12 (focus entering the text expands it) and its matrix row; the spec approved (`013dcb3`, `bafd591`); `upperFirst` and `fillParts` (`2cc3e25`, `311c5f9`), the read (`706e225`), the card's view and its link table (`ec712d0`, `10138b7`), the closed log reason (`ca285a6`), `AiMark` (`4e1959f`), the fragments and focus (`b83ed0f`, `5bdd587`), the card on Oversikt (`b802fc9`), the e2e (`bd94d3d`, `20e1d98`), the implementation notes (`bb1e328`, `7651479`); the code review's triage R1–R22 (`67170c1`) and its fixes, each its own commit (`e5b207f` … `2199e4d`); the docs (`bfc098f`); full verification at `2199e4d` with the explanation rows copied and put back (`59959da`). Stopped before two steps: the e2e guards on fresh builds, after the implementation subagent reported that its script had not rebuilt after restoring a guard, and the payload against `main`.
+
+**19:49**: yes to both, one at a time in the foreground.
+```
+Fra meg: Ja til begge, én om gangen i forgrunnen. Review-sesjonen har sjekket:
+- branchen: 27 commits etter 886ef3a, ren, 59959da;
+- run.step2 id 528: 4 257 uendrede, 316 failed_unchanged, 0 sendt;
+- register.explanation: full 4 257/316, prøver 38/1;
+- run.explain_batch: 8 batcher;
+- register.document: 2 785;
+- specen står på in-review.
+
+1. Vernene i e2e:
+   - Start med pnpm build og en kontrollkjøring av de berørte specene. Alle skal bestå.
+   - For hvert vern: fjern det, bygg, kjør testen og vis at den feiler. Sett vernet tilbake, sjekk at git diff er tom, bygg og vis at testen består igjen.
+   - Bare ett vern skal være fjernet om gangen.
+   - Får du for lite minne, kjør vernene i mindre grupper. Ikke kjør dem parallelt.
+   - Rapporter per rad: vernet, utdraget fra testen som feilet, og kontrollen etter at vernet er satt tilbake.
+   - Består en test med vernet fjernet, er det et funn. Stopp og vis meg det.
+   - Før i sesjonsfila at feilen i skriptet til implementeringsagenten ble funnet av BMAD-sesjonen selv, og at e2e-bevisene fra første runde ble forkastet.
+
+2. Payload:
+   - Lag en worktree av origin/main (886ef3a) utenfor repoet, kjør pnpm install --frozen-lockfile og pnpm build der. Ikke oppdater pnpm.
+   - Mål gzip-størrelsen per fane (oversikt, peers, nokkeltall, verdi) for demo A og B. Bruk den samme lokale databasen og én server om gangen.
+   - Bygg så branchen og mål det samme.
+   - Rapporter en tabell med main, branch og vekst per fane og selskap.
+   - Over 30 kB på en fane: stopp og legg det frem.
+   - Fjern worktreen med git worktree remove når målingen er ferdig, og si fra at du har gjort det.
+
+3. Etterpå: legg tallene inn i specen og PR-utkastet i stedet for TODO-ene, og sjekk at radene i register.explanation fortsatt er 4 612 med samme md5. Stopp før push og vis meg PR-utkastet.
+```
+*Changed:* the e2e guards run again on fresh builds, every one failing with its guard removed and passing when restored, and the payload growth against `main` in a worktree (largest +2 034 bytes gzip, demo A's Oversikt), both in the spec and the session file (`f0a2c2d`); the session log (`f0d8dfb`). The BMAD session corrected the prompt: the script's fault was reported by the implementation subagent itself, not found by the BMAD session.
+
+**21:14**: the payload checklist item corrected, then push and the PR.
+```
+Fra meg: Review-sesjonen har sjekket rapporten og fant at den stemmer:
+- branchen står på f0d8dfb, og f0a2c2d endrer bare specen og sesjonsfila;
+- bare hovedworktreen er igjen, og C:\Dev\ibe160-main-886ef3a er borte;
+- register.explanation har 4 257/316 fra hele kjøringen og 38/1 fra prøvene, 4 612 til sammen, som i .local/explanation-run-4.3b/manifest.json;
+- run.explain_batch har 8 batcher, og siste run.step2 er 528;
+- PR-utkastet har ingen TODO, og tallene stemmer med specen.
+Krediteringen er riktig: det var implementeringsagenten som rapporterte feilen i skriptet.
+
+Én rettelse før push: sjekklistepunktet på linje 178 i specen sier «for demo A and the synthetic subject», men målingen gjaldt demo A og B. Rett punktet så det sier det som ble målt. Skriv én setning om hvorfor B ble brukt i stedet for det syntetiske selskapet: begge demoselskapene har en lagret tekst i den lokale databasen. Commit det som en egen liten commit.
+
+Push deretter branchen og opprett PR-en med pr-4-4.md som tekst. Rapporter PR-nummeret og CI-kjøringen, men ikke merge.
+```
+*Changed:* the checklist names demo A and B (`73863d7`); the branch pushed and PR #99 opened.
+
+**21:16**: the session file brought up to date before the review.
+```
+Fra meg: Review-sesjonen har sjekket at PR #99 står på 73863d7, at CI-kjøring 46514716696 går på samme commit, og at 73863d7 bare endrer én linje i specen.
+
+Oppdater sesjonsfila nå, i én liten commit:
+- Lenk PR #99 og issue #98.
+- Erstatt «The PR, not pushed» under «Open» med det som faktisk står åpent: reviewen og merge.
+- Før inn 73863d7 blant commitene.
+
+Push. Det er greit at den kjørende CI-en blir avbrutt. Rapporter den nye committen, CI-kjøringen og hvilket resultat den fikk når den er ferdig. Ikke merge.
+```
+*Changed:* the session file links PR #99 and issue #98 and lists what is open (`142caf3`).
+
+### Prompts to the review session
+
+- `gi prompt for 4.4` (2026-11-30 17:39): the review session read Story 4.4 in `epics.md`, the deferred entries owned by 4.4, `analysisDigest` and run.step2 ids 464 and 486, and drafted the 17:47 prompt.
+- The BMAD session's checkpoint 1 (2026-11-30 18:06): the review session checked issue #98, the deferred entries and AD-7 against UX-DR52, recommended keeping the payload unchanged in 4.4 so no stored text goes stale, option B for the note, and reusing `AiMark`, and drafted the 18:06 prompt.
+- The BMAD session's spec for approval (2026-11-30 18:08): the review session read the spec, found that links in the clamped text could take focus while hidden (WCAG 2.4.3, 2.4.7), and drafted the 18:08 prompt.
+- The BMAD session's report before push (2026-11-30 19:48): the review session checked the branch, run.step2 id 528, `register.explanation`, `run.explain_batch` and the document count, and drafted the 19:49 prompt. It credited the script's fault to the BMAD session, which the BMAD session corrected.
+- The BMAD session's report with the guards and the payload (2026-11-30 21:13): the review session checked the branch, the worktree, the rows against the manifest in `.local/explanation-run-4.3b/` and the PR draft, found the checklist item naming the synthetic subject instead of demo B, and drafted the 21:14 prompt.
+- The BMAD session's report on PR #99 (2026-11-30 21:16): the review session checked the PR, the CI run and `73863d7`, and drafted the 21:16 prompt.
+- `lag review-utkast` (2026-11-30 21:19): the review session read the read, the card's view, the filling, the logger, the links and the page on the branch, and drafted the review with five line comments. Two of them repeat R12 and R13 of the BMAD session's own review, which the review session had not read.
+- A message queued while the review session drafted the review (2026-11-30 21:19), the BMAD session's report passed on by the human: «Commit 142caf3 er pushet til PR #99. CI-kjøring 46515032157 (https://github.com/IBE160-2026/G97-meinich/actions/runs/46515032157) går på den, og jeg melder resultatet når den er ferdig.» The review session checked the run's state and kept the draft unposted until CI was green.
+- `post review` (2026-12-01 18:41): the review session posted it on `142caf3`, with CI green.
+- `merget` (2026-12-01 18:43): the review session reset `main`, deleted the branch, set the spec and the story to `done`, put the review's P1–P5 in the spec's triage log and P1 and P3 in `deferred-work.md`, added the Merge section to the session file (`461bd59`), and wrote this section.
+
+### Result
+
+Oversikt shows the stored explanation of Story 4.3b's full run beside the standard peer group, only when the figure test and the phrase test pass against the default analysis computed now; every other case reads a fixed sentence, and a withheld row logs its reason from a closed set with no orgnr. Each number links to where the page shows it and only moves focus. The note and `vare` at 0 % go to Story 5.5 with the new prompt. No model call was made. PR #99 was merged on 2026-12-01 as `46d31ef` and closed #98.
+
+### Checks before merging
+
+- CI green on `142caf3` (run 46515032157). The run on `73863d7` was cancelled by the next push.
+- The review session's review with five line comments, no change asked for before merge: https://github.com/IBE160-2026/G97-meinich/pull/99#pullrequestreview-6137693786
+
 ---
 
 ## Going forward

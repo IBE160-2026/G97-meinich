@@ -40,7 +40,7 @@ The human's prompts are in `docs/ai-prompts.md`, added by the review session. In
   - the dump's real read path was never run by a test (Verification Gap V1);
   - no test sent the dump's own CSV through the restore (V2, B6);
   - several refusals had no test (V4, V5).
-- **`test/reader-url.test.ts` holds no script list, unlike what Meinich's approval prompt assumed.** The BMAD session read it: it checks `src/` and the Next.js config only. `scripts/dump-explanations.ts` was therefore added to AGENTS.md's list only (decision 10).
+- **`test/reader-url.test.ts` holds no script list, unlike what the approval prompt (drafted by the review session) assumed.** The BMAD session read it: it checks `src/` and the Next.js config only. `scripts/dump-explanations.ts` was therefore added to AGENTS.md's list only (decision 10).
 
 **Rejected, and why:** the reasons are in the spec's Review Triage Log. Examples:
 - The restore "bypassing the seed's checks" (B3) is false: the card runs both tests on every read.
@@ -54,6 +54,17 @@ The human's prompts are in `docs/ai-prompts.md`, added by the review session. In
 **Process notes:**
 - The first e2e run was stopped by Claude Code for low memory. It was not restarted until Meinich said so.
 - The implementation subagent's `test:db` failure in `derive.test.ts` came from the database's after-restore state. It passed after `pnpm seed`.
+
+## Merge
+
+- **CI:** green on `f82570c` (run 46742438131). The run on `4ad5357` was cancelled when the session log's push started a new one.
+- **Review:** the review session posted it on `f82570c`, with five line comments and no change asked for: https://github.com/IBE160-2026/G97-meinich/pull/101#pullrequestreview-6140170998. Its triage (P1–P5) was added to the spec's Review Triage Log by the review session after the merge.
+- **Checked by the review session before merge:**
+  - the branch held none of the local `main` log commits;
+  - the restored table, per (sample, status), against the dump `.local/explanation-dumps/20261201T202112Z/`, and run.step2 id 570;
+  - the partial-directory write, the digest's columns and TimeZone, and the restore's order and messages;
+  - that `.local/` is gitignored and both commands print totals only.
+- **Merged:** PR #101 by Meinich, 2026-12-01 21:07 UTC, as `f12a0e5`. Issue #100 is closed, and with it Epic 4 retro action 4. Story 5.5a is next.
 
 ## Links
 

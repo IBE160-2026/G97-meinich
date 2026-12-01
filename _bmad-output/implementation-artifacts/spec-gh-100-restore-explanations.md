@@ -2,7 +2,7 @@
 title: 'Issue #100: Restore the explanation rows after pnpm seed'
 type: 'chore'
 created: '2026-12-01'
-status: 'in-review'
+status: 'done'
 baseline_commit: '0a713d694e164da213eda14223f6e338482a0331'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -321,6 +321,18 @@ Three layers: Blind Hunter (B), Edge Case Hunter (E), Verification Gap (V). Each
 | B14 | No session file, ai-log entry, sesjonslogg or "Planning documents:" line | — | not a code finding | These are written before the PR (step 5), as AGENTS.md requires. |
 | B15 | The README leaves out that the restore fails on companies only the document dump brought in | false | reject | The document dump holds no `register.company` rows (`restore-documents.ts` `DUMP_TABLES`). Every company comes from the seed. |
 | B16 | The Code Map and the guard harness rest on gitignored scratch files | low | reject | The md5 expression is pinned by the DB test's `OLD_EXPRESSION`. The guard-removal table records each test's output in the spec. |
+
+### Review of PR #101 (review session, 2026-12-01)
+
+Posted on `f82570c` by Meinich, with CI green (run 46742438131): https://github.com/IBE160-2026/G97-meinich/pull/101#pullrequestreview-6140170998. Five line comments, each the review session's, none asking for a change; Meinich merged with no change. The triage is written here after the merge, not before it as Epic 4 retro action 10 asks; the review session offered the pre-merge commit and Meinich merged.
+
+| # | Finding | Route |
+|---|---|---|
+| P1 | `dump-explanations.ts:121`: the fewer-rows guard compares with the newest dump, not the largest; a 5.5a rerun that turns explained rows into failed ones keeps the count, so only the group md5 and the "using … (N rows)" line show it | acknowledged; no change (E7, decision 3) |
+| P2 | `dump-explanations.ts:154`: the non-recursive partial directory, `wx` and the second existence check before the rename | checked; no change |
+| P3 | `explanation-dump-format.ts:189`: the digest over the dump's header columns, the column-name check before the SQL, and the `Europe/Oslo` test | checked; no change |
+| P4 | `restore-explanations.ts:204`: the missing-company message gives a count only, which the blinding needs, since the dump holds rows of labelled-set companies | checked; no change |
+| P5 | `restore-explanations.ts:136`: once the seed holds explanations, a restore rolls back on 23505 for seeded keys; the dump is then likely needed only for the sample and failed rows | already in `deferred-work.md` with owner Story 5.5b |
 
 ## Verification
 

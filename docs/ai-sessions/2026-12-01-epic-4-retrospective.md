@@ -4,7 +4,7 @@
 **Tool:** Claude Code (Opus 5.5): the BMAD session (`bmad-retrospective`), with six read-only investigation subagents it dispatched
 **Story / issue:** planning, Epic 4 (stories 4.1–4.4); issue #100 opened for action 4
 **Result:**
-- commits on `main`: `d84ca98`, `94472b9`, `ef1e7c1` and `5b7ab1e`, and this file's commit;
+- commits on `main`: `111f3cc`, `1317035`, `ae866d2` and `b313b56`, and this file's commit;
 - retrospective: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-01.md`;
 - PR #97's description: one line corrected (action 9);
 - not pushed: local `main` holds session-log commits that stay local, so the review session pushes.

@@ -16,12 +16,12 @@ Routine work that went as expected is not logged.
 
 | Tag | Entries |
 |---|---|
-| auth | 45 |
+| auth | 46 |
 | money | 39 |
 | parsing | 22 |
 | llm-boundary | 14 |
 | scope | 18 |
-| docs | 36 |
+| docs | 37 |
 
 ## Entry template
 
@@ -1316,3 +1316,18 @@ Each fails with its rule removed (session file, "R14").
 5. **Data access.** The card reads as `reader` through `readerSql()`, with no client passed from `src/app` or `src/components` (test/request-path-client.test.ts "the request path's own reads call each without a client"). No slot id, template or digest reaches the client (e2e/synthetic-documents.spec.ts "no template or slot id reaches the client").
 **Caught by:** each guard removed once with its test failing (spec Implementation Notes); the three-layer review (spec Review Triage Log, R1–R22); the checkpoint's measurement over every default analysis (4 257 of 4 257 digests match and pass both tests).
 **Outcome:** commits from `2cc3e25` on `story/4.4-explanation-card`. The note `{{mangler.dokument}}` and `vare` at 0 % go to Story 5.5 (decisions 1 and 2).
+
+### 2026-12-01 — Issue #100: dump and restore of the paid explanation rows
+**Tags:** auth, docs
+**Tool:** Claude Code (Opus 5.5): the BMAD session with `bmad-build`, an implementation subagent and three review subagents
+**Asked:** A committed way to keep `register.explanation`'s 4 612 rows (run 464, paid) across `pnpm seed`, which truncates the table, in place of the scratch scripts of 4.3b and 4.4. A dump must never take the place of a better one. The restore only inserts, as `loader`, into a local database, in one transaction (Epic 4 retro X2, action 4).
+**Got:** `pnpm dump:explanations` (as `reader`, read-only repeatable read) writes a new `.local/explanation-dumps/<UTC>/` with a CSV and a manifest of count and md5 per (sample, status). `pnpm restore:explanations [dir]` inserts as `loader` and checks the digests before it commits. Full verification with both: the rows came back with every md5 equal, and plan run 570 counts `unchanged` 4 257 and `failed_unchanged` 316.
+**Problem:** what could go wrong, and what was done:
+1. **A dump that replaces a good one.** A dump taken after `pnpm seed` would hold nothing, and a smaller one could become the dump restore picks by default. The dump refuses an empty table (test/dump-explanations.test.ts "refuses an empty table, even with --allow-fewer") and fewer rows than the newest dump without a flag ("refuses fewer rows than the newest dump"). It never writes into an existing directory ("never writes into an existing directory"). Not covered: a table with as many rows but worse ones, such as explained turned failed, is dumped and becomes the newest. Meinich's guards compare counts only (decision 3), and the older dump stays and can be named.
+2. **A dump that looks good but cannot restore.** The first version wrote the CSV, then the manifest, into the final directory. A failed second write would block every later dump and restore, and its message said "nothing written". Found by the Edge Case and Blind Hunter reviews (E1, B4). Both files now go into a hidden partial directory that is renamed once both are written ("a failed manifest write leaves no dump directory and blocks no later dump or restore"). "Identical, nothing written" first checks that the newest dump's CSV still matches its sha256 ("an identical table whose newest dump lost its csv writes a new dump and says why").
+3. **A digest that changes without the rows changing.** `row_to_json` over `timestamptz` depends on the session's TimeZone. Each digest sets UTC in its transaction (test/db/restore-explanations.test.ts "the digests do not depend on the session's TimeZone"; Meinich's addition at approval). It also read every live column, so a migration that adds a column would make every older dump roll back on the digest (Blind Hunter, B2). The digest now reads the dump's own header columns ("a dump taken before a column was added restores with the manifest"). The total still equals the 4.3b/4.4 expression ("the total md5 is the old dump script's expression").
+4. **Data access.** The restore writes as `loader`, which holds INSERT and no UPDATE or DELETE on the table, so it cannot change a stored row. A stored key rolls back the whole restore (test/db/restore-explanations.test.ts "a second restore of the same rows fails with 23505"; test/restore-explanations.test.ts "a stored key rolls back and says to run pnpm seed first"). Both commands refuse any host but `localhost` and `127.0.0.1` before connecting (both files, "refuses a host other than localhost and 127.0.0.1 (%s)"). The dump runs read-only (test/db/restore-explanations.test.ts "readExplanations reads as reader in one read-only repeatable-read snapshot, its count the csv's rows"). No grant changed.
+5. **The labelled set.** A missing-company refusal names a count, never an orgnr ("a missing company rolls back with its count, never an orgnr"). Both commands print totals only.
+6. **A test that passed with its guard removed.** "uses the newest dump and names it before connecting" passed with the newest-dump choice reduced to the first directory, because the newest sorted first. Fixed by putting the newest dump in the middle of three (spec Implementation Notes).
+**Caught by:** each guard removed once with its test failing (spec Implementation Notes); the three-layer review (spec Review Triage Log); full verification with the live rows.
+**Outcome:** commits from `be1a70d` on `story/100-restore-explanations`. Once the seed holds explanations, the restore will roll back on keys already seeded. That is deferred to Story 5.5b (`deferred-work.md`).

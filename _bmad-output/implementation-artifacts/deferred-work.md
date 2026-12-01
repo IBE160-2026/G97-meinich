@@ -513,3 +513,12 @@
   owner: Story 5.5b's reading of 30 texts (Epic 4 retrospective, Meinich 2026-12-01).
   summary: Two findings rejected in 4.3a's triage point at 5.5's reading and had no entry: R4, a rank written «{{x.rang}}, blant selskapene», and R8, «ettårig»/«enårig» for a one-off amount. The reading decides whether either becomes a phrase, measured over the stored templates first.
   evidence: spec-4-3a Review Triage Log, rows R4 (line 277) and R8 (line 281).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-100-restore-explanations.md`
+  owner: Story 5.5b, which lifts `WHERE false` (issue #100 checkpoint 1, Meinich 2026-12-01).
+  summary: Once the committed seed holds explanations, a dump taken by `pnpm dump:explanations` before `pnpm seed` holds the same (orgnr, sample) keys as the rows the seed inserts, so `pnpm restore:explanations` rolls back on 23505 for every key already seeded. 5.5b decides whether the restore skips rows identical to the stored ones, or whether the dump is no longer needed once the full run's rows are in the seed.
+  evidence: `scripts/seed-export.ts:151` (`WHERE false`) on `0a713d6`; the restore's 23505 refusal, spec-gh-100 I/O matrix row "key already stored".
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-gh-100-restore-explanations.md`
+  summary: The mapping of a 23503 raised by the COPY itself to `MissingCompanies(undefined)` in `restoreExplanationsInto` (`scripts/restore-explanations.ts`) is tested only through a fake `restore`; deleting it passes the suite.
+  evidence: Review of issue #100, Verification Gap V3: the pre-copy count always throws first in `test/db/restore-explanations.test.ts`, so the branch is reached only by a company deleted between the count and the COPY; a test needs a stub transaction around `copyIn`.

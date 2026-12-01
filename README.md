@@ -210,7 +210,18 @@ pnpm explain --all --max-usd <ceiling>        # the full run (Story 4.3b); print
 pnpm explain --all --retry-failed --max-usd <ceiling>   # also sends failed rows whose analysis, model and prompt are unchanged
 ```
 
-A run refuses before any call when its ceiling over all three attempts is above `--max-usd`. A batch that an interrupted run left uncollected is collected by the next run, so stop it and run it again rather than starting over. Texts refused at their last attempt go to `.local/explain-refused/run-<id>.jsonl`, without an orgnr. The full run's rows stay in the local database: `pnpm seed:export` writes no explanation until Story 5.5, so `pnpm seed` empties the table.
+A run refuses before any call when its ceiling over all three attempts is above `--max-usd`. A batch that an interrupted run left uncollected is collected by the next run, so stop it and run it again rather than starting over. Texts refused at their last attempt go to `.local/explain-refused/run-<id>.jsonl`, without an orgnr. The full run's rows stay in the local database: `pnpm seed:export` writes no explanation until Story 5.5b, so `pnpm seed` empties the table.
+
+**Keeping the explanation rows across `pnpm seed` (issue #100).** The rows stay local until Story 5.5b, and they cost a model run to make, so dump them before a seed load and restore them after. A fresh clone has none and needs none: the restore says so and exits 0.
+
+```sh
+pnpm dump:explanations       # a new .local/explanation-dumps/<UTC time>/ with explanation.csv and manifest.json
+pnpm seed                    # empties register.explanation
+pnpm restore:documents       # the companies' documents first, if you have the dump
+pnpm restore:explanations    # the newest dump, or name a directory
+```
+
+`pnpm dump:explanations` reads the table as `reader` in one read-only transaction and writes counts and md5 per (sample, status) into the manifest, with the CSV's sha256. It refuses an empty table, fewer rows than the newest dump unless `--allow-fewer` is given, and a directory that exists; a table identical to the newest dump writes nothing. `pnpm restore:explanations [dir]` names the dump and its count before it connects, checks the sha256, and inserts the rows as `loader` in one transaction: an orgnr not in `register.company` (it prints the count only) or a key already stored rolls back, and so does a restored digest that differs from the manifest. Both refuse a host other than `localhost` and `127.0.0.1`, print totals only, and never delete or overwrite a row or a file.
 
 **Recovering an empty local database without a new step-1 run.** If the seed matches the latest migration, `pnpm seed` restores the data. If a new migration is already in the tree and the seed has not been re-exported, load the old seed with the old loader on the old schema, then migrate and export:
 

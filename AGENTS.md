@@ -109,7 +109,7 @@ Peer classification is measured as precision and recall against a labelled set, 
 **Full verification, in this order** (Story 5.4; Epic 3 retro, action 5). There is no single script; each step stops the run if it fails.
 1. `pnpm check:pins`, `pnpm check:env`, `pnpm lint`, `pnpm typecheck`.
 2. `pnpm test --maxWorkers=2`.
-3. `pnpm dump:explanations` (after `pnpm db:start` and `pnpm db:roles` if the database is not running), because `pnpm seed` empties `register.explanation`; then `pnpm seed` twice and `pnpm seed:export`, and `git status seed/` shows nothing changed.
+3. `pnpm db:start` and `pnpm db:roles` if the database is not running; then, when `register.explanation` holds rows, `pnpm dump:explanations`, because `pnpm seed` empties the table (it refuses an empty table, and then there is nothing to keep); then `pnpm seed` twice and `pnpm seed:export`, and `git status seed/` shows nothing changed.
 4. `pnpm test:db`, then `pnpm test:ingest`.
 5. `pnpm build`, then `pnpm check:routes`.
 6. E2e with one worker, one project at a time, `synthetic` last: `pnpm test:e2e --project=chromium`, `--project=db-down`, then `--project=synthetic --no-deps`.

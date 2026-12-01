@@ -172,8 +172,10 @@ export async function groupDigests(tx: postgres.TransactionSql, keys?: readonly 
   const from =
     keys === undefined
       ? `register.explanation x`
-      : `register.explanation x join unnest($1::text[], $2::boolean[]) as k(orgnr, sample) on x.orgnr = k.orgnr and x.sample = k.sample`;
-  const params = keys === undefined ? [] : [keys.map((k) => k.orgnr), keys.map((k) => k.sample)];
+      : `register.explanation x join unnest($1::text[], $2::text[]) as k(orgnr, sample) on x.orgnr = k.orgnr and x.sample = k.sample::boolean`;
+  // The samples go as text: postgres.js 3.4.9 sends a boolean array the
+  // server cannot cast to boolean[].
+  const params = keys === undefined ? [] : [keys.map((k) => k.orgnr), keys.map((k) => (k.sample ? 'true' : 'false'))];
   const [total] = await tx.unsafe<Digest[]>(`select ${DIGEST} from ${from}`, params);
   if (total === undefined) throw new Error('groupDigests: the total query returned no row');
   const groups = await tx.unsafe<GroupDigest[]>(

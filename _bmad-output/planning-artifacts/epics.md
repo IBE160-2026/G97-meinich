@@ -57,8 +57,8 @@ PRD ids are kept (FR numbers are stable; out-of-order ids are as in the PRD). St
 - FR-31: One closable-share control (0 to full convergence) live-recomputes four separate amounts (profit uplift, working capital released, operating-asset capital released, implied EV); target is always the favourable quartile; median marked on the control, never the target; no favourable quartile → no amount.
 - FR-32: Implied EV = annual profit uplift × a user-entered EV/EBIT multiple; no default, field starts empty, EV hidden until entered; engine never looks up or suggests a multiple; based on API-sourced `driftsresultat`.
 - FR-69: All visitor state — orgnr, active tab, excluded peers, size-band step, closable share, EV/EBIT multiple — lives in the URL, never the database or browser storage; refresh/bookmark/share reproduces the analysis; no anonymous write to any table. Stage split: holds for every visitor in v1; anonymous-session wording and write into a workspace on registration are stage 2.
-- FR-52: Stored explanation text names the largest kroner gaps and strengths; persistence decided by the engine, never the model; every figure links to its calculation; generated and cached for the default peer group only; an adjusted group hides it with "Forklaringen gjelder standard peer-gruppe. Tilbakestill for å se den." and a reset action; no generation from any request. Stage split: v1 shows stored text (batch or test mode); regeneration for an adjusted group by a signed-in user is stage 2.
-- FR-53: An automated test (never weakened) rejects generated text containing any figure absent from the engine output, or a present figure attached to the wrong figure/company/year/direction; parses Norwegian number formats (space/NBSP/narrow-space thousands, decimal comma, `kr` before/after, `%`); unparseable = fail; runs on stored fixtures in CI without a model key.
+- FR-52: Stored explanation text names the largest kroner gaps and strengths; v1 makes no persistence claim (other-year wording refused under FR-54); every number links to where the analysis shows it with its calculation, except a working-capital total that is not the largest capital gap (a year, words and the note are not links); generated and cached for the default peer group only; no gap and no strength → no text, and the card says so; a text refused at its last attempt is not stored; an adjusted group hides it with "Forklaringen gjelder standard peer-gruppe. Tilbakestill for å se den." and a reset action; no generation from any request. Stage split: v1 shows stored text (batch or test mode); regeneration for an adjusted group by a signed-in user is stage 2.
+- FR-53: An automated test (never weakened) rejects generated text containing any figure absent from the engine output, or a present figure in the wrong place — another company's, year's or dataset's, or not the value of the slot it stands in; every number lies exactly on one slot, and a direction phrase outside its slot or a number word fails; the name before a slot is FR-54's; parses Norwegian number formats (space/NBSP/narrow-space thousands, decimal comma, `kr` before/after, `%`); unparseable = fail; runs on stored fixtures in CI without a model key.
 - FR-54: A recommending/imperative phrase list ("bør", "anbefaler", "må redusere", …) lives in one reviewable file; a hit at generation → regenerate; a hit at seed load → withheld and reported; before publishing the demo seed, 30 random stored explanations are read and recorded in `docs/ai-sessions/`, missed phrasing added to the list.
 - FR-55: The interface reflows to one column down to ~375px; the page body never scrolls horizontally; checked at phone width during development.
 - FR-56: Ratio tables, distribution plots and the peer list scroll horizontally inside their own containers.
@@ -167,10 +167,10 @@ PRD ids are kept (FR numbers are stable; out-of-order ids are as in the PRD). St
 - AD-10: In-memory per-IP counters on `globalThis` in one process; applied at the Next.js proxy for every AD-12 surface incl. RSC payloads and soft navigations; separate budgets for search and analysis in one config module; refusal renders the refusal state; no IP written anywhere; README runs `pnpm start`, not `next dev`.
 - AD-11: Stage-2 user data read/written only with the user's JWT under RLS, never via `reader` or service role; authorisation suite exists before the first feature storing user data.
 - AD-12: v1 surfaces are exactly `GET /`, `/slik-fungerer-peerless`, `/analyse/{orgnr}`, `/analyse/{orgnr}/{fane}` (with RSC payloads) and `GET /api/sok?q=` (identification fields only, max 8, `pg_trgm` over IMMUTABLE `unaccent` wrapper, exact orgnr index, rate-limited); server actions banned; a route-manifest test fails on any unlisted surface.
-- AD-13: Stored explanations store a digest of the wire-encoded default analysis and are shown only when the current engine yields the same digest (else hidden as missing); fingerprints store an input digest, rebuilt every run, CI recomputes them for allow-listed companies; classifications store a description-text digest; one digest function in `src/engine`.
+- AD-13: Stored explanations store a digest of the wire-encoded default analysis and are shown only when the current engine yields the same digest (else hidden as missing; the figure and phrase tests must also pass in the request path); fingerprints store an input digest, rebuilt every run, CI recomputes them for allow-listed companies; classifications store a description-text digest; one digest function in `src/engine`.
 - AD-14: Every `register` amount column is `bigint` øre named `<field>_ore` with a unit comment; step 1 resolves the reporting unit (kr/thousands/millions), converts to øre and stores the unit per filing; contract test runs step 1's writer on fixture 979607008/2025 against a fresh migrated DB with hand-checked øre values.
 - AD-15: Step 1 stores figures as filed (øre, NULL for empty element) with stated totals, never a derived value; per filing: filing year, read date, reporting unit, status (`reconciled`/`failed_reconciliation`/`not_extracted`/`paper`), each check's result; engine types name absence reasons (not in dataset, failed reconciliation, undefined, below floor), each mapped to exactly one EXPERIENCE state.
-- AD-16: Postgres is the only hand-off between batch steps; seed files written only by deterministic `pnpm seed:export`, read only by the loader; manifest records seed-format version, latest migration id, dataset, industry codes fetched (from `seed/coverage.json`), orgnrs with document figures, read-date range, files+checksums; loader refuses mismatches/unlisted/bad checksum, stores manifest in `register.dataset`, checks explanations by FR-53 and digest; `seed/coverage.json` is the one hand-edited seed file (data, not code: adding an industry is one line), the loader writes `register.covered_industry` from it and refuses a code the manifest did not fetch; `measured: true` accepted only with a `report` path in `analysis/output/` and matching `sha256`, else the loader fails loudly and loads nothing; Supabase CLI auto-seed disabled; CI migrates fresh and loads the demo seed on every PR from Story 1.3b.
+- AD-16: Postgres is the only hand-off between batch steps; seed files written only by deterministic `pnpm seed:export`, read only by the loader; manifest records seed-format version, latest migration id, dataset, industry codes fetched (from `seed/coverage.json`), orgnrs with document figures, read-date range, files+checksums; loader refuses mismatches/unlisted/bad checksum, stores manifest in `register.dataset`, checks explanations by FR-53 (with the digest) and FR-54; `seed/coverage.json` is the one hand-edited seed file (data, not code: adding an industry is one line), the loader writes `register.covered_industry` from it and refuses a code the manifest did not fetch; `measured: true` accepted only with a `report` path in `analysis/output/` and matching `sha256`, else the loader fails loudly and loads nothing; Supabase CLI auto-seed disabled; CI migrates fresh and loads the demo seed on every PR from Story 1.3b.
 - AD-17: (Stage 2) `app.purge_withdrawn(orgnr)` SECURITY DEFINER is the only batch path into `app`, executable only by step 1's role, audit-logged; other system writes only through named SECURITY DEFINER functions; tests assert `anon`/`authenticated` cannot call it or insert into `app`.
 - AD-18: Step 1 stamps `read_at timestamptz` per filing, preserved through export/load; filing year from returned `regnskapsperiode`; no clock in the engine (benchmark year from latest filing); dates formatted on the server only, in `Europe/Oslo`; refresh is a manual batch run.
 - AD-19: All env vars server-only; no `NEXT_PUBLIC_` variable in v1 (CI grep fails on any; stage 2 allows exactly the two Supabase URL/anon key); `.env.example` mirrors this; `READER_DATABASE_URL` read only in `src/server/db.ts` (`import 'server-only'`, one postgres.js client); model key only in step 2; ESLint `no-restricted-imports` bans `src/server/**` and `postgres` in `'use client'` modules and `src/engine/**`; role passwords from `.env`, never committed; one structured server logger with no IP/personal data/headers; request-path errors render the lookup-error state, no partial figures.
@@ -396,7 +396,7 @@ FR-69: Epic 1 — URL is the state: the URL module in Story 1.6a, the route in S
 FR-70: Epic 5, 2 — Labelled set, from week 1 (its documents read in Story 2.5d)
 FR-71: Epic 2, 3 — Subject's filing fails reconciliation (engine and header in Epic 2; document rows in Story 3.1b)
 FR-72: Epic 1, 5 — Slik fungerer Peerless: the page and its "Kilder og lisens" section in Story 1.6b; the document-figure paragraph in Story 5.4; the rest in Story 5.6, and the four-layer result in Story 5.3
-FR-73: Epic 1, 5 — Running locally: step-1 ingest in Story 1.3a and the seed path in Story 1.3b; complete in Epic 5 (demo seed 5.4, explanations in the seed 5.5, `pnpm seed:full` and the fresh clone 5.7)
+FR-73: Epic 1, 5 — Running locally: step-1 ingest in Story 1.3a and the seed path in Story 1.3b; complete in Epic 5 (demo seed 5.4, explanations in the seed 5.5a and 5.5b, `pnpm seed:full` and the fresh clone 5.7)
 FR-5, FR-33 to FR-51, FR-63, FR-67: Epic 6 — backlog (stage 2)
 
 ## Epic List
@@ -414,7 +414,7 @@ The full Nøkkeltall og gap table with document figures and their kroner, both d
 **FRs covered:** FR-21, FR-23 (document rows), FR-24 (document rows), FR-26, FR-27 (remaining rows), FR-29 (document figures), FR-30, FR-31, FR-32, FR-60, FR-62 (Verdi tab), FR-64 (the read dates in the provenance drill-downs), FR-71 (document rows)
 
 ### Epic 4: Understand the gaps — the explanation
-Every 62.100 company has a stored explanation marked ✦, generated in batch step 2 and guarded by the FR-53 figure test, the FR-54 phrase list and the input digest; hidden when the peer group is adjusted ("Forklaringen gjelder standard peer-gruppe. Tilbakestill for å se den."), an acceptance criterion moved here from Story 2.8 because the explanation card first exists in this epic.
+Every 62.100 company has, for its default peer group, a stored explanation marked ✦, a failure recorded in step 2's run record, or a counted reason (an empty group or nothing to explain); it is generated in batch step 2 and guarded by the FR-53 figure test, the FR-54 phrase list and the input digest, at generation, at seed load and in the request path; hidden when the peer group is adjusted ("Forklaringen gjelder standard peer-gruppe. Tilbakestill for å se den."), an acceptance criterion moved here from Story 2.8 because the explanation card first exists in this epic.
 **FRs covered:** FR-52, FR-53, FR-54
 
 ### Epic 5: Prove it and make it runnable — measurement, demo seed and About page
@@ -427,7 +427,7 @@ Every stage-2 and stage-3 FR, and the stage-2/3 parts of split FRs, as listed un
 
 ## Delivery order
 
-For sprint planning. Story numbers stay as they are; five stories are split into halves numbered a and b (1.3a/1.3b, 1.5a/1.5b, 1.6a/1.6b, 2.1a/2.1b, 3.1a/3.1b), each half its own issue, branch and PR, built in that order. This section sets the sequence in which they are built.
+For sprint planning. Story numbers stay as they are; some stories are split into halves numbered a and b (among them 1.3a/1.3b, 1.5a/1.5b, 1.6a/1.6b, 2.1a/2.1b, 3.1a/3.1b, 4.3a/4.3b and 5.5a/5.5b), each half its own issue, branch and PR, built in that order. This section sets the sequence in which they are built.
 
 - **Week 1, in parallel, calendar work:** Story 5.1 (the labelled set) and the hand-transcribed OCR reference set (the input to Story 2.3) start in week 1 and run alongside Epic 1. Both are labelling and transcription, not coding, and both must be complete before the story that consumes them starts. The reference set is a seeded random draw from all of 62.100's generated filings (Story 2.3), not from the demo set, so it does not wait for demo companies A and B, which are chosen in Story 5.4.
 - **The OCR reference set has its own issue from week 1** ([#14](https://github.com/IBE160-2026/G97-meinich/issues/14)). It is not a story with a branch and PR of its own, but it is tracked as its own GitHub issue, opened in week 1, so its progress is visible before Story 2.3 starts; Story 2.3 links that issue.
@@ -438,7 +438,7 @@ For sprint planning. Story numbers stay as they are; five stories are split into
   4. Epic 3 (3.1a → 3.1b → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → 3.7 → 3.8)
   5. Story 5.4, the demo seed, directly after Epic 3, so the sensor sees document figures and kroner even if Epic 4 or the rest of Epic 5 slips.
   6. Epic 4 (4.1 → 4.4)
-  7. Story 5.5, the 30-explanation review
+  7. Story 5.5a, the explanation input and the new full run, then Story 5.5b, the 30-explanation review and the seed (split by the Epic 4 retrospective)
   8. Story 5.6, "Slik fungerer Peerless" in full
   9. Story 5.3, embeddings (cut first)
   10. Story 5.7, the final fresh-clone confirmation
@@ -2340,7 +2340,7 @@ So that the decomposition of the margin gap can be verified by hand as every kro
 
 ## Epic 4: Understand the gaps — the explanation
 
-Every 62.100 company has a stored explanation marked ✦, generated in batch step 2 and guarded by the FR-53 figure test, the FR-54 phrase list and the input digest; hidden when the peer group is adjusted ("Forklaringen gjelder standard peer-gruppe. Tilbakestill for å se den."), an acceptance criterion moved here from Story 2.8 because the explanation card first exists in this epic.
+Every 62.100 company has, for its default peer group, a stored explanation marked ✦, a failure recorded in step 2's run record, or a counted reason (an empty group or nothing to explain); it is generated in batch step 2 and guarded by the FR-53 figure test, the FR-54 phrase list and the input digest, at generation, at seed load and in the request path; hidden when the peer group is adjusted ("Forklaringen gjelder standard peer-gruppe. Tilbakestill for å se den."), an acceptance criterion moved here from Story 2.8 because the explanation card first exists in this epic.
 
 ### Story 4.1: Explanations generated in batch
 
@@ -2503,7 +2503,7 @@ So that I understand what the numbers mean without reading every row.
 **When** Oversikt renders
 **Then** the full-width explanation card shows the kicker "Forklaring" with ✦, the text clamped to two lines with "Les mer" expanding in place, and the source line "Skrevet av KI ut fra tall Peerless har regnet ut. Hvert tall finnes i analysen." with the key "✦ KI-generert"
 **And** ✦ is `aria-hidden` and screen readers hear "KI-generert" once for the card; no number in the text carries ✦
-**And** every number in the text is a link to where the analysis shows it with its calculation; a year, a direction or rank word and the note are not links (Story 4.4 spec, decision 5; Meinich, 2026-11-30: Story 3.7's drill-downs exist only for kroner amounts)
+**And** every number in the text is a link to where the analysis shows it with its calculation, except a working-capital total that is not the largest capital gap, which no view shows at full convergence; a year, a direction or rank word and the note are not links (Story 4.4 spec, decision 5; Meinich, 2026-11-30: Story 3.7's drill-downs exist only for kroner amounts)
 
 **Given** a stored explanation whose digest does not match, or no stored explanation
 **When** Oversikt renders
@@ -2691,7 +2691,7 @@ So that the full analysis runs locally without any key, within what the licence 
 
 **Given** the committed demo seed
 **When** `pnpm seed` loads it
-**Then** it holds register data and API figures for every 62.100 company, stored classifications for every AS among them, full document figures for A, B and the allow-listed peers whose documents are read, API figures for C, and stored explanations for every 62.100 default group once Epic 4 and Story 5.5 are done (until then the seed carries none, and the explanation card shows its no-stored-explanation state)
+**Then** it holds register data and API figures for every 62.100 company, stored classifications for every AS among them, full document figures for A, B and the allow-listed peers whose documents are read, API figures for C, and a stored explanation or a recorded reason for every 62.100 default group once Epic 4 and Story 5.5b are done (until then the seed carries none, and the explanation card shows its no-stored-explanation state)
 **And** loading twice leaves the same state, and the CI seed job passes
 
 **Given** the committed demo seed
@@ -2707,32 +2707,72 @@ So that the full analysis runs locally without any key, within what the licence 
 **When** it is opened
 **Then** it states what could go wrong with this change — document figures beyond the declared sample reaching the public repository, and a licence claim the register does not make (AGENTS.md Working style) — and the reasoning is recorded in `docs/ai-log.md`
 
-### Story 5.5: 30 explanations read by a person
+### Story 5.5a: The explanation input and the new full run
+
+As the owner of Peerless,
+I want every change to what the model is sent, and to the rules its text must pass, made before one new full run,
+So that the run is paid for once and the 30 texts Story 5.5b reads are the ones that ship.
+
+**Implements:** FR-52, FR-53, FR-54 (the note and R14), FR-73 (the explanations the demo seed will carry) · **Invariants:** AD-7, AD-9, AD-13 · **UX:** – · **Issue / branch / PR:** one issue, branch `story/5.5a-explanation-input`, one PR (AGENTS.md Git workflow). Split from Story 5.5 by the Epic 4 retrospective (Meinich, 2026-12-01): everything that changes the digest, the prompt or R14 lands before the run, because a change after it forces another run or hides the texts.
+
+**Acceptance Criteria:**
+
+**Given** the `deferred-work.md` entries owned by Story 5.5a (the note, `vare` at 0 %, the rank wording, «bedre enn 100 %», the prompt's pattern, R13's stale rows, `CENTRAL`, `defaultAnalysis` on the page, the abbreviations, and the retrospective's X1)
+**When** the spec's checkpoint is held, before any code
+**Then** each is decided with its counts, totals only: the payloads whose digest changes, the stored templates it affects, and the failed rows it reaches; and each change is classed as a digest change, a prompt-hash change, a phrase-test change or code only
+
+**Given** a payload with the note `mangler.dokument`
+**When** the card shows its text
+**Then** the card places the note itself, the slot is not in what the model is sent, the phrase test still refuses a paraphrase of the note, and the note is never shown twice; the phrase test's change comes with its own known-bad and known-good cases and is not a weakening (Meinich, 2026-12-01: the direction; the decision at the checkpoint with the counts)
+
+**Given** the page and `pnpm explain`
+**When** each builds a company's default analysis
+**Then** both go through one function, or a test holds their digests equal for demo A and B
+
+**Given** run 464's stored batch results
+**When** `CENTRAL` is measured again per payload kind, with no model call
+**Then** `scripts/explain/plan.ts` holds the new figures with a comment naming the run, before the new run's `--plan`
+
+**Given** the current figure and phrase tests
+**When** `pnpm explain --plan` runs
+**Then** it counts the stored explained rows the current checks would withhold (Epic 4 retrospective, X1)
+
+**Given** every digest, prompt and R14 change merged in the branch, and the explanation rows restorable after `pnpm seed` (the issue from Epic 4 retrospective action 4, merged first)
+**When** `pnpm explain --plan --all` prints its ceiling and Meinich says yes to it
+**Then** the full run stores a text, a failure recorded in step 2's run record, or a counted reason for every 62.100 company's default peer group, and no stored text fails the figure test or the phrase test
+**And** the abbreviations before an upper-cased slot are counted over the new templates, totals only, and the rule is changed if any is found
+
+**Given** the finished run
+**When** Story 5.5b starts
+**Then** no change to the prompt, the slot texts or R14 is left for it; one would make every stored row stale or change its digest
+
+### Story 5.5b: 30 explanations read by a person, and the seed
 
 As the owner of Peerless,
 I want a sample of stored explanations read by a person before they are published,
 So that recommending phrasing the list missed is caught and added.
 
-**Implements:** FR-54, FR-73 (stored explanations in the demo seed) · **Invariants:** AD-7, AD-9, AD-13, AD-16 · **UX:** – · **Issue / branch / PR:** one issue, branch `story/5.5-explanation-review`, one PR (AGENTS.md Git workflow)
+**Implements:** FR-54, FR-73 (stored explanations in the demo seed) · **Invariants:** AD-7, AD-9, AD-13, AD-16 · **UX:** – · **Issue / branch / PR:** one issue, branch `story/5.5b-explanation-review`, one PR (AGENTS.md Git workflow). Split from Story 5.5 by the Epic 4 retrospective (Meinich, 2026-12-01); it reads the texts of Story 5.5a's run, the last before the seed.
 
 **Acceptance Criteria:**
 
-**Given** the stored explanations for the demo seed
+**Given** the stored explanations of Story 5.5a's full run
 **When** the review is done, before they are committed to the demo seed
 **Then** 30 are drawn at random (the seed of the draw recorded) and read by a person
 
 **Given** the review
 **When** it is recorded
-**Then** the result is in `docs/ai-sessions/`: which texts were read, any recommending or otherwise problematic phrasing, and what was done about it
+**Then** the result is in `docs/ai-sessions/`: which texts were read, any recommending or otherwise problematic phrasing, whether the texts add anything a fixed template would not, and what was done about it
 
-**Given** recommending phrasing the list missed
+**Given** recommending phrasing the list missed, or a finding in the `deferred-work.md` entries owned by Story 5.5b
 **When** it is found
-**Then** it is added to the phrase list file, the explanations are regenerated or withheld under Story 4.3a's rules, and the 30 texts pass the phrase test afterwards
+**Then** it is measured over every stored template before it is added to the phrase list file, the texts it hits are regenerated under the same prompt or withheld under Story 4.3a's rules, and the 30 texts pass the phrase test afterwards
 
 **Given** the finished review
 **When** `pnpm seed:export` runs
-**Then** it writes the stored explanations into the committed demo seed, and every 62.100 default group has one, or a failure recorded in step 2's run record
-**And** `pnpm seed` loads them with the FR-53 figure test, the FR-54 phrase check and the digest check all passing, and the CI seed job is green
+**Then** it writes the stored explanations into the committed demo seed, never a `sample` row, and every 62.100 default group has one, a failure recorded in step 2's run record, or a counted reason
+**And** `pnpm seed` loads them with the FR-53 figure test, the FR-54 phrase check and the digest check all passing, refuses a `sample` row, and does not insert a row whose analysis names nothing; an export and a load give the same rows back
+**And** the time `pnpm seed` takes with the explanations is measured and stated for Story 5.7, and the CI seed job is green
 
 ### Story 5.6: "Slik fungerer Peerless" in full
 

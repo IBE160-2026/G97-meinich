@@ -2,7 +2,7 @@
 title: 'Issue #100: Restore the explanation rows after pnpm seed'
 type: 'chore'
 created: '2026-12-01'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: '0a713d694e164da213eda14223f6e338482a0331'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -124,12 +124,12 @@ D = `test/dump-explanations.test.ts`, R = `test/restore-explanations.test.ts`, D
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `scripts/explanation-dump-format.ts` -- the manifest type, the reader and parser of `manifest.json`, `groupDigests(tx, keys?)` (the md5 SQL), and `newestDump(root)` -- shared by both commands.
-- [ ] `scripts/dump-explanations.ts` + `test/dump-explanations.test.ts` -- the dump with injected deps; its guards D1–D6.
-- [ ] `scripts/restore-explanations.ts` + `test/restore-explanations.test.ts` -- the restore with injected deps; `restoreExplanationsInto(tx, dump)`, which counts missing companies, copies and checks the digests.
-- [ ] `test/db/restore-explanations.test.ts` -- the DB rows of the matrix.
-- [ ] `package.json` -- `dump:explanations`, `restore:explanations`.
-- [ ] `AGENTS.md`, `README.md` -- decision 7.
+- [x] `scripts/explanation-dump-format.ts` -- the manifest type, the reader and parser of `manifest.json`, `groupDigests(tx, keys?)` (the md5 SQL), and `newestDump(root)` -- shared by both commands.
+- [x] `scripts/dump-explanations.ts` + `test/dump-explanations.test.ts` -- the dump with injected deps; its guards D1–D6.
+- [x] `scripts/restore-explanations.ts` + `test/restore-explanations.test.ts` -- the restore with injected deps; `restoreExplanationsInto(tx, dump)`, which counts missing companies, copies and checks the digests.
+- [x] `test/db/restore-explanations.test.ts` -- the DB rows of the matrix.
+- [x] `package.json` -- `dump:explanations`, `restore:explanations`.
+- [x] `AGENTS.md`, `README.md` -- decision 7.
 - [ ] Verification and the guard-removal report in Implementation Notes.
 
 **Acceptance Criteria:**
@@ -141,6 +141,58 @@ D = `test/dump-explanations.test.ts`, R = `test/restore-explanations.test.ts`, D
 
 - Reserve copy before any change, taken 2026-12-01 with `.local/scratch-4.4/explanation-run-dump.mts` into `.local/explanation-reserve-100/`. It holds explanation 4 612 rows, md5 `6e19c00fffebe8ec33351cfef22e34ae`, and explain_batch 8 rows, md5 `e90a423e8147f47cc92817ac44b2aa0c`. Both are identical to `.local/explanation-run-4.4/manifest.json`.
 - Live split, read as owner: not sample, 4 257 explained and 316 failed; sample, 38 explained and 1 failed.
+
+### Implementation report (implementation subagent, 2026-12-01)
+
+Commits on `story/100-restore-explanations`, not pushed: `be1a70d` (format module), `e040bc9` (dump and its tests), `2c58a95` (restore and its tests), `f936f6d` (database tests; `groupDigests` fix), `d6369be` (package.json), `ef2a35f` (AGENTS.md, README), `804d3fd` (review fix to the newest-dump test), then this report.
+
+**Not run, by Meinich's rules for this task:** `pnpm seed`, `seed:export`, `restore:documents`, `db:reset`, `pnpm dump:explanations` and `pnpm restore:explanations` against the live database, e2e, and `pnpm explain --plan --all`. The first two acceptance criteria (the live dump's 4 612 rows and md5, full verification with the plan counts) are the main session's.
+
+**What was run:**
+- `pnpm check:pins`, `check:env`, `lint`, `typecheck`: clean.
+- `pnpm test --maxWorkers=2`: 122 files, 2 776 tests passed.
+- `pnpm test:db`: 260 passed, 1 failed: `test/db/derive.test.ts` "rebuilds exactly the rows the table held" (`{ rows: 1419, differing: 2537 }` against `{ rows: 2537, differing: 0 }`). Nothing on this branch touches `scripts/derive.ts`, `src/` or that test (`git diff 0a713d6 --stat -- src scripts/derive.ts test/db/derive.test.ts` is empty); the local database holds the step-7 state (documents restored), not the state after step 3's `pnpm seed` that step 4 runs against. Left for the main session's full verification.
+- Read only, as `reader` in `dumpTransaction` (`.local/scratch-100/live-digests.mts`, `live-keys.mts`; no file or row written): `groupDigests` over the live table, with the session's TimeZone set to `Europe/Oslo` first, gives 4 612 rows and total md5 `6e19c00fffebe8ec33351cfef22e34ae`, the reserve's; groups not sample explained 4 257 `f5c0f4d4a131bab661efb3a9c68b06b8`, failed 316 `69e74d3ce6879057e8fe1cb24730f0c4`, sample explained 38 `69ee7fcad947e81d691cb80f7ed482ad`, failed 1 `c527048cb72624a2d2e88353b184d573`. `copyExplanationsOut` gives 3 462 483 bytes with 12 header columns; `csvKeys` reads 4 612 keys from it, and `groupDigests` over those keys gives the same total md5. The live table was read as owner after `pnpm test:db`: still 4 612 rows, md5 `6e19c00f…`.
+
+**Guard removal** (`.local/scratch-100/guards.py`: each guard replaced in turn, its named test run, the file restored). Every row failed its named test, after one fix:
+
+| Guard removed | Failing test |
+|---|---|
+| empty table (`if (false) throw`) | D "refuses an empty table, even with --allow-fewer" |
+| fewer rows | D "refuses fewer rows than the newest dump" |
+| `&& !allowFewer` | D "--allow-fewer writes the smaller dump" |
+| identical md5 | D "an identical table writes no new dump" |
+| an unreadable manifest skipped instead of refused | D "refuses when a manifest under the root cannot be read" |
+| `mkdir(dir, true)` | D "never writes into an existing directory" |
+| `local()` on READER_DATABASE_URL | D "refuses a host other than localhost and 127.0.0.1" (3 cases) |
+| manifest written with `groups: []` | D "writes explanation.csv and manifest.json and prints totals only" |
+| `read only` dropped from the dump's `begin` | DB "the dump reads as reader in a read-only transaction" (`ro: 'off'`) |
+| separator `E','` in the digest | DB "the total md5 is the old dump script's expression" (md5 `cc06136f…` against `8d25e73d…`) |
+| `SET LOCAL TimeZone = 'UTC'` in `groupDigests` | DB "the digests do not depend on the session's TimeZone" |
+| fresh-clone early exit | R "a fresh clone has no dump: exit 0, nothing opened" |
+| named-directory check | R "a named directory that is missing exits 1" |
+| newest by `at` → the first directory | R "uses the newest dump and names it before connecting" (**passed at first**, see below) |
+| the "using" line before connecting | R "uses the newest dump…", R "prints count and md5 per group and the total" |
+| sha256 check | R "refuses a csv whose sha256 differs from the manifest" |
+| `assertLocal` on LOADER_DATABASE_URL | R "refuses a host other than localhost and 127.0.0.1" (3 cases), R "the CLI refuses a remote host and exits 1" |
+| the MissingCompanies message | R "a missing company rolls back with its count, never an orgnr", R "a foreign-key failure from the copy…" |
+| the missing-company count before the copy | DB "counts the dump's orgnrs missing from register.company" |
+| the 23505 message | R "a stored key rolls back and says to run pnpm seed first" |
+| the DigestMismatch message | R "a digest mismatch exits 1" |
+| the digest comparison in `restoreExplanationsInto` | DB "rows that differ from the manifest roll back" |
+| the printed group lines | R "prints count and md5 per group and the total" |
+
+- **A guard that first passed with it removed:** "uses the newest dump" passed with `newestDump` reduced to the first directory, because the test's newest manifest sat in the directory that sorts first. Fixed in `804d3fd`: three dumps, the newest in the middle; the first-name and the last-name variants now both fail.
+- DB "a second restore of the same rows fails with 23505" has no code guard to remove: the 23505 is the primary key's. The code that acts on it is the R row above.
+
+**Changes the spec did not ask for, each with why:**
+- The dump's transaction is `isolation level repeatable read read only`, not only read only: the digests and the COPY are two statements, and under read committed a write between them would give a manifest that does not describe its CSV (the restore would then roll back on the digest). `scripts/seed-export.ts` uses the same mode.
+- A directory under the root without `manifest.json` refuses both commands, as an unreadable manifest does: it is an incomplete dump (the CSV is written before the manifest), and skipping it could let an older dump look newest. Nothing is deleted; the message says to inspect it.
+- `groupDigests` sends the keys' `sample` values as text and casts them in SQL: with a boolean array, postgres.js 3.4.9 failed with "cannot cast type boolean to boolean[]" (first run of the DB tests).
+- A 23503 from the copy prints "Some orgnr in the dump are not in register.company; …", the same message with "Some" in place of the count.
+- `parseManifest` also refuses a manifest whose groups do not sum to its total, an `at` that is not UTC, and a malformed md5 or sha256.
+- AGENTS.md step 7 is written as three sub-bullets (restore:documents, restore:explanations, explain --plan --all) so the plan is its own line inside step 7 (decision 6); the "Things not to do" rule now names `pnpm dump:explanations` for the dump.
+- The `assertLocal` message reads "restores only into a local database" for the dump too, since `assertLocal` is imported unchanged.
 
 ## Spec Change Log
 

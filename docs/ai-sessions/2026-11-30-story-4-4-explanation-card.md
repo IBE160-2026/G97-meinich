@@ -87,8 +87,26 @@ The 4 612 explanation rows were dumped before `pnpm seed` and put back after `re
 
 ## Open
 
-- **The human review of PR #99** on GitHub, with line comments.
-- **Merge,** after green CI.
+None: the review and the merge are in the Merge section below.
+
+## Merge
+
+- **CI:** green on `142caf3` (run 46515032157). The run on `73863d7` was cancelled when the next push started a new one.
+- **Review:** the review session posted it on `142caf3`, with five line comments: https://github.com/IBE160-2026/G97-meinich/pull/99#pullrequestreview-6137693786.
+  - P1: the page repeats `defaultAnalysis`;
+  - P2: `warn` for the failed rows (R12);
+  - P3: the abbreviation count for a new prompt (R13);
+  - P4: more than one full-run row answers 500;
+  - P5: the e2e's oracle is `fillTemplate`.
+
+  Meinich merged with no change. P1 and P3 go to Story 5.5, in the spec's Review Triage Log and in `deferred-work.md`, added by the review session after the merge. P2, P4 and P5 were acknowledged.
+- **Checked by the review session before merge:**
+  - `EXPLANATION_SQL`, the one-row `register.dataset` (`CHECK (id = 1)`) and `loadExplanation`'s guard;
+  - the card's states against decisions 3 and 4, and that no check, digest or stored text reads `fillTemplate`;
+  - the closed `reason` field and the links through `AnalysisLink`;
+  - `register.explanation` (4 612 rows, as the manifest in `.local/explanation-run-4.3b/`), `run.explain_batch` (8) and run.step2 id 528;
+  - the e2e guards on fresh builds, the payload growth and the credits.
+- **Merged:** PR #99 by Meinich, 2026-12-01 18:43 UTC, as `46d31ef`. Issue #98 is closed. The spec is `done`, and Story 4.4 is `done` in `sprint-status.yaml`.
 
 ## Links
 

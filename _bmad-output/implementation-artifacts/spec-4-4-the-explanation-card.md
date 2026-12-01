@@ -2,7 +2,7 @@
 title: 'Story 4.4: The explanation card'
 type: 'feature'
 created: '2026-11-30'
-status: 'in-review'
+status: 'done'
 baseline_commit: '886ef3a48582c8527ccf2f92f4d3f1bd3e01cddf'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -322,6 +322,19 @@ Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG)
 | R20 | EC | A same-tab fragment whose target is missing fails silently | maybe-false, low if true: the payload's profit gap and rank-1 capital gap come from the same `margin.gap` and `largestCapitalGap` as the hero's and the capital card's drill-downs; the e2e covers both on the synthetic subject | reject |
 | R21 | BH | The card does not date its text (`generated_at`) | false as a defect: no FR or UX rule asks for it | reject |
 | R22 | BH | The synthetic row's placeholder prompt hash and model id | false: the card never reads either; AD-13's digest and the two tests are the gate | reject |
+
+
+### Review of PR #99 (review session, 2026-12-01)
+
+Posted on `142caf3` by Meinich, with CI green (run 46515032157): https://github.com/IBE160-2026/G97-meinich/pull/99#pullrequestreview-6137693786. Five line comments, each the review session's. Meinich merged with no change. P1 and P3 go to `deferred-work.md` with owner Story 5.5; P2, P4 and P5 need no change. P2 and P3 repeat R12 and R13 above, which the review session had not read when it wrote them.
+
+| # | Finding | Route |
+|---|---|---|
+| P1 | `analysis-page.tsx:186`: `explanationShown` repeats the second half of `defaultAnalysis` (`shownGroup` with no `ekskl`, the `analysisCount` check, `explanationAnalysis`) on the group from `groupAt(DEFAULT_BAND)`; if one changes without the other, every text is withheld as `digest_mismatch`, and no unit test holds the two equal | Story 5.5, before it changes the payload (deferred-work.md) |
+| P2 | `explanation-card.ts:185`: the 316 failed rows log `warn` `not_explained` on every Oversikt view, an expected state that can drown a real `digest_mismatch` | acknowledged; no change: R12, the frozen matrix row asks for it |
+| P3 | `template.ts:129`: the abbreviation count (0 of 3 958) holds for today's templates; a new prompt could write «ca.» or «bl.a.» before a slot | Story 5.5: count again over its new run's templates (deferred-work.md); R13 stands for today's rows |
+| P4 | `server/analysis.ts:418`: more than one full-run row now answers 500 instead of showing a sample text | acknowledged; no change |
+| P5 | `synthetic-documents.spec.ts:1076`: the e2e's expected text is `fillTemplate`, the card's own `fillParts`, so the upper case is held by `fill.test.ts`'s literal cases | acknowledged; no change |
 
 ## Design Notes
 

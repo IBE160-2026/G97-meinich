@@ -134,9 +134,11 @@ describe('restore, no dump', () => {
 
 describe('restore, choosing the dump', () => {
   it('uses the newest dump and names it before connecting', async () => {
-    // The newer `at` sits in the directory that sorts first.
+    // The latest `at` sits in the directory that sorts neither first nor
+    // last, so neither the first nor the last name is the newest.
+    dump('20261129T000000Z', '2026-11-30T09:00:00.000Z', { count: 2 });
     dump('20261130T000000Z', '2026-12-01T09:00:00.000Z', { count: 3 });
-    dump('20261201T000000Z', '2026-11-30T09:00:00.000Z', { count: 2 });
+    dump('20261201T000000Z', '2026-11-29T09:00:00.000Z', { count: 1 });
     const f = fake();
     expect(await restoreExplanations([], f.deps)).toBe(0);
     const using = `out restore: using ${path.join(DUMP_ROOT, '20261130T000000Z')} (3 rows, dumped at 2026-12-01T09:00:00.000Z)`;

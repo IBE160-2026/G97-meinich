@@ -3,7 +3,7 @@
 **Date:** 2026-11-29
 **Tool:** Claude Code (Opus 5.5), the BMAD session with `bmad-build`, an implementation subagent, and three review subagents (Blind Hunter, Edge Case Hunter, Verification Gap)
 **Story / issue:** #95, Story 4.3b (FR-52, FR-54)
-**Result:** commits from `22c6b66` on `story/4.3b-full-explanation-run` (not pushed); spec `_bmad-output/implementation-artifacts/spec-4-3b-the-full-explanation-run.md`
+**Result:** commits from `22c6b66` on `story/4.3b-full-explanation-run`, PR #97 (https://github.com/IBE160-2026/G97-meinich/pull/97), merged as `962d043`; spec `_bmad-output/implementation-artifacts/spec-4-3b-the-full-explanation-run.md`
 
 ## Goal
 
@@ -34,11 +34,11 @@ Meinich's prompts are kept verbatim in `docs/ai-prompts.md` by the review sessio
 
 ## What came back, and what was done with it
 
-**Checkpoint 1, corrections to the starting prompt:** found by the BMAD session in the review session's starting prompt, confirmed by the review session:
-- **Run 252** had 17 refusals, not 18 (run.step2 id 252: 34 sent, 17 stored). Written in #95.
+**Checkpoint 1, corrections:** found by the BMAD session, confirmed by the review session. Only the capital gaps were in the review session's starting prompt (corrected by the Epic 4 retrospective, 2026-12-01):
+- **Run 252** had 17 refusals, not 18 (run.step2 id 252: 34 sent, 17 stored). Written in #95. The 18 was not in the starting prompt, which only pointed to #95's comment of 2026-11-28T23:23; that comment and spec-4-3a:263 (`d819bca`) were written by the 4.3a BMAD session.
 - **Capital gaps:** there are never four, because `capitalGapOrder` slices at three.
 - **`deferred-work.md:284`** still named Story 4.3 for the full run.
-- **The central estimate in the code** was off in both directions: input 17.36 M estimated against 15.5 M measured, output 1.14 M against 4.66 M.
+- **The central estimate in the code** (`CENTRAL`, not the prompt's measured figures, which were right) was off in both directions: input 17.36 M estimated against 15.5 M measured, output 1.14 M against 4.66 M.
 
 **Measured without a model call:**
 - `{{antall}}`/`{{aar}}` over 131 templates of runs 234–252 (#95 comment 7257328072);

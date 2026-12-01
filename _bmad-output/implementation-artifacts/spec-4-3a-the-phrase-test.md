@@ -267,7 +267,7 @@ context:
 
 ### Review of the diff from `ad804bd` (2026-11-29)
 
-Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG). The BMAD session checked each finding against the code before its verdict. VG found no verification gap.
+Three layers: Blind Hunter (BH), Edge Case Hunter (EC) and Verification Gap (VG). The BMAD session checked each finding against the code before its verdict. VG's one finding is R1, which BH also raised (the header said VG found none; corrected by the Epic 4 retrospective, 2026-12-01).
 
 | # | Layer | Finding | Verdict | Route |
 |---|---|---|---|---|

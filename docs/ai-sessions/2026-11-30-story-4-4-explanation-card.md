@@ -40,7 +40,7 @@ Meinich's prompts are kept verbatim in `docs/ai-prompts.md` by the review sessio
 
 ## What came back, and what was done with it
 
-**Checkpoint 1, corrections to the starting prompt:** found by the BMAD session in Meinich's starting prompt, and confirmed by the review session.
+**Checkpoint 1, corrections to the starting prompt:** found by the BMAD session in the starting prompt, which the review session drafted and Meinich sent, and confirmed by the review session (credit corrected by the Epic 4 retrospective, 2026-12-01).
 - `deferred-work.md` had a sixth open entry owned by 4.4, at line 232 (`AiMark`, `Mark`, `peers.ai`), which the prompt did not list. Line 404 names 4.4 but is owned by 5.5.
 - Every count in the prompt was right: 4 257 explained, 316 failed, 3 951 templates with the note, runs 464 and 486.
 

@@ -42,7 +42,7 @@ const NUMBER_TEXT = [
 const VALUES = ['wholePercent', 'wholeKroner', 'shownPercent', 'shownPercentFine', 'shownDays', 'shownTurnover'] as const satisfies readonly Export[];
 
 /** Exports that write text with no number. */
-const NO_NUMBER = ['formatKommune', 'lowerFirst'] as const satisfies readonly Export[];
+const NO_NUMBER = ['formatKommune', 'lowerFirst', 'upperFirst'] as const satisfies readonly Export[];
 
 type NumberText = (typeof NUMBER_TEXT)[number];
 

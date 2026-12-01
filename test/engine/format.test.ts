@@ -23,6 +23,7 @@ import {
   formatTurnover,
   formatWholePercent,
   lowerFirst,
+  upperFirst,
   formatFactor,
   shownDays,
   shownPercent,
@@ -164,6 +165,16 @@ describe('lowerFirst', () => {
     expect(lowerFirst('Dataprogrammeringstjenester')).toBe('dataprogrammeringstjenester');
     expect(lowerFirst('Ærlig Drift')).toBe('ærlig Drift');
     expect(lowerFirst('')).toBe('');
+  });
+});
+
+describe('upperFirst', () => {
+  it('upper-cases the first letter only', () => {
+    expect(upperFirst('under medianen')).toBe('Under medianen');
+    expect(upperFirst('øvre del av Drift')).toBe('Øvre del av Drift');
+    expect(upperFirst('Over medianen')).toBe('Over medianen');
+    expect(upperFirst('2025')).toBe('2025');
+    expect(upperFirst('')).toBe('');
   });
 });
 

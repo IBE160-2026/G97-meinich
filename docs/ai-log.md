@@ -16,10 +16,10 @@ Routine work that went as expected is not logged.
 
 | Tag | Entries |
 |---|---|
-| auth | 44 |
+| auth | 45 |
 | money | 39 |
 | parsing | 22 |
-| llm-boundary | 13 |
+| llm-boundary | 14 |
 | scope | 18 |
 | docs | 36 |
 
@@ -1302,3 +1302,17 @@ Each fails with its rule removed (session file, "R14").
 6. **The labelled set.** A full run's refused texts would be readable beside their orgnr. `--all` prints no text, and the file holds `{reason, attempt, template}` with no orgnr and none of a labelled-set company (test/explain/run.test.ts "a full run prints no text and writes refused templates without orgnr, never a labelled one"); in run 464, 252 were written and 64 counted only.
 **Caught by:** each guard removed once with its test failing (spec Implementation Notes); the three-layer review (spec Review Triage Log, R1–R21); the BMAD session's reading of the confirmation texts; the review session's check of run records 463 and 464.
 **Outcome:** commits from `22c6b66` on `story/4.3b-full-explanation-run`. The 316 failed rows stay failed (Meinich); 239 of them lack only the fixed note, deferred to Story 4.4 (`deferred-work.md`).
+
+### 2026-11-30 — Story 4.4: the explanation card, and a text shown beside figures it was not built from
+**Tags:** llm-boundary, auth
+**Tool:** Claude Code (Opus 5.5): the BMAD session with `bmad-build`, an implementation subagent and three review subagents
+**Asked:** Show the stored explanation on Oversikt (FR-52; AD-7, AD-13): only the full-run row, only beside the default peer group, only when it still matches the engine's output, with each number a link to where the page shows it, and no model call.
+**Got:** `lookupExplanation` (`not sample`, with the loaded dataset's tag), `explanationCard` (the figure test and then the phrase test in the request path), the card with `AiMark`, "Les mer" and its states, the fragment links, and the synthetic subject's hand-written row in e2e.
+**Problem:** what could go wrong, and what did:
+1. **A text beside figures it was not built from.** A text written for another engine output, dataset, filing year or group would be read as describing the page. The request path checks the stored row against the default analysis computed now: the digest, the dataset and the year through `figureTest`, then `phraseTest`. A refused row shows the no-text sentence and logs its reason without an orgnr (test/analysis/explanation-card.test.ts "a digest mismatch is withheld and logged", "a refused row is withheld with its reason: the phrase test"). On an adjusted group no text is shown (e2e/synthetic-documents.spec.ts "an adjusted group hides the text").
+2. **A sample text in place of the full run's.** The key `(orgnr, sample)` allows two rows. The read filters `not sample` and refuses more than one row. The second guard was added because the first test passed with the filter removed: the key's order returned the full-run row first (test/db/explanation-read.test.ts "a sample row never replaces the full-run row").
+3. **A silent fallback on a failed read.** A `catch` returning null would show "ingen lagret forklaring" with status 200 on a database error. The read throws a fixed message before the Suspense boundary and logs only the class and SQLSTATE. Found by the Verification Gap review, R1 (test/analysis/failed-read.test.ts "a failed explanation read (Story 4.4)").
+4. **Guards checked on a stale build.** The implementation subagent's mutation script rebuilt after each mutation but not after restoring it, so some e2e guard runs used a build with another guard still removed. It reported this itself during the review fixes. The unit and database guards are unaffected; the e2e guard re-run is in the session file.
+5. **Data access.** The card reads as `reader` through `readerSql()`, with no client passed from `src/app` or `src/components` (test/request-path-client.test.ts "the request path's own reads call each without a client"). No slot id, template or digest reaches the client (e2e/synthetic-documents.spec.ts "no template or slot id reaches the client").
+**Caught by:** each guard removed once with its test failing (spec Implementation Notes); the three-layer review (spec Review Triage Log, R1–R22); the checkpoint's measurement over every default analysis (4 257 of 4 257 digests match and pass both tests).
+**Outcome:** commits from `2cc3e25` on `story/4.4-explanation-card`. The note `{{mangler.dokument}}` and `vare` at 0 % go to Story 5.5 (decisions 1 and 2).

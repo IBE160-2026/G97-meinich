@@ -1,10 +1,12 @@
 'use client';
 
 // Focus after a client-side navigation (EXPERIENCE.md "Status messages and
-// focus"): a tab change moves focus to the panel's h2, any other route
-// change to the element the URL's hash names (focusable with tabIndex -1),
-// or else to the page's h1. Mounted once in the root layout, so it sees every
-// pathname change; the first render (a full page load) focuses nothing.
+// focus"): a tab change moves focus to the element the URL's hash names
+// (Story 4.4: a number in the explanation links to a Nøkkeltall row), else
+// to the panel's h2; any other route change to the element the hash names
+// (focusable with tabIndex -1), or else to the page's h1. Mounted once in
+// the root layout, so it sees every pathname change; the first render (a
+// full page load) focuses nothing.
 //
 // It keeps the previous pathname in a ref and parses both with the URL
 // module: the same orgnr with another tab is a tab change. The target may not
@@ -33,6 +35,17 @@ function isTabChange(from: string, to: string): boolean {
   );
 }
 
+/**
+ * The displayed element a fragment names: the element with that id, or one
+ * carrying it as `data-fragment` (a Nøkkeltall row heading, which both the
+ * desktop and the phone table carry, one hidden at each width). An element
+ * that is not displayed is never focused.
+ */
+export function fragmentTarget(fragment: string): HTMLElement | null {
+  const named = [document.getElementById(fragment), ...document.querySelectorAll<HTMLElement>(`[data-fragment="${CSS.escape(fragment)}"]`)];
+  return named.find((element): element is HTMLElement => element !== null && element.getClientRects().length > 0) ?? null;
+}
+
 /** The element the URL's hash names (the footer's "#kilder"), if there is one. */
 function hashTarget(): HTMLElement | null {
   const hash = window.location.hash.slice(1);
@@ -43,7 +56,7 @@ function hashTarget(): HTMLElement | null {
   } catch {
     // A malformed escape names no element we render.
   }
-  return document.getElementById(id);
+  return fragmentTarget(id);
 }
 
 function target(tabChange: boolean): HTMLElement | null {
@@ -52,8 +65,8 @@ function target(tabChange: boolean): HTMLElement | null {
   // loading state and one main is left, so focus never lands on the old page.
   if (document.querySelector('main[aria-busy="true"]') !== null) return null;
   if (document.querySelectorAll('main').length > 1) return null;
-  if (tabChange) return document.getElementById(PANEL_HEADING_ID);
   const hash = hashTarget();
+  if (tabChange) return hash ?? document.getElementById(PANEL_HEADING_ID);
   if (hash !== null) return hash;
   return document.querySelector<HTMLElement>('main h1');
 }

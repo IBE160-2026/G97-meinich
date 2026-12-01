@@ -68,7 +68,7 @@ describe('PeerFunnel', () => {
     expect(html).not.toContain('funnel-flagged');
     expect(text(html)).not.toContain(nb['peers.funnel.flagged'].replace('{n}', '2'));
     expect(html).not.toContain(GLYPH);
-    expect(html).not.toContain(nb['peers.ai']);
+    expect(html).not.toContain(nb['explanation.card.aiKey']);
   });
 
   it('is an ordered list named by its visible heading', () => {

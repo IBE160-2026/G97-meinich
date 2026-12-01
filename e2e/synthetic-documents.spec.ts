@@ -9,6 +9,12 @@
 // figures here (an oracle independent of the page's view builder), one
 // exclusion takes every document row below the floor, and the page carries
 // no document field and no document line in øre.
+//
+// Story 4.4: the subject also has a hand-written stored explanation
+// (SYNTHETIC_EXPLANATION), checked here by the figure test and the phrase
+// test before it is committed, so Oversikt shows the explanation card's
+// text: its links, its clamp, its marks, its adjusted state and the reset
+// from it.
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import {
@@ -27,12 +33,22 @@ import { assemblePeerGroup, V1_FUNNEL, type FunnelSubject } from '../src/engine/
 import { expectNoDocumentFields, expectWireSet } from './payload.ts';
 import {
   SYNTHETIC_DOCUMENTS,
+  SYNTHETIC_EXPLANATION,
   SYNTHETIC_WATERFALL,
   insertSyntheticDocuments,
+  insertSyntheticExplanation,
   removeSyntheticDocuments,
   syntheticDocumentCompanies,
+  syntheticDocumentsAnalysis,
+  syntheticExplanationRow,
+  type SyntheticAnalysis,
   type SyntheticDocumentCompany,
 } from './synthetic.ts';
+import { EXPLANATION_HEADING_ID, PANEL_HEADING_ID } from '../src/analysis/view.ts';
+import { figureTest } from '../src/explanation/figure-test.ts';
+import { phraseTest } from '../src/explanation/phrase-test.ts';
+import { fillTemplate } from '../src/explanation/template.ts';
+import { fromWire } from '../src/engine/wire.ts';
 import { benchmarkApiFigures, benchmarkDocumentFigures, largestCapitalGap, workingCapitalReleased } from '../src/engine/benchmark.ts';
 import { medianStep, shareLineIsApproximate } from '../src/engine/closable.ts';
 import { Decimal } from '../src/engine/decimal.ts';
@@ -64,8 +80,16 @@ const base = `/analyse/${subject.orgnr}`;
 
 test.describe.configure({ mode: 'serial' });
 
+let explained: SyntheticAnalysis | null = null;
+
 test.beforeAll(async () => {
   await insertSyntheticDocuments();
+  // Story 4.4 (decision 7): the hand-written explanation passes both tests against the subject's default analysis first.
+  explained = await syntheticDocumentsAnalysis();
+  const row = syntheticExplanationRow(explained);
+  expect(figureTest(row, explained.analysis, explained.dataset)).toEqual({ kind: 'pass' });
+  expect(phraseTest(row, explained.analysis)).toEqual({ kind: 'pass' });
+  await insertSyntheticExplanation(row);
 });
 
 test.afterAll(async () => {
@@ -998,4 +1022,233 @@ test('waterfall drill-downs: focus, several open, phone', async ({ page }) => {
     }
     await noSidewaysScroll(page);
   }
+});
+
+test.describe('the explanation card (Story 4.4)', () => {
+  const GLYPH = '✦';
+  const card = (page: Page) => rendered(page).getByTestId('card-explanation');
+  const text = (page: Page) => card(page).getByTestId('explanation-text');
+  const more = (page: Page) => card(page).getByTestId('explanation-more');
+  const links = (page: Page) => text(page).getByRole('link');
+  const oversikt = `${base}/oversikt`;
+  /** The first synthetic peer, which an adjusted URL excludes. */
+  const firstPeer = (): string => {
+    const orgnr = peers[0]?.orgnr;
+    if (orgnr === undefined) throw new Error('SYNTHETIC_DOCUMENTS has no peers');
+    return orgnr;
+  };
+
+  /** The subject's default analysis, computed in beforeAll. */
+  function analysis(): SyntheticAnalysis['analysis'] {
+    if (explained === null) throw new Error('beforeAll computed no analysis');
+    return explained.analysis;
+  }
+  const slotText = (id: string): string => {
+    const slot = analysis().slots.find((candidate) => candidate.id === id);
+    if (slot === undefined) throw new Error(`the analysis has no slot ${id}`);
+    return slot.text;
+  };
+
+  /**
+   * Decision 5's table for this text, written by hand in the text's order: each number's slot, the URL its
+   * link opens and the element it focuses there. The working-capital total (rank 2) and every word slot are
+   * not links.
+   */
+  const row = (figure: string) => (page: Page) => rendered(page).locator(`[data-fragment="kf-${figure}"]:visible`);
+  const LINKS: readonly (readonly [string, RegExp, (page: Page) => Locator])[] = [
+    ['driftsmargin.egen', /\/nokkeltall#kf-driftsmargin$/, row('driftsmargin')],
+    ['driftsmargin.median', /\/nokkeltall#kf-driftsmargin$/, row('driftsmargin')],
+    ['antall', /\/peers$/, (page) => page.locator(`#${PANEL_HEADING_ID}`)],
+    ['driftsmargin.plassering', /\/nokkeltall#kf-driftsmargin$/, row('driftsmargin')],
+    ['driftsmargin.beste', /\/nokkeltall#kf-driftsmargin$/, row('driftsmargin')],
+    ['driftsmargin.gap', /\/oversikt#hero-prov-trigger$/, (page) => page.locator('#hero-prov-trigger')],
+    ['oml.egen', /\/nokkeltall#kf-oml$/, row('oml')],
+    ['oml.gap', /\/oversikt#card-capital-prov-trigger$/, (page) => page.locator('#card-capital-prov-trigger')],
+    ['kfd.gap', /\/nokkeltall#kf-kfd$/, row('kfd')],
+  ];
+
+  test('the explanation card shows the stored text', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.goto(oversikt);
+    await expect(card(page)).toHaveAttribute('data-state', 'shown');
+    await expect(card(page).getByRole('heading', { level: 3 })).toHaveText(`${GLYPH}${nb['explanation.card.kicker']}`);
+    // The text the template and the engine's slots give; clamped to two lines.
+    await expect(text(page)).toHaveText(fillTemplate(SYNTHETIC_EXPLANATION.template, analysis().slots));
+    await expect(text(page)).toHaveCSS('-webkit-line-clamp', '2');
+    await expect(more(page)).toHaveText(nb['explanation.card.more']);
+    await expect(more(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(card(page).locator('[data-card="source"]')).toHaveText(`${GLYPH}${nb['explanation.card.aiKey']} ${nb['explanation.card.source']}`);
+  });
+
+  test('✦ is hidden and KI-generert is read once', async ({ page }) => {
+    await page.goto(oversikt);
+    const marks = card(page).getByTestId('ai-mark');
+    await expect(marks).toHaveCount(2);
+    await expect(marks.nth(0)).toHaveAttribute('aria-hidden', 'true');
+    await expect(marks.nth(1)).toHaveAttribute('aria-hidden', 'true');
+    // No ✦ on a number or inside a link.
+    await expect(links(page)).toHaveCount(LINKS.length);
+    await expect(text(page).getByTestId('ai-mark')).toHaveCount(0);
+    await expect(links(page).filter({ hasText: GLYPH })).toHaveCount(0);
+    // What a screen reader is given: the accessibility tree, which leaves out aria-hidden.
+    await expect.poll(async () => (await card(page).ariaSnapshot()).split(nb['explanation.card.aiKey']).length - 1).toBe(1);
+    await expect.poll(async () => (await card(page).ariaSnapshot()).includes(GLYPH)).toBe(false);
+  });
+
+  test('Les mer expands in place', async ({ page }) => {
+    await page.goto(oversikt);
+    await expect(more(page)).toHaveAttribute('aria-controls', /.+/);
+    await expect.poll(async () => {
+      const box = await more(page).boundingBox();
+      return box !== null && box.width >= 24 && box.height >= 24;
+    }).toBe(true);
+    await more(page).click();
+    await expect(more(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(text(page)).toHaveCSS('-webkit-line-clamp', 'none');
+    await expect(more(page)).toBeFocused();
+    await expect(more(page)).toHaveText(nb['explanation.card.less']);
+    // A second click collapses it back.
+    await more(page).click();
+    await expect(more(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(text(page)).toHaveCSS('-webkit-line-clamp', '2');
+    await expect(more(page)).toHaveText(nb['explanation.card.more']);
+  });
+
+  test('focus in the text expands it', async ({ page }) => {
+    await page.goto(oversikt);
+    await expect(more(page)).toHaveAttribute('aria-expanded', 'false');
+    await links(page).last().focus();
+    await expect(more(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(text(page)).toHaveCSS('-webkit-line-clamp', 'none');
+    await expect(links(page).last()).toBeInViewport();
+  });
+
+  for (const width of [1200, 320]) {
+    test(`tabbing through the clamped card never focuses a hidden link (${width} px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(oversikt);
+      await expect(more(page)).toHaveAttribute('aria-expanded', 'false');
+      await card(page).getByRole('heading', { level: 3 }).focus();
+      await expect(links(page)).toHaveCount(LINKS.length);
+      for (let i = 0; i < LINKS.length; i += 1) {
+        await page.keyboard.press('Tab');
+        const link = links(page).nth(i);
+        await expect(link).toBeFocused();
+        // Expanded before the link is painted: never focused while the clamp hides it.
+        await expect(more(page)).toHaveAttribute('aria-expanded', 'true');
+        await expect(text(page)).toHaveCSS('-webkit-line-clamp', 'none');
+        await expect(link).toBeInViewport();
+      }
+      await page.keyboard.press('Tab');
+      await expect(more(page)).toBeFocused();
+      await expect(more(page)).toBeInViewport();
+      await noSidewaysScroll(page);
+    });
+
+    test(`each figure link reaches its target (${width} px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(oversikt);
+      await expect(links(page)).toHaveCount(LINKS.length);
+      // The working-capital total (rank 2) is no link: no row shows it at full convergence.
+      await expect(text(page)).toContainText(slotText('arbeidskapital.gap'));
+      await expect(links(page).filter({ hasText: slotText('arbeidskapital.gap') })).toHaveCount(0);
+      for (const [index, [id, url, target]] of LINKS.entries()) {
+        await page.goto(oversikt);
+        const link = links(page).nth(index);
+        await expect(link, id).toHaveText(slotText(id));
+        await link.focus();
+        await page.keyboard.press('Enter');
+        await expect(page, id).toHaveURL(url);
+        await expect(target(page), id).toBeFocused();
+        await expect(target(page), id).toBeInViewport();
+        await expect(target(page), id).toHaveCSS('outline-style', 'solid');
+        // Focus only: no drill-down is opened.
+        await expect(page.locator('[data-provenance-trigger][aria-expanded="true"]'), id).toHaveCount(0);
+      }
+    });
+  }
+
+  test('a click on a same-tab figure link focuses its trigger and opens nothing', async ({ page }) => {
+    const sameTab = LINKS.filter(([id]) => id === 'driftsmargin.gap' || id === 'oml.gap');
+    expect(sameTab).toHaveLength(2);
+    for (const [id, url, target] of sameTab) {
+      await page.goto(oversikt);
+      const index = LINKS.findIndex(([candidate]) => candidate === id);
+      // A pointer reaches a link below the clamp after "Les mer", as a reader would.
+      await more(page).click();
+      await expect(more(page)).toHaveAttribute('aria-expanded', 'true');
+      await links(page).nth(index).click();
+      await expect(page, id).toHaveURL(url);
+      await expect(target(page), id).toBeFocused();
+      await expect(target(page), id).toBeInViewport();
+      await expect(page.locator('[data-provenance-trigger][aria-expanded="true"]'), id).toHaveCount(0);
+    }
+  });
+
+  test('an adjusted group hides the text', async ({ page }) => {
+    const peer = firstPeer();
+    await page.goto(`${oversikt}?ekskl=${peer}`);
+    await expect(card(page)).toHaveAttribute('data-state', 'adjusted');
+    await expect(card(page).locator('[data-card="empty"]')).toHaveText(
+      nb['explanation.card.adjusted'].replace('{tilbakestill}', nb['explanation.card.reset']),
+    );
+    await expect(card(page).getByRole('link', { name: nb['explanation.card.reset'] })).toBeVisible();
+    await expect(card(page).getByTestId('explanation-text')).toHaveCount(0);
+    await expect(card(page).getByTestId('ai-mark')).toHaveCount(0);
+  });
+
+  test('Tilbakestill keeps share and multiple and focuses the heading', async ({ page }) => {
+    const peer = firstPeer();
+    await page.goto(`${oversikt}?ekskl=${peer}&band=1&andel=75&multippel=6.5`);
+    const reset = card(page).getByRole('link', { name: nb['explanation.card.reset'] });
+    await reset.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${oversikt}\\?andel=75&multippel=6\\.5$`));
+    await expect(card(page)).toHaveAttribute('data-state', 'shown');
+    await expect(page.locator(`#${EXPLANATION_HEADING_ID}`)).toBeFocused();
+    const count = analysis().slots.find((slot) => slot.id === 'antall')?.value ?? null;
+    if (count === null) throw new Error('the analysis has no count');
+    await expect(page.getByTestId('peer-change-status')).toHaveText(
+      nb['peers.announce.reset'].replace('{n}', formatCount(fromWire(count).toNumber())),
+    );
+  });
+
+  test('the card at 375 and 320 px', async ({ page }) => {
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(oversikt);
+      await expect(card(page)).toHaveAttribute('data-state', 'shown');
+      // Full width: the same width as the hero, in one column.
+      await expect(async () => {
+        const box = await card(page).boundingBox();
+        const hero = await rendered(page).getByTestId('hero').boundingBox();
+        if (box === null || hero === null) throw new Error('the card or the hero is not rendered');
+        expect(Math.abs(box.width - hero.width), `${width}`).toBeLessThan(1);
+        expect(box.x + box.width, `${width}`).toBeLessThanOrEqual(width);
+      }).toPass();
+      await noSidewaysScroll(page);
+      await more(page).click();
+      await expect(more(page)).toHaveAttribute('aria-expanded', 'true');
+      await noSidewaysScroll(page);
+    }
+  });
+
+  test('no template or slot id reaches the client', async ({ request }) => {
+    const ids = analysis()
+      .slots.map((slot) => slot.id)
+      .filter((id) => id.includes('.'));
+    expect(ids).not.toHaveLength(0);
+    const html = await (await request.get(oversikt)).text();
+    const payload = await (await request.get(oversikt, { headers: { RSC: '1' } })).text();
+    for (const [label, body] of [
+      ['html', html],
+      ['rsc', payload],
+    ] as const) {
+      // The page carries the text: the scan reads a page that shows it.
+      expect(body, label).toContain(nb['explanation.card.source']);
+      expect(body.includes('{{'), label).toBe(false);
+      expect(body.includes(analysis().digest), label).toBe(false);
+      expect(ids.filter((id) => body.includes(id)), label).toEqual([]);
+    }
+  });
 });

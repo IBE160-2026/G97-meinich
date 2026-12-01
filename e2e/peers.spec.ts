@@ -264,7 +264,7 @@ async function expectNoModelMarks(page: Page, orgnr: string): Promise<void> {
   await companyShown(page, company(orgnr).navn ?? '');
   const main = rendered(page);
   await expect(main.getByTestId('ai-mark')).toHaveCount(0);
-  for (const text of [GLYPH, nb['peers.col.basis'], nb['peers.col.flag'], nb['peers.flag'], nb['peers.ai']]) {
+  for (const text of [GLYPH, nb['peers.col.basis'], nb['peers.col.flag'], nb['peers.flag'], nb['explanation.card.aiKey']]) {
     await expect(main).not.toContainText(text);
   }
 }

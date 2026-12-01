@@ -232,10 +232,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-2-layer-by-layer-measurement.md`
   summary: Owned by Story 4.4 (the explanation card). `AiMark` (`src/components/analysis/ai-mark.tsx`), `Mark` in `peer-card.tsx` and `peers.ai` in `src/messages/nb.json` are unused in v1: since Story 5.2 the Peers tab draws no ✦, no match basis, no flag and no legend. The explanation card, which carries ✦ (EXPERIENCE "AI marking", UX-DR14), either renders them or removes them.
   evidence: Story 5.2 review (triage row 10, Blind Hunter and Edge Case Hunter). Meinich kept them for Epic 3's explanation when approving the Peers copy (2026-11-15).
+  resolved: Story 4.4 (spec-4-4-the-explanation-card.md, decision 9): the explanation card renders `AiMark` in its kicker and before the visible «KI-generert» of its source line; `Mark` and `AI_GLYPH` moved into `ai-mark.tsx`, the unused `spoken` branch is removed, and `peers.ai`'s text is `explanation.card.aiKey` (e2e/synthetic-documents.spec.ts "✦ is hidden and KI-generert is read once").
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-2-layer-by-layer-measurement.md`
   summary: Owned by PRD question 26 (measure stages 4 and 5 again, project stage 2). With both signals off (`V1_FUNNEL`), the funnel never renders `peers.funnel.stage4`, `peers.funnel.stage5` or `peers.funnel.flagged`, and no page renders `peers.basis.*`, `peers.flag`, `peers.col.basis` or `peers.col.flag`. `matchBasis` and the funnel's `flagged` output are called only by tests, the measurement and e2e. Turning a signal back on renders them again, because the funnel already follows the options. If question 26 closes without that, remove them.
   evidence: Story 5.2 review (triage row 10). Kept so a later stage can measure again without rebuilding (Spec Change Log, 2026-11-15).
+  note: Since Story 4.4 `AiMark` speaks nothing (its `spoken` branch and `Mark`'s screen-reader text are removed; decision 9). Turning a signal back on, where a basis and a flag would share a cell, needs a spoken marker again (UX-DR33's «once per cell»), with a test.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-the-margin-waterfall.md`
   summary: Owned by Story 3.5 (Verdi). `workingCapitalReleased` in `src/engine/benchmark.ts` gives a total only when both receivable days (9) and payable days (10) are amounts (Story 3.3, decision 7: "none unless both exist"). A part that is a strength (at or beyond beste fjerdedel) clears the floor but has no amount, so the total is `none` there too, though `docs/key-figures.md` ties the total to both parts clearing the floor. Story 3.5 decides whether a strength counts as 0 in the total or leaves it out, and changes the function and its test ("cluster 2: working capital released is (9) + (10) only, none without both") with it.
@@ -279,6 +281,7 @@
   owner: Story 4.4 (the explanation card) (Meinich, 2026-11-27).
   summary: `register.explanation` has a `sample` column, like `register.classification`, and a sample run (Story 4.1's 20 companies) leaves sample rows in the local database. The card's read must select only `not sample`, with a test that fails when the condition is removed, so the local page never shows a sample text. The same gap in the classification reads is the entry above about `SUBJECT_SQL` and `CANDIDATES_SQL`.
   evidence: Story 4.1 checkpoint, Meinich's answer on the deferred entry about `SUBJECT_SQL` and `CANDIDATES_SQL` (2026-11-27). No effect in the seed: the export writes no explanation row before the full run.
+  resolved: Story 4.4 (spec-4-4-the-explanation-card.md): `loadExplanation` in `src/server/analysis.ts` reads `where … and not e.sample` and throws on more than one row (test/db/explanation-read.test.ts "the card reads only not sample", "a sample row never replaces the full-run row"; each fails with the condition removed).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
   owner: Story 5.5, which writes the stored explanations into the committed demo seed (epics.md Story 5.5, "it writes the stored explanations into the committed demo seed"); the full run is Story 4.3b's (epics.md AD-7) (Meinich, 2026-11-27, after the review's R25).
@@ -286,9 +289,10 @@
   evidence: Story 4.1 decision 1 (run order ii+, Meinich 2026-11-27): the sample rows are never exported, and nothing is in the seed before 4.2 and 4.3 guard it.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
-  owner: Story 4.4 (the explanation card) (Meinich, 2026-11-27).
+  owner: Story 5.5, decided before its new run (Story 4.4 checkpoint 1, decision 1, Meinich 2026-11-30).
   summary: Is a cost-of-goods share of 0 % at a consultancy a strength? Under the rule of Største styrke (`atOrBeyondBest`, `NEVER_STRENGTH` in `src/analysis/oversikt-cards.ts`), `vare` is a strength whenever the subject is at or beyond the best quartile, and 0 % always is. Story 4.1 keeps `NEVER_STRENGTH` unchanged, so the explanation says what the page says. Decide whether `vare` at 0 % is named as a strength on the page and in the card, or added to `NEVER_STRENGTH`, with a test that fails with the guard removed.
   evidence: Story 4.1 checkpoint, local database as `reader`, 2026-11-27, totals only: `vare` is a strength for 62 of the 8 356 62.100 AS with a filing, 45 of them at exactly 0 %. Only the 331 with document figures in the manifest can have it, and 329 of those have a peer group.
+  moved: Story 4.4 leaves `NEVER_STRENGTH` unchanged. Measured at its checkpoint over every default analysis, totals only: with `vare` in `NEVER_STRENGTH`, 49 analyses get a new digest, 47 stored explained texts would be hidden until a new run and 2 failed rows get a new digest; none is in the labelled set and none becomes `nothing_to_explain` (`spec-4-4-the-explanation-card.md`, Design Notes). 5.5 runs the text again anyway, so the rule changes there once, with its test.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
   owner: Story 4.3 (the phrase test), before the full run (Meinich, 2026-11-27).
@@ -329,6 +333,7 @@
   owner: Story 4.4 (the explanation card) (Meinich, 2026-11-27; spec Review Triage Log row 14).
   summary: A sentence that begins with a slot starts in lower case when the slot's text does («bedre enn 68 % i driftsmargin …», «under medianen er driftsmarginen …»). It is solved where the card fills the template, not in the prompt: a slot at the start of the text or after `.`, `!` or `?` gets its first letter upper-cased. `src/engine/format.ts` has `lowerFirst` (used by `src/analysis/verdi-view.ts`) but no upper-casing counterpart, so 4.4 adds one beside it, with a test that fails on «bedre enn» at a sentence start.
   evidence: Sample runs 185 and 193 (local database, 2026-11-27): in run 193, three of the 9 stored texts begin with a slot, one of them in lower case. Totals only.
+  resolved: Story 4.4 (spec-4-4-the-explanation-card.md): `upperFirst` in `src/engine/format.ts` beside `lowerFirst`, and `fillParts` in `src/explanation/template.ts` upper-cases a slot at the text's start or after «.», «!» or «?» when the card fills the template; the slot's own text and the digest are unchanged (test/explanation/fill.test.ts "upper-cases «bedre enn» at a sentence start, not mid-sentence"; test/engine/format.test.ts "upperFirst").
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-explanations-generated-in-batch.md`
   owner: the phrase faults, Story 4.3a (resolved below); the refused rows across runs, Story 4.3b (issue #95), with R13 and P3 (Meinich, 2026-11-28, Story 4.3 split at its checkpoint).
@@ -466,9 +471,10 @@
   evidence: Confirmation run 460 (run.step2 id 460, local database, 2026-11-29): one of the 19 stored texts of the same 20. The texts are in `.local/` only. Totals only.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3b-the-full-explanation-run.md`
-  owner: Story 4.4, and Story 5.5 if 4.4 changes the rule (Meinich, 2026-11-29, after the full run).
+  owner: Story 5.5 (Story 4.4 checkpoint 1, decision 2, Meinich 2026-11-30).
   summary: The note is written by the model although it is fixed text. 239 of the full run's 316 failed rows failed only on `required_slot_missing` for `{{mangler.dokument}}`, the note: each a payload with a note and no capital gap, the note left out at all three attempts. The note is a fixed text, so by "rules before model" the card can place it itself, deterministically, and R14 can stop requiring it in the template. 4.4 decides this; if it does, 5.5 runs the text again with the new prompt.
   evidence: Full run, run.step2 id 464 (local database, 2026-11-29): `failure_reasons.required_slot_missing` 239, every one lacking the note, counted over the third batch's results with no model call; 3 951 of the 4 257 explained rows use the note. R14 in `phraseTest` (`src/explanation/phrase-test.ts`). Totals only.
+  moved: Story 4.4 decided option B: the card's placement of the note, R14's change and the new prompt go to 5.5 together. With `phraseTest` in the request path, a template without the note can never be shown, so placing the note in the card now would reach no row; the 239 have no stored template and get a text only from 5.5's new run. Measured at 4.4's checkpoint (totals only): 4 313 payloads hold a note, all 3 951 explained templates whose payload has one hold the slot exactly once, and 303 of the 316 failed rows have a note and no capital gap (`spec-4-4-the-explanation-card.md`, Design Notes).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3b-the-full-explanation-run.md`
   owner: Story 5.5, before its run with a new prompt (review of PR #97, Review Triage Log P3; Meinich merged with no change, 2026-11-30).
@@ -476,6 +482,7 @@
   evidence: run.step2 id 464 (local database, 2026-11-29): 20 247 945 tokens in and 2 503 766 out over 5 678 requests (attempts 4 573, 685 and 420); PR #97 review, https://github.com/IBE160-2026/G97-meinich/pull/97#pullrequestreview-6117213923.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3b-the-full-explanation-run.md`
-  owner: Story 4.4, with the note's entry above (review of PR #97, Review Triage Log P4).
+  owner: Story 5.5, with the note's entry above (Story 4.4 checkpoint 1, decision 2, Meinich 2026-11-30; review of PR #97, Review Triage Log P4).
   summary: If 4.4 lets the card place the note `{mangler.dokument}` itself and R14 stops requiring it, that is a change to the phrase test, made with its own known-bad and known-good cases, and the card then always shows the note when the payload has one. Dropping the requirement without the card placing the note would be a weakening of the phrase test.
   evidence: `src/explanation/phrase-test.ts` (R14), `scripts/explain/request.ts:66` on `d2bca63`; PR #97 review, https://github.com/IBE160-2026/G97-meinich/pull/97#pullrequestreview-6117213923.
+  moved: Story 4.4 (decision 2, option B) leaves R14 unchanged and the card does not place the note. With `phraseTest` in the request path (decision 6), a template without the note can never be shown, so placing it in the card in 4.4 would be a branch no row reaches. 5.5 makes the card's placement, R14's change and the new prompt together, each with its known-bad and known-good cases.

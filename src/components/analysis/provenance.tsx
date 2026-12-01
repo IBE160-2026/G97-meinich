@@ -20,6 +20,7 @@
 // module formats nothing.
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import { t } from '@/messages';
+import { bodyId, headingId, triggerId } from './provenance-ids';
 
 /** What can happen to a drill-down: the trigger toggles it; "Lukk" and Esc close it. */
 export type ProvenanceEvent = 'toggle' | 'close' | 'escape';
@@ -90,9 +91,7 @@ function useOpen(id: string): boolean {
   );
 }
 
-export const triggerId = (id: string) => `${id}-trigger`;
-export const bodyId = (id: string) => `${id}-body`;
-export const headingId = (id: string) => `${id}-heading`;
+export { bodyId, headingId, triggerId };
 
 export function ProvenanceTrigger({ id }: { readonly id: string }) {
   const open = useOpen(id);

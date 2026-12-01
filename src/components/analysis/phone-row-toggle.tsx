@@ -9,6 +9,7 @@ import { useState, type ReactNode } from 'react';
 
 export function PhoneRowToggle({
   expansionId,
+  fragment,
   label,
   cells,
   expansion,
@@ -16,6 +17,11 @@ export function PhoneRowToggle({
 }: {
   /** The expansion row's id, unique on the page. */
   readonly expansionId: string;
+  /**
+   * The row's URL fragment (`rowFragment`, Story 4.4): the row heading
+   * carries it and takes focus from a link to it (`tabIndex -1`).
+   */
+  readonly fragment?: string;
   readonly label: ReactNode;
   /** The row's other cells (own value, gap in kroner). */
   readonly cells: ReactNode;
@@ -28,7 +34,12 @@ export function PhoneRowToggle({
   return (
     <>
       <tr className={open ? '' : 'border-b border-divider'}>
-        <th scope="row" className={`py-2 pr-3 text-left align-top font-normal ${indent ? 'pl-4' : ''}`}>
+        <th
+          scope="row"
+          tabIndex={fragment === undefined ? undefined : -1}
+          data-fragment={fragment}
+          className={`py-2 pr-3 text-left align-top font-normal ${indent ? 'pl-4' : ''}`}
+        >
           <button
             type="button"
             aria-expanded={open}

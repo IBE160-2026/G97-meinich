@@ -33,6 +33,13 @@
 // the server, from the subject's own filing and the shown group's
 // benchmarks (src/analysis/provenance.ts), and reach the page as rendered
 // steps: the table's four gap cells, the hero, the capital card and Verdi.
+//
+// Story 4.4: on Oversikt the stored explanation is read before the Suspense
+// boundary, like the subject and the candidates, and checked against the
+// default analysis computed from the standard group (band 0, no `ekskl`)
+// of the one candidate read, also when the URL shows another group
+// (src/analysis/explanation-card.ts). Only the card's view, text and link
+// targets, reaches the page.
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -58,6 +65,9 @@ import {
   waterfallProvenance,
   type ProvenanceSubject,
 } from '@/analysis/provenance';
+import { explanationCardView, type ExplanationCardView } from '@/analysis/explanation-card';
+import { explanationAnalysis } from '@/analysis/explanation-payload';
+import { isStandardGroup } from '@/analysis/peer-change';
 import { driftsmarginComparison, shownGroup, type ShownGroup as ShownGroupOf } from '@/analysis/shown-group';
 import { bandFactors, bandSteps } from '@/analysis/size-band';
 import { AnalysisUrlProvider } from '@/components/analysis/analysis-url';
@@ -80,7 +90,7 @@ import { assemblePeerGroup, V1_FUNNEL, type PeerGroup } from '@/engine/peers';
 import { failureKind, log } from '@/logger';
 import { t } from '@/messages';
 import { industryAtSentenceStart, industryInSentence, joinList } from '@/messages/industry';
-import { lookupCandidates, lookupSubject, type Candidate } from '@/server/analysis';
+import { lookupCandidates, lookupExplanation, lookupSubject, type Candidate } from '@/server/analysis';
 import { coveredIndustries } from '@/server/search';
 import { DEFAULT_BAND, parseSegments, serialize, type AnalysisState, type Band } from '@/url/analysis-state';
 
@@ -155,7 +165,26 @@ async function resolve(segments: Segments, searchParams: SearchParams) {
     at === null || parsed.kind !== 'analysis' || filing === null
       ? null
       : shownGroup(at.group, parsed.state.ekskl, filing);
-  return { parsed, subject, group, view: analysisView(subject, parsed, search) };
+  // The standard group (band 0), which the explanation is checked against whatever the URL shows.
+  const standardGroup = () => groupAt(DEFAULT_BAND)?.group ?? null;
+  return { parsed, subject, group, standardGroup, view: analysisView(subject, parsed, search) };
+}
+
+/**
+ * The explanation card's view (Story 4.4): the stored full-run row, checked
+ * against the default analysis, the standard group's, as `defaultAnalysis`
+ * computes it (`shownGroup` with no `ekskl`, then `explanationAnalysis`); an
+ * empty standard group has none. A covered subject always has a filing and a
+ * group; one without would be a bug, so it throws. A failed read throws
+ * before the Suspense boundary (lookupExplanation), so it answers 500.
+ */
+async function explanationShown(subject: Subject, state: AnalysisState, standard: PeerGroup<Candidate> | null): Promise<ExplanationCardView> {
+  const filing = subject.filing;
+  if (filing === null || standard === null) throw new TypeError('explanationShown: a covered subject without a filing or a group');
+  const stored = await lookupExplanation(subject.orgnr);
+  const shown = shownGroup(standard, [], filing);
+  const analysis = shown.analysisCount === 0 ? null : explanationAnalysis(subject.orgnr, shown, filing.documentBasis.kind);
+  return explanationCardView({ stored, analysis, adjusted: !isStandardGroup(state) });
 }
 
 export async function analysisMetadata(segments: Segments, searchParams: SearchParams): Promise<Metadata> {
@@ -253,13 +282,17 @@ function Covered({
   state,
   view,
   group,
+  explanation,
 }: {
   readonly subject: Subject;
   readonly state: AnalysisState;
   readonly view: AnalysisView;
   readonly group: ShownGroup;
+  /** The explanation card's view on Oversikt; null on every other tab. */
+  readonly explanation: ExplanationCardView | null;
 }) {
   if (view.fane === null) return null;
+  if ((view.fane === 'oversikt') !== (explanation !== null)) throw new Error('the explanation is read for Oversikt and only there');
   const peers = view.fane === 'peers' ? peersShown(subject, group, state) : null;
   const href = serialize(state);
   const hasMedianStep = medianStep(group.benchmark.driftsmargin.comparison).kind === 'exists';
@@ -280,7 +313,7 @@ function Covered({
         </h2>
         <PeerChangeAlert />
         <PendingBody>
-          {view.fane === 'oversikt' ? (
+          {view.fane === 'oversikt' && explanation !== null ? (
             <Oversikt
               group={group}
               subject={oversiktSubject(subject)}
@@ -288,6 +321,7 @@ function Covered({
                 hero: profitProvenance(drillDown, group.benchmark.driftsmargin),
                 capital: largestCapitalProvenance(drillDown, group.documentBenchmark),
               }}
+              explanation={explanation}
             />
           ) : null}
           {peers !== null ? (
@@ -358,15 +392,17 @@ export async function AnalysisPage({
   readonly segments: Segments;
   readonly searchParams: SearchParams;
 }) {
-  const { parsed, subject, group, view } = await resolve(segments, searchParams);
+  const { parsed, subject, group, standardGroup, view } = await resolve(segments, searchParams);
   // The layout has already answered 404 for both; this keeps the types honest.
   if (parsed.kind !== 'analysis' || subject === null) notFound();
   if (view.redirect !== null) redirect(view.redirect);
   // Read before the Suspense boundary, like the subject and the candidates.
   const coverage = view.state === 'uncovered' ? await uncoveredCoverage() : '';
+  const explanation =
+    view.state === 'covered' && view.fane === 'oversikt' ? await explanationShown(subject, parsed.state, standardGroup()) : null;
   return (
     <Suspense fallback={<AnalysisLoading />}>
-      <AnalysisBody subject={subject} state={parsed.state} view={view} group={group} coverage={coverage} />
+      <AnalysisBody subject={subject} state={parsed.state} view={view} group={group} coverage={coverage} explanation={explanation} />
     </Suspense>
   );
 }
@@ -377,6 +413,7 @@ function AnalysisBody({
   view,
   group,
   coverage,
+  explanation,
 }: {
   readonly subject: Subject;
   readonly state: AnalysisState;
@@ -384,6 +421,8 @@ function AnalysisBody({
   readonly group: ShownGroup | null;
   /** The covered industries, for the uncovered statement; "" in every other state. */
   readonly coverage: string;
+  /** The explanation card's view on a covered Oversikt; null otherwise. */
+  readonly explanation: ExplanationCardView | null;
 }) {
   const coveredGroup = view.state === 'covered' ? group : null;
 
@@ -395,7 +434,9 @@ function AnalysisBody({
         widened={coveredGroup !== null && state.band !== DEFAULT_BAND}
       />
       <SettingsNotice show={view.notice} median={view.medianNotice} />
-      {coveredGroup !== null ? <Covered subject={subject} state={state} view={view} group={coveredGroup} /> : null}
+      {coveredGroup !== null ? (
+        <Covered subject={subject} state={state} view={view} group={coveredGroup} explanation={explanation} />
+      ) : null}
       {view.state === 'uncovered' ? (
         <OwnFigures
           subject={subject}

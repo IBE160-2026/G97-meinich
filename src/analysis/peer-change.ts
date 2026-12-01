@@ -30,7 +30,8 @@ export type PeerChange =
   | { readonly kind: 'exclude'; readonly orgnr: string; readonly navn: string }
   | { readonly kind: 'restore'; readonly orgnr: string; readonly navn: string }
   | { readonly kind: 'band'; readonly band: Band }
-  | { readonly kind: 'reset' };
+  /** `focus`: where focus goes after the reset; the explanation card's heading when reset from there (Story 4.4). */
+  | { readonly kind: 'reset'; readonly focus?: 'explanation' };
 
 /** What a committed page reports: its canonical URL, the peers in its analysis, and its band's label ("0,33–3×"). */
 export type PeerCommit = { readonly href: string; readonly count: number; readonly bandLabel: string };

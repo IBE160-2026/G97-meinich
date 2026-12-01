@@ -66,7 +66,15 @@ export function PeerAction({
   );
 }
 
-export function PeerChangeLink({ change, children }: { readonly change: PeerChange; readonly children: ReactNode }) {
+export function PeerChangeLink({
+  change,
+  children,
+  testId,
+}: {
+  readonly change: PeerChange;
+  readonly children: ReactNode;
+  readonly testId?: string;
+}) {
   const peerChange = usePeerChange();
   // The URL of this change, for a click without JavaScript.
   const href = useAnalysisUrl().hrefFor({ change });
@@ -76,7 +84,7 @@ export function PeerChangeLink({ change, children }: { readonly change: PeerChan
     peerChange.change(change);
   };
   return (
-    <a href={href} onClick={onClick} className="inline-flex min-h-11 items-center md:min-h-6">
+    <a href={href} onClick={onClick} className="inline-flex min-h-11 items-center md:min-h-6" data-testid={testId}>
       {children}
     </a>
   );

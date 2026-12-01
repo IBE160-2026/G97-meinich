@@ -511,3 +511,43 @@ test.describe('the rest of Oversikt (Story 3.4)', () => {
     });
   });
 });
+
+// Story 4.4: no company in the committed seed has a stored explanation (the export writes none until Story 5.5),
+// so demo A's card reads the no-text sentence, with and without an adjusted group. The shown text, its links and
+// the reset are in e2e/synthetic-documents.spec.ts, whose synthetic subject has one.
+test.describe('the explanation card without a stored text (Story 4.4)', () => {
+  const card = (page: Page) => rendered(page).getByTestId('card-explanation');
+  const orgnrA = (): string => {
+    if (A.orgnr === undefined) throw new Error('the seed has no demo A');
+    return A.orgnr;
+  };
+
+  test('demo A: the no-text sentence, no ✦, last in the grid across its width', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/analyse/${orgnrA()}/oversikt`);
+    await expect(card(page)).toHaveAttribute('data-state', 'none');
+    await expect(card(page).getByRole('heading', { level: 3 })).toHaveText(nb['explanation.card.kicker']);
+    await expect(card(page).locator('[data-card="empty"]')).toHaveText(nb['explanation.card.noText']);
+    await expect(card(page).getByTestId('ai-mark')).toHaveCount(0);
+    await expect(card(page).getByRole('link')).toHaveCount(0);
+    // The grid's last card, across all twelve columns: as wide as the hero and the beeswarm together.
+    await expect(rendered(page).getByTestId('oversikt').locator(':scope > *').last()).toHaveAttribute('data-testid', 'card-explanation');
+    await expect(async () => {
+      const box = await card(page).boundingBox();
+      const hero = await rendered(page).getByTestId('hero').boundingBox();
+      const plot = await rendered(page).getByTestId('beeswarm').boundingBox();
+      if (box === null || hero === null || plot === null) throw new Error('a card is not rendered');
+      expect(Math.abs(box.x - hero.x)).toBeLessThan(1);
+      expect(Math.abs(box.x + box.width - (plot.x + plot.width))).toBeLessThan(1);
+    }).toPass();
+  });
+
+  test('demo A with an adjusted group: the no-text sentence, no Tilbakestill', async ({ page }) => {
+    const peer = expectedGroup(orgnrA(), 0)[0]?.orgnr;
+    if (peer === undefined) throw new Error('demo A has no peers at the default band in the seed');
+    await page.goto(`/analyse/${orgnrA()}/oversikt?ekskl=${peer}`);
+    await expect(card(page)).toHaveAttribute('data-state', 'none');
+    await expect(card(page).locator('[data-card="empty"]')).toHaveText(nb['explanation.card.noText']);
+    await expect(card(page).getByRole('link', { name: nb['explanation.card.reset'] })).toHaveCount(0);
+  });
+});

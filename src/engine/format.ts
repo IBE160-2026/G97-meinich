@@ -268,6 +268,16 @@ export function lowerFirst(text: string): string {
 }
 
 /**
+ * The first letter upper-cased, for a text that opens a sentence: "under
+ * medianen" → "Under medianen" (Story 4.4, an explanation slot at a sentence
+ * start). Every other character is kept as it is.
+ */
+export function upperFirst(text: string): string {
+  const [first = '', ...rest] = Array.from(text);
+  return first.toLocaleUpperCase('nb') + rest.join('');
+}
+
+/**
  * Month abbreviations as Peerless writes them (EXPERIENCE.md, "Data date":
  * "hentet 3. okt. 2026"). Fixed here rather than taken from Intl, whose nb
  * month names differ between ICU versions.

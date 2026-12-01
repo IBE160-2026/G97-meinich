@@ -262,6 +262,34 @@ No model call was made, and no row was deleted or changed except by `pnpm seed`,
 
 ## Spec Change Log
 
+### 2026-12-01 — Meinich, before push, recommended by the review session
+
+The frozen I/O matrix is not edited. The changes and guards below come in addition to its rows.
+
+**Changes the spec did not ask for (implementation subagent), accepted:**
+1. **Repeatable read.** The dump's transaction is `isolation level repeatable read read only`. The CSV and its digests are two statements, and under read committed a write between them would give a manifest that does not describe its CSV. `scripts/seed-export.ts` uses the same mode.
+2. **No manifest refuses.** A directory under the root without `manifest.json` refuses both commands, as an unreadable manifest does. It is an incomplete dump, and skipping it could make an older dump look newest. (After P1 a failed write leaves only a hidden partial directory, which both commands skip.)
+3. **Samples sent as text.** `groupDigests` sends the keys' `sample` values as text and casts them in SQL. With a boolean array, postgres.js 3.4.9 failed with "cannot cast type boolean to boolean[]".
+4. **"Some" in place of a count.** A 23503 from the copy prints "Some orgnr in the dump are not in register.company; …". Decision 4 asks for the same message without a count, and a sentence needs a subject.
+5. **Stricter manifest checks.** `parseManifest` also refuses groups that do not sum to the total, an `at` that is not UTC, and a malformed md5 or sha256. A manifest that contradicts itself cannot be trusted for the "fewer" or "identical" guards.
+6. **AGENTS.md wording.** Step 7 is three sub-bullets, so the plan is its own line (decision 6). "Things not to do" names `pnpm dump:explanations` as the dump step.
+7. **The host wording.** The dump's host refusal first reused `assertLocal`'s "restores only into a local database". Corrected by P5 below.
+
+**Guards added by the review fixes P1–P8 (Review Triage Log), each with its test:**
+
+| Guard | Test that fails without it |
+|---|---|
+| P1: both files go into a hidden `.<name>.partial` directory, renamed when both are written; `newestDump` skips hidden names; the refusal names the partial directory | `test/dump-explanations.test.ts` "a failed manifest write leaves no dump directory and blocks no later dump or restore"; `test/restore-explanations.test.ts` "skips a hidden partial directory a failed dump left behind" |
+| P2: "identical, nothing written" only when the newest dump's CSV exists with its manifest's sha256; otherwise a new dump, saying why | `test/dump-explanations.test.ts` "an identical table whose newest dump lost its csv writes a new dump and says why", "an identical table whose newest dump has a changed csv writes a new dump and says why" |
+| P3: the digest reads only the dump's header columns | `test/db/restore-explanations.test.ts` "a dump taken before a column was added restores with the manifest"; the total stays the old expression ("the total md5 is the old dump script's expression") |
+| P4: AGENTS.md step 3 dumps only when the table holds rows | none (documentation) |
+| P5: the dump's host refusal says "dumps only from a local database" | `test/dump-explanations.test.ts` "refuses a host other than localhost and 127.0.0.1 (%s)" |
+| P6: `readExplanations` reads in one read-only, repeatable-read snapshot as reader, its count the CSV's rows | `test/db/restore-explanations.test.ts` "readExplanations reads as reader in one read-only repeatable-read snapshot, its count the csv's rows" |
+| P7: the dump's own CSV and digests round-trip through the restore | `test/db/restore-explanations.test.ts` "the dump's own csv and digests of the synthetic rows restore with the same digests" |
+| P8: a dump directory without `manifest.json`, a dump without `explanation.csv`, groups that do not sum to the total | `test/dump-explanations.test.ts` "refuses a dump directory without manifest.json, opening nothing", "parseManifest refuses groups that do not sum to the total"; `test/restore-explanations.test.ts` "refuses a dump directory without manifest.json, opening nothing", "refuses a named dump directory without manifest.json, opening nothing", "refuses a dump without explanation.csv, opening nothing" |
+
+The guard removals for P1, P2, P3, P5 and P6 are in Implementation Notes. P7 and P8 are new tests of guards that already existed.
+
 ## Review Triage Log
 
 ### Review of the diff from `0a713d6` (BMAD session, 2026-12-01)
@@ -285,7 +313,7 @@ Three layers: Blind Hunter (B), Edge Case Hunter (E), Verification Gap (V). Each
 | E6 | A root with no dump directory and an unset `LOADER_DATABASE_URL` exits 1, not 0 | low | reject | The root exists only after a dump, and an unset URL is a setup error. |
 | E7 | Only the count is compared, so a same-sized but worse table (explained turned failed) becomes the newest dump | low | reject | Decision 3 fixed the guards (Meinich). The older dump is never touched and can be named. A legitimate rerun can also change statuses. |
 | B3 | The restore bypasses the seed's figure and phrase tests | false | reject | AD-16's check is for committed seed rows. The card runs `figureTest` and `phraseTest` on every read (`explanation-card.ts:122`), and `explain --plan` counts stale rows. The restore puts back exactly what was stored. |
-| B8 | The frozen matrix wording is out of date, and the unrequested changes are not in the Spec Change Log | low | reject (spec edit) | Rejected as a finding because its fix edits this spec. The unrequested changes are put before Meinich at the checkpoint before push, and logged once he decides. |
+| B8 | The frozen matrix wording is out of date, and the unrequested changes are not in the Spec Change Log | low | resolved in the Spec Change Log | Meinich, before push (2026-12-01): the seven unrequested changes and the P1–P8 guards are logged there, in addition to the frozen matrix. |
 | B9 | The Verification section states results that were never produced | false | reject | It lists the commands and their expected results. The results go into Implementation Notes after the run. |
 | B11 | File-system and connection errors escape as stack traces, and an unhandled postgres error could print key values | low | reject | Every database error in the restore is caught and printed as message plus code. The dump only SELECTs, and a SELECT error carries no key detail. A stack trace for a missing file is loud, not silent. |
 | B12 | The restore does not compare the CSV's key count with the manifest before connecting | low | reject | The sha256 check already ties the CSV to its manifest. The fix adds a guard against hand-edited files only. |

@@ -228,6 +228,38 @@ After the DB tests, the live table (read as owner) still held 4 612 rows with md
 | P5: `.message` without the replace | "refuses a host other than localhost and 127.0.0.1" (2 cases). Received "restores only into a local database (localhost or 127.0.0.1), not db.example.com (READER_DATABASE_URL)" |
 | P6: `sql.begin('read only', …)` | "readExplanations reads as reader in one read-only repeatable-read snapshot, its count the csv's rows". Expected `iso: "repeatable read"`, received `iso: "read committed"` |
 
+### Full verification (BMAD session, 2026-12-01)
+
+Run in AGENTS.md order with the new commands. Logs are in `.local/scratch-100/verify/`. Counts and md5 were read as owner in UTC with `.local/scratch-100/groups.mts`, read only. Totals only.
+
+| Step | Result |
+|---|---|
+| 1. pins, env, lint, typecheck | pass |
+| 2. `pnpm test --maxWorkers=2` | 122 files, 2 785 tests passed |
+| 3. `pnpm dump:explanations` | wrote `.local/explanation-dumps/20261201T202112Z/`: 4 612 rows, total md5 `6e19c00fffebe8ec33351cfef22e34ae`, CSV sha256 `2a7d8e56…` |
+| 3. dump again | "identical to …20261201T202112Z …; nothing written", exit 0 |
+| 3. `pnpm seed` twice, `seed:export` | exit 0. `git status seed/` is empty. `register.explanation` 0 rows, `register.document` 1 595 |
+| 3. dump on the empty table | "refused, no dump written: register.explanation is empty", exit 1, no new directory |
+| 4. `pnpm test:db` | 26 files, 264 tests passed. `derive.test.ts`, which failed for the implementation subagent with the database in the after-restore state, passes after seed. |
+| 4. `pnpm test:ingest` | 392 passed |
+| 5. `pnpm build`, `check:routes` | pass |
+| 6. e2e | `chromium` 211 passed; `db-down` 7 passed; `synthetic --no-deps` 44 passed. The first attempt was stopped by Claude Code for low memory and re-run whole after Meinich freed memory. |
+| 7. `pnpm restore:documents` | documents 2 785, columns 5 556, fingerprints 2 537, classification rows 10 371 |
+| 7. `pnpm restore:explanations` (no directory) | "using .local/explanation-dumps/20261201T202112Z (4612 rows, …)" printed before connecting; restored; exit 0 |
+| 7. `pnpm explain --plan --all` | run.step2 id 570: `unchanged` 4 257, `failed_unchanged` 316, stale none, would send 0 (as plan run 528) |
+
+Count and md5 per (sample, status), before `pnpm seed` and after the restore (identical):
+
+| Group | Rows | md5 |
+|---|---|---|
+| full run, explained | 4 257 | `f5c0f4d4a131bab661efb3a9c68b06b8` |
+| full run, failed | 316 | `69e74d3ce6879057e8fe1cb24730f0c4` |
+| sample, explained | 38 | `69ee7fcad947e81d691cb80f7ed482ad` |
+| sample, failed | 1 | `c527048cb72624a2d2e88353b184d573` |
+| total | 4 612 | `6e19c00fffebe8ec33351cfef22e34ae` |
+
+No model call was made, and no row was deleted or changed except by `pnpm seed`, `restore:documents`, `restore:explanations`, the derive that `restore:documents` runs, and the run records of `derive` and `--plan`.
+
 ## Spec Change Log
 
 ## Review Triage Log

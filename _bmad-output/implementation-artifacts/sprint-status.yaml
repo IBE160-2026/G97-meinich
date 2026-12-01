@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-10-2026 21:44
-last_updated: 11-30-2026 19:09
+last_updated: 12-01-2026 20:15
 project: Peerless
 project_key: NOKEY
 tracking_system: file-system
@@ -82,20 +82,21 @@ development_status:
   3-8-vannfallet-kan-regnes-ut-for-hand: done  # issue #83
   epic-3-retrospective: done
 
-  epic-4: in-progress
+  epic-4: done
   4-1-explanations-generated-in-batch: done
   4-2-the-figure-test-fr-53: done  # issue #92
   4-3a-the-phrase-test-fr-54: done  # issue #94
   4-3b-the-full-explanation-run: done  # issue #95
   4-4-the-explanation-card: done  # issue #98
-  epic-4-retrospective: optional
+  epic-4-retrospective: done
 
   epic-5: in-progress
   5-1-the-labelled-set: done
   5-2-layer-by-layer-measurement: done
   5-3-embeddings-last-and-cut-first: backlog
   5-4-the-demo-seed: done  # issue #86, PR #87
-  5-5-30-explanations-read-by-a-person: backlog
+  5-5a-the-explanation-input-and-the-new-full-run: backlog  # split from 5.5 by the Epic 4 retrospective (Meinich, 2026-12-01)
+  5-5b-30-explanations-read-by-a-person-and-the-seed: backlog
   5-6-slik-fungerer-peerless-in-full: backlog
   5-7-runs-from-a-fresh-clone: backlog
   epic-5-retrospective: optional
@@ -116,7 +117,8 @@ delivery_order:
     - epic-3    # 3.1a → 3.1b → 3.2 → 3.3 → 3.4 → 3.5 → 3.6 → 3.7 → 3.8
     - 5-4-the-demo-seed
     - epic-4    # 4.1 → 4.4
-    - 5-5-30-explanations-read-by-a-person
+    - 5-5a-the-explanation-input-and-the-new-full-run  # after the issue that restores the explanation rows (Epic 4 retro action 4)
+    - 5-5b-30-explanations-read-by-a-person-and-the-seed
     - 5-6-slik-fungerer-peerless-in-full
     - 5-3-embeddings-last-and-cut-first  # cut first
     - 5-7-runs-from-a-fresh-clone
@@ -253,5 +255,14 @@ action_items:
       which is the record (actions 1-12, owners and places there); not duplicated
       here"
     owner: "see the retro table"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-11-22.md"
+  - id: "epic-4-retro-action-items-table"
+    epic: 4
+    action: "Epic 4 retro action items: see the Action items table in the retro document,
+      which is the record (actions 1-11, owners, stories and checks there; Epic 3
+      actions 6, 9 and 10 continue as its actions 6 and 7; action 4 is issue #100);
+      not duplicated here"
+    owner: "see the retro table"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-01.md"

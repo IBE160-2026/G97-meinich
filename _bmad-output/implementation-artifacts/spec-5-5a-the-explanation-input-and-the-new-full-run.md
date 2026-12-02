@@ -2,7 +2,8 @@
 title: 'Story 5.5a: The explanation input and the new full run'
 type: 'feature'
 created: '2026-12-01'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: '9759702ae3e80e895ae8d769fd2198f2aa1782fa'
 route: 'dispatch'
 review_loop_iteration: 0
 context:

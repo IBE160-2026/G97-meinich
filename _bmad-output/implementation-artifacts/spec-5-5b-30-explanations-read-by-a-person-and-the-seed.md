@@ -127,12 +127,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution (one commit per group):**
-- [ ] `src/explanation/*`, fixtures, tests -- `value_after_direction`; `compares_with_boundary` widened
-- [ ] `scripts/explain/request.ts`, tests -- the profit fragment
-- [ ] `scripts/explain*`, tests -- the local-documents guard; `readingOrder`
-- [ ] `scripts/seed-load.ts`, `scripts/seed-export.ts`, tests -- the loader's guards and the export (still `WHERE false` until the run; lifted in the seed commit)
-- [ ] `scripts/restore-explanations.ts`, tests -- skip identical rows
-- [ ] AGENTS.md, planning documents, `deferred-work.md`
+- [x] `src/explanation/*`, fixtures, tests -- `value_after_direction`; `compares_with_boundary` widened
+- [x] `scripts/explain/request.ts`, tests -- the profit fragment
+- [x] `scripts/explain*`, tests -- the local-documents guard; `readingOrder`
+- [x] `scripts/seed-load.ts`, `scripts/seed-export.ts`, tests -- the loader's guards and the export (still `WHERE false` until the run; lifted in the seed commit)
+- [x] `scripts/restore-explanations.ts`, tests -- skip identical rows
+- [x] AGENTS.md, planning documents, `deferred-work.md`
 - [ ] Full verification (AGENTS.md 1–6), payload growth per tab
 - [ ] Runs on the seeded database: `dump:explanations`; same-20 `--plan`, yes, run; capital `--plan`, yes, run; `--plan --all`, yes, `--all`; `dump:explanations`; the skeleton share
 - [ ] The draw and Meinich's reading; any phrase rule, its measurement and its regeneration
@@ -143,6 +143,51 @@ context:
 - Given the committed seed, when CI runs, then `pnpm seed` loads every explanation row, `pnpm seed:export` writes it back unchanged, and the job is green.
 
 ## Implementation Notes
+
+**Dispatch of 2026-12-02: execution tasks 1–6 only** (Meinich's order: not full verification, the runs, the draw, the reading, lifting `WHERE false`, the e2e changes or the CI timeout). Commits on `story/5.5b-explanation-review`, not pushed: `2e577bd` the profit fragment; `fdaae4c` `value_after_direction` and the boundary wordings; `0960c49` the local-documents guard and `readingOrder`; `5dcf7a1` the loader's guards and the export; `33fdc61` the restore; `656001d` AGENTS.md, README, planning documents, `deferred-work.md`; and this one. No model call, no `pnpm explain` in any mode, no row written or deleted: the database work was read-only queries and `pnpm test:db` (rolled back).
+
+**Counts over run 770's stored templates** (read only, as `reader`, totals only; `status = 'explained'`, `not sample`): 4 367 templates; 3 056 write the direction slot, «med» and a value slot, and 56 more only the comma form (3 112, decision 1); 5 hold «høyere enn grensen» or «lavere enn grensen» (decision 2).
+
+**Guards removed** (each once, the file restored after and `git diff` checked; tests run through `node node_modules/vitest/vitest.mjs`):
+
+| Row | Guard removed | Failing test (excerpt) |
+|---|---|---|
+| Value after direction | `if (valueAfterDirection(parts)) return fail(…)` in `phraseTest` | `phrase-known-bad.test.ts` "rejects all 42 known-bad texts…": «a direction slot, then «med» and the own value (Story 5.5b, run 770): expected { kind: 'pass' } to deeply equal { kind: 'fail', …(1) }»; run case by case, all three 5.5b cases fail (the own value, the comma, the median) |
+| Not after direction | the pattern's end anchor (`\s*$`), so «med» followed by any words before a value slot refuses | `phrase-known-bad.test.ts` "passes all 9 known-good texts…": «the direction, then a clause with its own words (Story 5.5b): expected [ { kind: 'pass' }, …(1) ] to deeply equal [ { kind: 'pass' }, { kind: 'pass' } ]» |
+| Boundary in words | «høyere enn grensen» and «lavere enn grensen» out of `BOUNDARY_COMPARISONS` | "rejects all 42 known-bad texts…": «higher than the boundary (Story 5.5b): expected { kind: 'pass' } …»; case by case, both fail |
+| The fragment | the old profit fragment back (with the new phrase test) | `run.test.ts` "each fragment of the prompt passes both tests": `profit gap: expected { kind: 'fail', …(1) } to deeply equal { kind: 'pass' }` |
+| The fragment (skeleton) | the new fragment rewritten into the run-237 skeleton | "no fragment holds the run-237 skeleton": `expected [ Array(1) ] to deeply equal []` |
+| Local documents (run) | the refusal's condition made false | "a real run refuses when register.document holds companies the seed does not" and "a sample run refuses the same way": `expected Error: the model was reached to be an instance of Refusal` |
+| Local documents (db) | the `where not coalesce(… document_figure_orgnrs …)` of `documentCompaniesOutsideManifest` | `test/db/explanation.test.ts` "the store counts document companies outside the manifest": `expected 1168 to be 837` |
+| `--plan` there | the plan's count line | "--plan prints the local document companies and runs": `expected [ …(13) ] to include '  companies in register.document outs…'` |
+| The draw | `readingOrder` with the sample order's seed string; then the `!row.sample` filter; then the labelled set | "the reading draw follows readingOrder outside the labelled set": each of the three fails (`expected [ '200000019', … ] to deeply equal [ '200000040', … ]`, and `expected [ '200000040', …(28) ] to deeply equal [ '200000040', …(28) ]` for the other two) |
+| Export | `EXPLANATION_EXPORT_WHERE` made `''` | `test/db/seed.test.ts` "the export writes every full-run row and no sample row": `expected [ …(4) ] to deeply equal [ …(2) ]` |
+| Round trip | the export always `WHERE false` | `test/db/seed-explanations.test.ts` "an export and a load give the same rows back, a withheld row aside": `expected [] to have a length of 2 but got +0` |
+| Sample row | the `sample !== 'f'` refusal | "a sample row refuses the load": `promise resolved "{ explanationsLoaded: 1, withheld: [] }" instead of rejecting` |
+| Failed row, unchecked | the failed branch (failed rows sent to the checks) | "a failed row without text is inserted unchecked": `expected { explanationsLoaded: +0, …(1) } to deeply equal { explanationsLoaded: 1, withheld: [] }` |
+| Failed row with a text | the template/slot-ids refusal | "a failed row with a text refuses the load": the table's `explanation_check` refuses instead, «Expected: "explanation.csv row 1: a failed row holds a template or slot ids"», «Received: "new row for relation "explanation" violates check constraint "explanation_check""» |
+| Names nothing | the `namesSomething` check | "a row whose analysis names nothing is withheld": `expected { explanationsLoaded: 1, withheld: [] } to deeply equal { explanationsLoaded: +0, …(1) }` |
+| Empty text | the quoted-empty refusal | "a quoted empty text refuses the load": `promise resolved "{ explanationsLoaded: 1, withheld: [] }" instead of rejecting` (the `""` loaded as NULL) |
+| Restore, identical | the insert's `not exists` | `test/db/restore-explanations.test.ts` "a row identical to the stored one is skipped": `PostgresError: duplicate key value violates unique constraint "explanation_pkey"` |
+| Restore, differing | the row comparison (`is not distinct from`), so any stored key is skipped | "a stored key with another row still fails with 23505": «Expected: "23505"», «Received: "undefined"» (the digest check refuses instead) |
+
+Not run: the "Committed seed", "Demo A's card" and "The note" rows, which belong to the seed commit and the e2e changes.
+
+**Interpretations and changes the spec did not ask for:**
+- `value_after_direction` comes right after `direction_phrase_outside_slot`, the phrase test's own direction check: `direction_outside_slot` (decision 1) is the figure test's reason, the last but one of `FIGURE_TEST_REASONS`, and the phrase test runs after the figure test. `WITHHELD_REASONS` (`src/logger.ts`) gains it in the same place.
+- The fragment is committed before the phrase-test rule, so each commit passes its tests: with the rule first, "each fragment of the prompt passes both tests" fails on the old fragment.
+- The false-refusal guard (`test/explanation/phrase-test.test.ts`) runs `phraseTest` over the figure test's known-good templates: run 193's and run 199's capital-gap texts now give `value_after_direction` («ligger {{x.retning}}, med {{x.egen}}», decision 1's comma form), and run 199's second example `compares_with_boundary` («er høyere enn grensen for beste fjerdedel»). Both are the forms decisions 1 and 2 refuse, not false refusals; the hand-written list is changed with a comment.
+- The local-documents guard reads the loaded copy of the manifest, `register.dataset.manifest`'s `document_figure_orgnrs`, which equals `seed/demo/manifest.json`'s after `pnpm seed` and is the list the synthetic e2e keeps current (it edits the loaded copy, not the file). It is read as `reader` through `documentCompaniesOutsideManifest` in `scripts/explain-compute.ts`, because `derive` holds no SELECT on `register.dataset` and no grant was added.
+- The guard refuses inside the run record, as the "no dataset" refusal does: the run's one write is its `run.step2` record, which holds the count (`document_companies_outside_seed`) and the refusal. It comes before any analysis is computed, before the stale rows' `markFailed`, before an uncollected batch is touched and before the ceiling check and the model.
+- On this machine's database (documents restored) the count is 837 (the guard-removal output above): a real run refuses until `pnpm seed`, as decision 3 intends.
+- The loader also refuses an unknown status. Before, an unknown status was read as failed and withheld by the figure test; with failed rows inserted unchecked, it would have been inserted.
+- `parseCsv` is now `parseCsvCells` with the quotes dropped; `parseCsvCells` keeps whether each field was quoted, so the loader tells `""` from NULL. A file ending in a quoted empty field with no line end now keeps that row.
+- "a row whose analysis names nothing is withheld" passes a check whose `namesSomething` returns false, with demo A's analysis and a template both tests pass, and the real `namesSomething` as its control: finding a seeded company whose analysis names nothing means computing thousands of analyses in the test. `test/seed-runner-check.test.ts` holds the CLI's `namesSomething` to the real one.
+- The export's test is named "the export writes every full-run row and no sample row" and passes the flag itself, since the committed seed holds no row yet; it asserts `EXPLANATIONS_IN_SEED` is false, so the seed commit that sets it true must also replace "the committed seed holds no explanation" with the matrix's "every committed explanation loads with no row withheld" and "the committed seed holds every full-run row and no sample row".
+- `restore:explanations` inserts through `json_populate_recordset` with the dump's header as the column list, not COPY, which cannot skip a row; the CSV is read as COPY reads it (an unquoted empty field NULL, `""` an empty text), and "restores the rows and their group digests match the manifest" still compares with digests taken after a COPY. It prints how many rows it inserted and skipped. The former "a second restore of the same rows fails with 23505" became the two tests of the matrix.
+- README's explanation section follows the same changes (step order, the restore, the guard), under AGENTS.md's rule that documentation matches the code.
+
+**Verification run in this dispatch:** `pnpm check:pins`, `check:env`, `lint`, `typecheck`: pass. `pnpm test --maxWorkers=2`: 123 files, 2 827 tests, pass. `pnpm test:db`: 26 of 27 files, 276 of 277 tests; the one failure is the known `test/db/derive.test.ts` "rebuilds exactly the rows the table held" (`{ rows: 1419, differing: 2537 }`), which fails on a database with the document dump restored and passes on a seed-only one (Stories 4.3b, 4.4, 5.5a).
 
 ## Spec Change Log
 

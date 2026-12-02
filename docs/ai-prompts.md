@@ -6614,6 +6614,282 @@ Rapporter PR-nummeret og CI-kjøringen. Ikke merge.
 - CI green on `f82570c` (run 46742438131). The run on `4ad5357` was cancelled by the next push.
 - The review session's review with five line comments, no change asked for before merge: https://github.com/IBE160-2026/G97-meinich/pull/101#pullrequestreview-6140170998. Its triage went into the spec after the merge, not before it as Epic 4 retro action 10 asks.
 
+## Story 5.5a: the explanation input and the new full run (#102, PR #103)
+
+Every `Fra meg:` prompt below was drafted by the review session and pasted by the human, who made the decisions in it and gave every yes to a ceiling. The BMAD session started a new transcript with `/clear` before the first prompt. The 17:28 prompt holds an error of the review session's: it said `EXPERIENCE.md` did not hold the rule for «Største styrke», which the BMAD session found it did.
+
+### Prompts to the BMAD session
+
+**2026-12-01 21:12**: the prompt that opened the story.
+```
+Fra meg:
+
+/bmad-build Story 5.5a: «The explanation input and the new full run» (epics.md, Story 5.5a, linje 2710–2748). Opprett et issue som navngir storyen og FR-52, FR-53, FR-54 og FR-73. Lag branchen story/5.5a-explanation-input fra origin/main (40e8f9a).
+
+Stopp ved sjekkpunktet før du endrer kode, kaller modellen eller endrer data. Les tallene og påstandene nedenfor selv, og si fra hvis noe ikke stemmer. Kildene står ved hvert punkt.
+
+(a) Utsatt arbeid. deferred-work.md har 11 oppføringer med «owner: Story 5.5a», på linje 292, 419, 459, 464, 469, 474, 481, 486, 493, 498 og 503 (talt med grep). De gjelder: vare ved 0 %, prompt-mønsteret, rangordet, R13s stale rader, «bedre enn 100 %», merknaden (to oppføringer), CENTRAL, defaultAnalysis på siden, forkortelsene og X1. Søk også etter «5.5a» og «Story 5.5,» ellers i fila.
+   Gjør dette for hver oppføring:
+   - Si hva du foreslår, og klass forslaget: digest-endring, prompt-hash-endring, frasetest-endring eller bare kode.
+   - Tell det som rammes, med bare totaler og uten modellkall: payloads som får ny digest, lagrede maler som berøres, og failed-rader som nås.
+   Tall fra 4.4-sjekkpunktet (spec-4-4-the-explanation-card.md, linje 36, 346–350):
+   - vare i NEVER_STRENGTH endrer 49 analyser (47 explained, 2 failed);
+   - 4 313 payloads har merknaden;
+   - 3 951 explained-maler har slotten.
+   Tell disse tallene på nytt mot dagens database.
+
+(b) Merknaden (linje 474 og 486): retningen er bestemt (Meinich, retroen 2026-12-01).
+   - Kortet setter inn merknaden selv.
+   - Slotten mangler.dokument fjernes fra det modellen får.
+   - Frasetesten avviser fortsatt omskrivinger av merknaden (note_paraphrase).
+   Vis hvordan merknaden aldri kan vises to ganger, og hvilke known-bad- og known-good-tilfeller endringen i R14 får. Endringen skal ikke svekke testen. Si hva som skjer med de 239 som feilet bare på merknaden (run.step2 id 464).
+
+(c) Én vei til standardanalysen (linje 493): siden (explanationShown i analysis-page.tsx) og pnpm explain (defaultAnalysis) skal gå gjennom én funksjon. Alternativet er en test som holder digestene like for demo A og B. Foreslå én av dem.
+
+(d) X1 (linje 503): --plan skal telle de lagrede explained-radene som dagens figur- og frasetest ville holdt tilbake. Si hvordan, og om promptHash også skal dekke phrases.ts og testene.
+
+(e) Prompt-mønsteret (linje 419): 15 av 19 tekster i prøvekjøring 237 fulgte det innarbeidede mønsteret nesten ord for ord. Foreslå hva prompten skal si, og hvordan det måles uten at det endrer det frasetesten krever.
+
+(f) Kjøringene, hver med eget --plan og mitt ja til taket før modellen nås:
+   1. CENTRAL måles på nytt fra resultatene til run 464 per payload-type, uten modellkall, før første --plan (linje 481).
+   2. To bekreftelsesprøver med den endelige prompten, som i 4.3b: de samme 20 og 20 med kapitalgap. Foreslå tersklene, og tell dem fra run.step2, ikke fra tabellen (R13).
+   3. Hele kjøringen: pnpm explain --all, etter mitt ja til taket fra --plan --all.
+   Til sammenligning kostet 4.3b $1,6383 mot et tak på $17,2029 (run.step2 id 464).
+   Etter hele kjøringen: tell forkortelser foran en slot med stor forbokstav over de nye malene (linje 498), og vis at ingen lagret tekst feiler figur- eller frasetesten.
+
+(g) Radene vi har:
+   - Kjør pnpm dump:explanations før noe som skriver til register.explanation. Den nyeste dumpen er .local/explanation-dumps/20261201T202112Z/ (4 612 rader, total md5 6e19c00fffebe8ec33351cfef22e34ae), så en identisk tabell skriver ingen ny.
+   - Etter hele kjøringen tas en ny dump.
+   - Full verifisering bruker dump:explanations og restore:explanations etter AGENTS.md, steg 3 og 7.
+   - Forutsi --plan-tallene etter restore.
+
+Regler:
+- Modellkall bare etter mitt ja til hvert tak som --plan skriver ut. API-nøkkelen ligger bare i .env og skal aldri skrives ut, committes eller logges.
+- Ingen rader slettes eller endres utenom pnpm seed, restore:documents, restore:explanations og pnpm explain sine egne skrivinger. Spør meg før noe annet. Ta regelen med i alle prompter til subagenter.
+- Blinding: ingen tekst, klassifisering eller orgnr for de 845 selskapene i analysis/labelled-set/document-run.json i terminalen, specen, PR-en, AI-loggen eller noen committet fil. Bare totaler. Demo A (922425620) og B (912159329) er ikke med i settet.
+- seed:export skriver fortsatt WHERE false. Det er 5.5b som løfter det.
+- Hver rad i I/O-matrisen navngir testen som feiler når vernet fjernes. Rapporten viser hvert vern fjernet og testen som feilet, i specens Implementation Notes (retro-punkt 6).
+- Endres FR-52, FR-54, AD-7 eller AD-13, endres PRD-en, det tekniske notatet og epics.md i samme PR, med en (change)-linje i .memlog.md.
+- Payload-vekst etter gzip per fane mot main, hvis src/components, src/app eller nb.json endres (retro-punkt 7).
+- Full verifisering i rekkefølgen i AGENTS.md, med e2e i forgrunnen og ett prosjekt om gangen.
+- Commit i logiske steg. Ikke push før jeg sier fra. Lokal main har loggcommits som ikke skal pushes, så branchen lages fra origin/main.
+```
+*Changed:* issue #102, the branch `story/5.5a-explanation-input` from `40e8f9a`, and the draft spec with the eleven owned `deferred-work.md` entries counted and classed, stopped at checkpoint 1.
+
+**21:37**: the answers at checkpoint 1.
+```
+Fra meg: Svar på sjekkpunktet for 5.5a. Specen holdes samlet: alt skal inn før én betalt kjøring.
+
+1. Merknaden: som foreslått, med ett tillegg. Si i specen om kortet viser merknaden også når teksten er withheld, none, nothing eller adjusted. Den kommer ikke lenger fra modellen, så den kan vises uten teksten. Foreslå hva som er riktig, og lag en korttest per tilstand. Rett PRD FR-54, epics og .memlog i samme PR.
+2. vare i NEVER_STRENGTH: ja. Det endrer også «Største styrke» på Oversikt.
+   - Sjekk docs/key-figures.md: står det en retning for varekostnadsandelen, endres dokumentet i samme commit.
+   - Si om demo A eller B får en annen styrke på siden. Hvis ja: hvilke e2e-forventninger endres?
+3. Rangordet: som foreslått, bare prompten.
+4. «bedre enn 100 %»: ingen endring. Før det inn som en beslutning. AC-en sier at 5.5b ikke kan endre prompten, slot-tekstene eller R14 uten en ny kjøring, så 5.5b kan bare melde et funn.
+5. Prompt-mønsteret: som foreslått, med fragmenter per type og andelen med skjelett rapportert uten terskel. Sjekk 4 227 av 4 257 med et skript, med bare totaler. Fallbacken krever en ny prøverunde med eget --plan og mitt ja.
+6. R13: ja, men si hvilke grunner som erstatter en eldre explained-rad.
+   - Mitt forslag: en mal som er avvist på siste forsøk (parseTemplate, figurtesten eller frasetesten) og max_tokens erstatter.
+   - no_result_in_batch, analysis_changed og andre feilede svar erstatter ikke, og telles hver for seg.
+   - Oppdater skriveregelen i AGENTS.md og lag en test per tilfelle.
+7. Én vei til standardanalysen: som foreslått, med en grensetest for explanationAnalysis. Vis også at digestene for demo A og B er like på siden og i --plan.
+8. X1: som foreslått. promptHash dekker ikke testene, og sjekken kjøres per rad. withheld_by_checks tas med i taket.
+9. Tersklene: som i 4.3b. De samme 20: minst 18 av 19. Kapitalprøven: minst 19 av 20. Begge telles fra run.step2.
+
+CENTRAL: det er greit å lese resultatene for run 464 fra results-endepunktet. Det er ikke et modellkall, og nøkkelen skal aldri skrives ut.
+- Resultatene inneholder tekster for selskaper i det merkede settet. Lagre bare tokentotaler per payload-type, ingen tekst og ingen orgnr, i fil, terminal eller spec.
+- Kommentaren i plan.ts navngir run 464.
+
+Forventet --plan --all før hele kjøringen: 4 632 analyser, 59 nothing_to_explain, 4 573 sendes. Det stemmer med dekningen i 4.3b. Forutsi også taket.
+
+Før svarene inn som beslutninger, fyll ut I/O-matrisen med en test per vern, og legg specen frem for godkjenning. Ingen kode, ingen modellkall og ingen dataendring før det.
+```
+*Changed:* decisions 1–11 in the spec with the I/O matrix, put forward for approval.
+
+**2026-12-02 17:28**: approved, with three additions.
+```
+Fra meg: Godkjenn og fortsett, med tre tillegg. Review-sesjonen har lest specen: beslutning 1–11, 14 rader i matrisen og oppgavene.
+
+1. Regelen for «Største styrke» står også i epics.md:2163 (Story 3.4): «no-direction figures and kontantandel never qualify». Endre den der i samme commit som NEVER_STRENGTH og docs/key-figures.md, slik at vare er med. PRD-en og EXPERIENCE.md har ikke regelen (grep).
+2. Legg til en e2e-rad for merknaden på en ekte side:
+   - Finn et selskap i seeden (helst demo A eller B, ellers det syntetiske) der standardanalysen har merknaden.
+   - Vis at den står én gang, i eget avsnitt (data-card="note"), uten ✦ og uten lenke, også når ingen tekst er lagret.
+   - Sjekk også om SYNTHETIC_EXPLANATION i e2e/synthetic.ts har {{mangler.dokument}}. Har den det, rettes malen.
+3. Ta CENTRAL-raden ut av matrisen. Testen feiler ikke om målingen fjernes, så den er ikke et vern. Før målingen i Implementation Notes med run 464, antall forespørsler og tokentotaler per type, uten tekst og uten orgnr.
+
+Sett deretter specen til ready-for-dev og implementer oppgavene i rekkefølge, med logiske commits.
+- Hver subagent-prompt tar med regelen om rader, forbudet mot modellkall, blindingen og at det ikke skal pushes.
+- Fjern hvert vern i tur og orden og vis testen som feiler, i Implementation Notes.
+- Kjør code review-steget med rettelsene i egne commits og triagen i specen.
+- Full verifisering i rekkefølgen i AGENTS.md, med dump:explanations i steg 3 og restore:explanations og --plan --all i steg 7. Rapporter payload-veksten per fane mot main.
+
+Stopp før første --plan med tak, og vis meg oppsummeringen av implementeringen og taket. Ingen modellkall før mitt ja.
+```
+*Changed:* the spec ready for dev (`9759702`); `vare` in `NEVER_STRENGTH` with `docs/key-figures.md`, `epics.md` and `EXPERIENCE.md` (`7540df7`); `standardAnalysis` (`fdbfa47`); the note placed by the card (`ac5a048`); the prompt's fragments (`226ce8c`); R13 and X1 (`6257ba1`); the docs (`f90d44c`); the guard removals (`6a1a42e`); `CENTRAL` measured over run 464's answers with no model call (`0bdf2df`); the review's triage and its fixes, among them a strength fragment that was the run-237 skeleton word for word (`f8e26f1`, `d2fab0b`); the AI log (`a400309`); full verification and the plans' ceilings, run.step2 ids 764 and 765 (`c88b35b`).
+
+**18:54**: yes to the same 20's ceiling.
+```
+Fra meg: Ja til $0,0715. Kjør pnpm explain --sample 20 --max-usd 0.0715.
+
+Review-sesjonen sjekket før svaret:
+- git log origin/main..HEAD: 13 commits fra 9759702 til c88b35b, arbeidskopien ren.
+- run.step2 id 764 (--plan --all): with_peer_group 4 632, nothing_to_explain 59, unchanged 0, withheld_by_checks {}, stale_failed {}.
+- run.step2 id 765 (--plan --sample 20): with_peer_group 20, nothing_to_explain 1, 19 å sende.
+- CENTRAL-kommentaren i scripts/explain/plan.ts (0bdf2df): 20 247 945 inn og 2 503 766 ut, lik counts i run.step2 id 464.
+- register.explanation før kjøringen: 4 257 explained og 316 failed med sample = false, 38 explained og 1 failed med sample = true. Dumpen .local/explanation-dumps/20261201T202112Z dekker dem.
+
+Rapporter etter kjøringen, fra run.step2-raden den skriver:
+- id, explained, failed per grunn, attempts per forsøk og tokens inn og ut med faktisk kostnad;
+- hvor mange av de 19 som er lagret, mot terskelen på minst 18;
+- skjelettandelen etter beslutning 5, som totaler;
+- om noen tekst ble avvist på siste forsøk, med grunnen og ingen tekst. Prøven trekkes utenfor det merkede settet, men vis ingen orgnr likevel.
+
+Stopp før --plan for kapitalprøven, så tar jeg stilling til det taket.
+
+wt-main i scratchpaden din er ikke registrert som git worktree (git worktree list viser bare C:/Dev/ibe160), så den kan bare slettes. Det gjør jeg selv.
+```
+*Changed:* run 766: 19 of 19 stored for $0,0044 (`6293a7e`).
+
+**19:01**: the capital sample's plan.
+```
+Fra meg: Kjør pnpm explain --plan --sample-capital 20, og stopp med taket før noe sendes.
+
+Review-sesjonen sjekket run 766 i run.step2:
+- explained 19, attempts [19, 1], failure_reasons {}, refused_written 0;
+- 70 359 inn og 3 404 ut, som gir $0,0044;
+- run 460 brukte 70 777 inn og 7 614 ut for de samme 19.
+register.explanation: sample = true har fortsatt 38 explained og 1 failed, og sample = false har 4 257 og 316, urørt.
+
+I rapporten om planen vil jeg ha:
+- run.step2-id-en, with_peer_group, hvor mange som sendes og nothing_to_explain;
+- sentralanslaget, taket for én sending og taket over tre forsøk;
+- det tilsvarende taket fra 4.3a, med run-id-en det er lest fra;
+- terskelen fra beslutning 9 for denne prøven (19 av 20).
+
+Ingen orgnr eller tekst.
+```
+*Changed:* run 767, the same counts as 4.3b's run 461 (`fbdeb7c`).
+
+**19:21**: yes to the capital sample's ceiling.
+```
+Fra meg: Ja til $0,0726. Kjør pnpm explain --sample-capital 20 --max-usd 0.0726.
+
+Review-sesjonen sjekket run.step2 id 767 mot id 461 fra 4.3b. Disse tellingene er like:
+- with_peer_group 349, without_capital_gap 329, unchanged 1, nothing_to_explain 0, no_peer_group 179;
+- fordelingen av tomme grupper.
+Utvalget er altså det samme. Taket fra 4.3b, $0,0724, står i spec-4-3b under Spec Change Log, 2026-11-29.
+
+Rapporter etter kjøringen, fra run.step2-raden den skriver:
+- id, explained, unchanged, failed per grunn, attempts per forsøk, tokens inn og ut og faktisk kostnad;
+- explained + unchanged mot terskelen på 19 av 20;
+- skjelettandelen etter beslutning 5, som totaler;
+- om noen tekst ble avvist på siste forsøk, med grunnen og ingen tekst;
+- antall avsnitt uten rang- eller gap-slot for et kapitalgap (R14), hvis kjøringen teller det.
+
+Ingen orgnr og ingen tekst. Stopp før --plan --all.
+```
+*Changed:* run 768: 18 explained and 1 unchanged, 19 of 20, for $0,0090; one text refused at its last attempt (`ce77fe1`).
+
+**19:41**: the full run's plan.
+```
+Fra meg: Kapitalprøven har bestått. Kjør pnpm explain --plan --all på nytt, og stopp med taket før noe sendes.
+
+Review-sesjonen sjekket før svaret:
+- run.step2 id 768: explained 18, unchanged 1, attempts [19, 6, 4], failure_reasons {"causal_phrase": 1}, refused_labelled 0, 113 713 inn og 13 446 ut ($0,0090).
+- register.explanation: sample = true gikk fra 38 explained og 1 failed til 37 og 2. Den eldre teksten ble erstattet etter R13, beslutning 6. sample = false har fortsatt 4 257 og 316.
+- run-768.jsonl, som ikke er i det merkede settet, ble lest av review-sesjonen. Avvisningen er riktig: teksten har «så vi begynner med kapitalgapene», en påstand om at noe mangler og en tenkt situasjon («om den nådde grensen … ville den»).
+
+I rapporten om planen vil jeg ha:
+- run.step2-id-en, with_peer_group, hvor mange som sendes, nothing_to_explain, unchanged, withheld_by_checks og stale_failed;
+- sentralanslaget, taket for én sending og taket over tre forsøk, ved siden av run 764 ($17,2151);
+- hvor mange av de 4 257 forklarte radene fra hele kjøringen som kan bli failed etter R13. Det holder med det som kan tas ut av planen, som totaler.
+
+Skjelettandelen, 15 av 37 maler over begge prøvene, skal inn i specen som et punkt for 5.5b-lesingen. Det er ikke en terskel.
+
+Ingen orgnr og ingen tekst.
+```
+*Changed:* run 769, the ceiling $17,2151, and the skeleton share as a point for 5.5b (`81e7463`).
+
+**19:48**: yes to the full run's ceiling.
+```
+Fra meg: Ja til $17,2151. Kjør pnpm explain --all --max-usd 17.2151, og ta pnpm dump:explanations etterpå.
+
+Review-sesjonen sjekket run.step2 id 769:
+- plan true, with_peer_group 4 632, nothing_to_explain 59;
+- unchanged 0, failed_unchanged 0, withheld_by_checks {}, stale_failed {}.
+Det er de samme tellingene som i id 764.
+Dumpen .local/explanation-dumps/20261201T202112Z har de gamle radene fra hele kjøringen. Branchen står på 81e7463, arbeidskopien er ren.
+
+Rapporter etter kjøringen, fra run.step2-raden den skriver:
+- id, explained, failed per grunn, attempts per forsøk, stale_kept, lost_batches, refused_labelled, tokens inn og ut og faktisk kostnad;
+- sammenligning med run 464: attempts [4573, 685, 420], 4 257 explained, 316 failed, hvorav 239 required_slot_missing, $1,6383;
+- hvor mange av de 4 257 forklarte radene fra 4.3b som nå er failed etter R13;
+- dumpens katalog, antall og md5 per (sample, status).
+
+Kjør deretter pnpm explain --plan --all, som ikke sender noe. Akseptkriteriet sier at ingen lagret tekst skal feile figur- eller frasetesten. Den nye planen skal derfor vise unchanged lik explained fra kjøringen, withheld_by_checks {} og failed_unchanged lik failed.
+
+Tell også forkortelsene foran en slot med stor forbokstav over de nye malene (akseptkriteriet), og skjelettandelen, begge som totaler.
+
+Ingen orgnr og ingen tekst. Stopp etter rapporten, før push.
+```
+*Changed:* run 770: 4 367 explained and 206 failed for $1,2390, against 4 257 and 316 for $1,6383 in run 464; the dump `20261202T200536Z`; run 771, with every stored text passing both tests (`cdb6291`).
+
+**20:21**: the session file, the status, push and the PR.
+```
+Fra meg: Klarsignal. Skriv sesjonsfilen, sett specen til in-review og storyen til review i sprint-status.yaml i samme commit, skriv sesjonsloggen, push branchen og opprett PR-en.
+
+Review-sesjonen sjekket før svaret:
+- run.step2 id 770: explained 4 367, attempts [4573, 599, 294], failure_reasons summerer til 206, refused_written 177 + refused_labelled 29 = 206, stale_kept {}, lost_batches 0, 19 400 808 inn og 1 075 766 ut ($1,2390).
+- run.step2 id 771: unchanged 4 367, failed_unchanged 206, withheld_by_checks {}, sent 0.
+- .local/explanation-dumps/20261202T200536Z/manifest.json: total 4 612, md5 4baa5fb48ac70d9080798466b5a57fa8, gruppene som i rapporten.
+- git diff --stat c88b35b..HEAD: bare specen og deferred-work.md, så full verifisering står.
+
+Sesjonsfilen:
+- Krediter review-sesjonen for det den gjorde:
+  - Den skrev hver «Fra meg:»-prompt og hvert ja til et tak, som Meinich limte inn.
+  - Den sjekket hvert tak mot run.step2 (764/769, 765, 767 mot 461).
+  - Den leste den avviste teksten i run-768.jsonl, som ikke er fra det merkede settet, og fant avvisningen riktig.
+  - Den fant at wt-main ikke var registrert som git worktree.
+- Før modellkallene per kjøring: 766 $0,0044, 768 $0,0090, 770 $1,2390, til sammen $1,2524.
+- Før hendelsen med pnpm install i main-worktreen og rettingen.
+
+PR-en:
+- Closes #102, FR-ene og lenke til sesjonsfilen.
+- En linje «Planning documents:» som nevner PRD (FR-52, FR-54, SM-4) med memlog, epics.md, det tekniske notatet, AGENTS.md, EXPERIENCE.md og docs/key-figures.md.
+- Hvordan det er testet, med tabellen over full verifisering og vernene.
+- Run 770 mot 464, og at 167 selskaper mistet en tekst etter R13 (beslutning 6).
+- Hva som kan gå galt (AGENTS.md Working style).
+- Hva til 5.5b: skjelettandelen 760 av 4 367, absence_claim 77, digit_outside_slot 27 og e2e-testen som antar tom tabell (D2).
+
+Ingen orgnr og ingen tekst i PR-en eller i committede filer. Når PR-en er opprettet, rapporter PR-nummeret, siste commit og CI-kjøringen som gjelder.
+```
+*Changed:* the session file (`e4bae4b`), the session log (`c7e11f7`), the branch pushed and PR #103 opened.
+
+### Prompts to the review session
+
+- `gi prompt for 5.5a` (2026-12-01 21:10): the review session read Story 5.5a in `epics.md`, counted the entries owned by 5.5a in `deferred-work.md` and took the 4.4 checkpoint's counts from its spec, and drafted the 21:12 prompt.
+- The BMAD session's checkpoint with nine proposals (2026-12-01 21:36): the review session recommended them with the additions in the 21:37 prompt (the note in every card state, R13's reasons, the expected `--plan --all`).
+- The BMAD session's spec put forward for approval (2026-12-02 17:27): the review session read decisions 1–11 and the matrix and drafted the 17:28 prompt, wrongly saying that `EXPERIENCE.md` did not hold the rule for «Største styrke».
+- `kan jeg sjekke ut hvordan siden ser ut nå?` (2026-12-02 17:29) and `ferdig, stopp serveren` (2026-12-02 17:37): the review session started a local dev server, showed demo A's Oversikt with its explanation card, and stopped it.
+- `okei, og er det slik at det er noe som endres inne her på frontend på de gjenværende tingene vi har igjen på v1?` (2026-12-02 17:49): the review session listed, from `epics.md` and `sprint-status.yaml`, what each remaining v1 story changes on the page.
+- The BMAD session's report before the first ceiling (2026-12-02 18:54): the review session checked the branch, run.step2 ids 764 and 765, the `CENTRAL` totals against run 464 and the table before any write, found that `wt-main` was no longer a registered git worktree, and drafted the 18:54 prompt.
+- The reports of runs 766, 767, 768 and 769 (2026-12-02 19:00, 19:21, 19:33 and 19:47): the review session checked each against `run.step2` and `register.explanation`, compared run 767 with 4.3b's run 461, read the refused text of run 768 (not in the labelled set) and found the refusal right, and drafted the 19:01, 19:21, 19:41 and 19:48 prompts.
+- The report of run 770 (2026-12-02 20:16): the review session checked runs 770 and 771, the dump's manifest and that only the spec had changed since full verification, and drafted the 20:21 prompt.
+- `v` (2026-12-02 20:37): the review session asked whether the message was meant to be longer.
+- The BMAD session's report on PR #103 (2026-12-02 20:37): the review session checked the branch, the statuses and the orgnrs in the changed documents.
+- `lag review-utkast` (2026-12-02 20:38): the review session read the diff, read demo A's and B's stored templates and counted over the stored ones (totals only), and found that the profit fragment writes «ligger {{driftsmargin.retning}} med {{driftsmargin.egen}}» in 3 052 of 4 367 texts and in none of 4.3b's. It drafted the review with seven line comments, one asking for that change before merge.
+- A screenshot of the cancelled CI run, then `hvor?` (2026-12-02 20:46) and `hvilken av disse?` (2026-12-02 20:47): the review session found that the job had hit its 20-minute limit while installing Playwright, with no failed test, and showed where to re-run it.
+- `post review` (2026-12-02 21:02): the review session posted it on `c7e11f7`, with CI green on the re-run.
+- `merget` (2026-12-02 21:03), then `tok ikke med rettingen` (2026-12-02 21:03) and `ja, legg det i 5.5b` (2026-12-02 21:04): the review session reset `main`, deleted the branch, and moved the change to Story 5.5b as Meinich decided: the spec set to `done` with a Spec Change Log entry that its last acceptance criterion is not met and the triage P1–P7, two `deferred-work.md` entries, `epics.md` Story 5.5a and 5.5b, `epic-5-context.md`, AGENTS.md, `sprint-status.yaml` and the session file's Merge section (`744a198`); and wrote this section.
+
+### Result
+
+The model is no longer sent the missing-document note: the card places it itself. Cost of goods share never qualifies as «Største styrke». The page and `pnpm explain` reach the default analysis one way. A refusal at the last attempt replaces an older text, and `--plan` counts stored texts the current checks would withhold. The new full run (run 770) stored 4 367 texts and failed 206, for $1,2390, and no stored text fails either test. The review found a misleading wording from the new prompt in 3 052 of those texts; Meinich merged without the change and moved it, with a new full run, to Story 5.5b. PR #103 was merged on 2026-12-02 as `3d86fcc` and closed #102.
+
+### Checks before merging
+
+- CI green on `c7e11f7` (run 46962779241), on its re-run: the first attempt was cancelled at the job's 20-minute limit while installing Playwright.
+- The review session's review with seven line comments, one asking for a change before merge: https://github.com/IBE160-2026/G97-meinich/pull/103#pullrequestreview-6158958271. Its triage went into the spec after the merge.
+
 ---
 
 ## Going forward

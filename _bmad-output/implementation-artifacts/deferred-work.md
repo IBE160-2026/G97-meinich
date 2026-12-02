@@ -507,6 +507,7 @@
   owner: Story 5.5a, after its new full run (split by the Epic 4 retrospective, Meinich 2026-12-01; review of PR #99, Review Triage Log P3).
   summary: `OPENS_SENTENCE` in `src/explanation/template.ts` takes every «.» as a sentence end, so a slot after an abbreviation such as «ca.» or «bl.a.» would be upper-cased mid-sentence. R13 rejected this on today's rows (0 of 3 958 upper-cased slots follow an abbreviation). Count again over 5.5's new templates, totals only, and change the rule if any does.
   evidence: spec-4-4 Review Triage Log R13 (`.local/scratch-4.4/abbrev.mjs`); `src/explanation/template.ts:129` on `142caf3`; PR #99 review, https://github.com/IBE160-2026/G97-meinich/pull/99#pullrequestreview-6137693786.
+  resolved: Story 5.5a, after its full run (run.step2 id 770): over the 4 367 new templates, 1 of 33 985 slots is upper-cased as a sentence's opening, and 0 follow an abbreviation (`.local/scratch-5.5a/after.mjs`, 4.4's rule, totals only). The rule is unchanged. Few slots open a sentence now that the note, which always did, is the card's own.
 
 - source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-01.md`
   owner: Story 5.5a, before its new full run (Epic 4 retrospective, X1, Meinich 2026-12-01).

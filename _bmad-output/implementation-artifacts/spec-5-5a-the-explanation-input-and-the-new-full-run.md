@@ -119,9 +119,9 @@ context:
 - [x] `scripts/explain.ts`, `run.ts`, `plan.ts`, tests -- R13, X1
 - [x] `scripts/explain/plan.ts` -- `CENTRAL` from run 464 (scratch measurement, totals only)
 - [x] AGENTS.md, PRD, `epics.md`, `.memlog.md`, `deferred-work.md` (resolve the 10, leave the abbreviations open until after the run)
-- [ ] Full verification (AGENTS.md 1–7), payload growth per tab
-- [ ] Runs: `dump:explanations`; same-20 `--plan`, yes, run; capital `--plan`, yes, run; `--plan --all`, yes, `--all`; `dump:explanations`
-- [ ] After the run: every stored row through `figureTest` and `phraseTest` (0 fail), the abbreviation count, the skeleton share; `deferred-work.md` and Implementation Notes
+- [x] Full verification (AGENTS.md 1–7), payload growth per tab
+- [x] Runs: `dump:explanations`; same-20 `--plan`, yes, run; capital `--plan`, yes, run; `--plan --all`, yes, `--all`; `dump:explanations`
+- [x] After the run: every stored row through `figureTest` and `phraseTest` (0 fail), the abbreviation count, the skeleton share; `deferred-work.md` and Implementation Notes
 
 **Acceptance Criteria:**
 - Given the full run, when it ends, then every 62.100 AS with a default group has a text, a failure in `run.step2`, or a counted reason, and no stored text fails the figure or phrase test.
@@ -256,6 +256,33 @@ P8 of the review: the AI log entry is `a400309`; the session file follows the ru
 - 4 632 with a peer group, 59 nothing to explain, **4 573 to send**, `unchanged` 0, `withheld_by_checks` none, `stale_failed` none, `failed_unchanged` 0.
 - Central $1,3216, one send's ceiling $5,7384, **the ceiling over 3 attempts $17,2151**, the same as run 764 to the cent. Nothing that moves the ceiling has changed since: the sample runs write only `sample` rows.
 - R13 (decision 6), from the plan only: `register.explanation` holds 4 257 explained and 316 failed full-run rows (`not sample`), and the plan sends 4 573 = 4 257 + 316. So every one of the 4 257 explained rows is in the send set, and **at most 4 257** can become failed. Only a refusal at the last attempt does that (`parseTemplate`, the figure test, the phrase test, `stop_max_tokens`); every other failure leaves the row standing, counted in `stale_kept`.
+
+**The full run** (run.step2 id 770; Meinich's yes to $17,2151 after `--plan --all`, id 769; `pnpm explain --all --max-usd 17.2151`, 16 min 42 s, exit 1 for its failed rows; output to `.local/scratch-5.5a/run-all.log`, never shown):
+
+| | run 770 (5.5a) | run 464 (4.3b) |
+|---|---|---|
+| attempts | [4 573, 599, 294] | [4 573, 685, 420] |
+| explained | **4 367** | 4 257 |
+| failed | **206** | 316 (239 `required_slot_missing`) |
+| tokens in / out | 19 400 808 / 1 075 766 | 20 247 945 / 2 503 766 |
+| cost | **$1,2390** | $1,6383 |
+
+- `failure_reasons`: `absence_claim` 77, `causal_phrase` 33, `digit_outside_slot` 27, `slot_used_twice` 24, `compares_with_boundary` 15, `direction_outside_slot` 15, `meta_text` 4, `number_word` 2, `unknown_slot` 2, `rank_among_companies` 2, and 1 each for `figure_without_name`, `recommending_phrase`, `repeated_slot_words`, `placement_without_verb`, `rank_word_outside_slot`. No `required_slot_missing`.
+- `stale_kept` {}, `lost_batches` 0, `stale_failed` {}. `refused_written` 177, and `refused_labelled` 29 (counted, never written).
+- **R13 (decision 6), the old dump against the table** (`.local/scratch-5.5a/after.mjs`, full-run rows):
+  - of 4 257 explained before, 4 090 are explained again and **167 are now failed**, each a refusal at its last attempt (`stale_kept` is empty);
+  - of 316 failed before, 277 are explained now and 39 failed again;
+  - every one of the 4 573 rows was written by run 770.
+- **The dump after the run:** `.local/explanation-dumps/20261202T200536Z`, sha256 `6e8e7ad0…cfd92`.
+  - full run explained: 4 367 rows, md5 `30efca03d6eb5c0f3201725e4903f978`;
+  - full run failed: 206 rows, md5 `f69eb3b14917bca451f22bdf6279b652`;
+  - sample explained: 37 rows, md5 `94f23d7463dd76171730891a6c8385a7`;
+  - sample failed: 2 rows, md5 `6d5a36a09a58529be0cdace9fbbf78bf`;
+  - total 4 612 rows, md5 `4baa5fb48ac70d9080798466b5a57fa8`.
+- **No stored text fails the figure or the phrase test.** `pnpm explain --plan --all` after the run (run.step2 id 771, nothing sent) gave `unchanged` 4 367 (= explained), `withheld_by_checks` {}, `failed_unchanged` 206 (= failed), `stale_failed` {} and would send 0. X1 ran both checks on all 4 367 rows.
+- **Abbreviations** (the acceptance criterion): over the 4 367 new templates, 1 of 33 985 slots is upper-cased as a sentence's opening, and 0 follow an abbreviation. The rule is unchanged (`deferred-work.md` resolved).
+- **Skeleton share** (for 5.5b's reading, not a threshold): 760 of 4 367 templates (17 %), against 4 227 of 4 257 (99 %) in run 464.
+- **For 5.5b's reading:** `absence_claim` rose from 17 (run 464) to 77, and `digit_outside_slot` from 0 to 27, among the final refusals. Both are refused, so none is stored, but the reading may look at what the new prompt invites.
 
 ## Spec Change Log
 

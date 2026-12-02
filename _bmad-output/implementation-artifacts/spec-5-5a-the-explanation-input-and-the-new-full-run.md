@@ -250,6 +250,13 @@ P8 of the review: the AI log entry is `a400309`; the session file follows the ru
 - Skeleton share (decision 5, totals only): **10 of the 18** stored in this run (9 once, 1 twice). Over both confirmation runs: 15 of 37.
 - R14: the run counts no paragraph lacking a capital gap's rank or gap slot on its own. Its record holds only last-attempt reasons, and `required_slot_missing` is not among them. Earlier attempts' refusals are not recorded by reason.
 
+**For Story 5.5b's reading (Meinich, 2026-12-02), not a threshold:** over both confirmation runs, 15 of the 37 stored templates hold the run-237 skeleton (5 of 19 in run 766, 10 of 18 in run 768), against 4 227 of 4 257 in run 464. The reading counts the share again over the full run's texts and judges whether the text still follows one pattern.
+
+**`pnpm explain --plan --all` before the full run** (run.step2 id 769, nothing sent):
+- 4 632 with a peer group, 59 nothing to explain, **4 573 to send**, `unchanged` 0, `withheld_by_checks` none, `stale_failed` none, `failed_unchanged` 0.
+- Central $1,3216, one send's ceiling $5,7384, **the ceiling over 3 attempts $17,2151**, the same as run 764 to the cent. Nothing that moves the ceiling has changed since: the sample runs write only `sample` rows.
+- R13 (decision 6), from the plan only: `register.explanation` holds 4 257 explained and 316 failed full-run rows (`not sample`), and the plan sends 4 573 = 4 257 + 316. So every one of the 4 257 explained rows is in the send set, and **at most 4 257** can become failed. Only a refusal at the last attempt does that (`parseTemplate`, the figure test, the phrase test, `stop_max_tokens`); every other failure leaves the row standing, counted in `stale_kept`.
+
 ## Spec Change Log
 
 ## Review Triage Log

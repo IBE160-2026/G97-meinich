@@ -2,7 +2,7 @@
 title: 'Story 5.5b: 30 explanations read by a person, and the seed'
 type: 'feature'
 created: '2026-12-02'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: 'f4df58792a26e8f78287e91594b922eef2d59ec3'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -192,6 +192,35 @@ Not run: the "Committed seed", "Demo A's card" and "The note" rows, which belong
 ## Spec Change Log
 
 ## Review Triage Log
+
+Review pass 1 (2026-12-02), three layers over the diff from `f4df587`: Blind Hunter (BH), Edge Case Hunter (EC), Verification Gap (VG, no gap found). Each verdict was checked against the code by the orchestrating session. Widenings were counted over run 770's 4 367 stored templates and its 177 written refusals, totals only.
+
+| ID | Layer | Finding | Verdict | Evidence | Route |
+|---|---|---|---|---|---|
+| P1 | BH | The spec is `in-review` while the story stays `in-progress` | low | AGENTS.md: they move in the same commit | patch: story to `review` with the triage |
+| P2 | BH, VG | The loader's unknown-status refusal has no test | medium | no test names it; the table's check would still reject the row, with the database's message | patch: a `pending` and an arbitrary status refuse the load |
+| P3 | EC, BH, VG | A failed row is inserted without comparing its `dataset` with the manifest's | low | an explained row gets `dataset_mismatch` from the figure test; a failed one loads with any tag | patch: refuse a failed row of another dataset, with a test |
+| P4 | EC | `readingDraw` returns fewer than 30 without a signal | low | it slices what it has | patch: throw when fewer than asked, with a test |
+| P5 | BH | Comments count run 770's hits as 3 056, 3 112 or 3 052 | low | `request.ts` (3 056), `phrases.ts` (3 112); 3 052 is driftsmargin's alone | patch: each comment says which form it counts |
+| P6 | BH, EC | AGENTS.md step 7 states the seeded result while `EXPLANATIONS_IN_SEED` is false; and the guard is read as enforcing the seed state, though it counts document companies only | low | `scripts/seed-export.ts`, `scripts/explain-compute.ts` | patch: step 7's sentence holds once the seed holds explanations; the guard's doc says it counts `register.document` companies outside the manifest only |
+| P7 | BH | A passing case labelled «a placement slot» uses `{{driftsmargin.gap}}` | low | `test/explanation/phrase-test.test.ts` | patch: rename, and add the real `{{x.plassering}}` case |
+| P8 | BH | One concept, three names (`documentCompaniesOutsideSeed`, `…OutsideManifest`, `document_companies_outside_seed`), and the store reads through a separate reader connection without saying so | low | `scripts/explain.ts`, `scripts/explain-compute.ts`, `scripts/explain/run.ts` | patch: one name; the comment says it reads as `reader` in its own snapshot |
+| P9 | BH | No db test restores a failed row and a `sample` row over a seeded identical full-run row, the step 7 case | medium | the restore tests seed no row first | patch: that test |
+| P10 | BH | `pnpm seed` reports explained and failed rows as one `loaded` count | low | `LoadResult.explanationsLoaded` | patch: report them apart |
+| Q1 | BH | `value_after_direction` misses the reversed order «med {{x.egen}} {{x.retning}}» | medium | **2 stored**, 0 refused; «på» 0, fillers («med hele/sine») 0 | intent_gap: decision 1's shape is Meinich's; asked at the stop before the first `--plan` |
+| Q2 | EC | `compares_with_boundary` misses «høyere/lavere enn beste fjerdedel» | medium | **1 stored**; «større/mindre enn grensen» 0, «høyere/lavere enn den» 0, «… enn {{x.beste}}» 0 | intent_gap: decision 2 named the two phrases; asked at the stop |
+| R1 | EC | The guard does not see changed `key_figures` or `company` rows | low | decision 3 guards the document rows; `pnpm seed` reloads every table | reject; the doc says so (P6) |
+| R2 | EC | A manifest-listed company could have extra document years restored | false | Story 5.4's export writes every document row of an allow-listed company (`seed-export` refuses only rows outside the list), so the local dump holds only other companies |
+| R3 | EC, BH | A failed row of an orgnr not in `register.company` aborts the load with a raw 23503 | low | the export writes only stored rows, whose orgnr references the company (`ON DELETE CASCADE`); a fix adds a branch for a state the export cannot write | reject |
+| R4 | EC | A header without `sample` gives a misleading message | false | the loader requires the header to name exactly the table's columns (`seed-load.ts`, `headerColumns`) | reject |
+| R5 | EC | «på» after the direction | false | 0 stored, 0 refused | reject |
+| R6 | EC | `restore` compares only the dump header's columns | false | by issue #100's design: a dump is read by its own header | reject |
+| R7 | EC | Two dump rows with one key give a misleading 23505 | false | a dump is read from a table keyed `(orgnr, sample)` | reject |
+| R8 | BH | The export may write a quoted `""` that the loader then refuses | low | no stored row holds an empty text; CI's round trip refuses the load loudly at once | reject |
+| R9 | BH | `readingDraw` may draw a text the card withholds | false | the draw follows the full run, whose `--plan --all` must show `withheld_by_checks` {} (decision 3, step 7) | reject |
+| R10 | BH | Decision 4 has no test | false | it lifts a restriction; there is no state to guard | reject |
+| R11 | VG | The restore's quoted `""` against NULL has no direct test | low | the md5 check (`row_to_json`) tells them apart and refuses | reject |
+
 
 ## Verification
 

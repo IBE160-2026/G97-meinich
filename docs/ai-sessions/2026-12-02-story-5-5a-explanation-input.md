@@ -87,6 +87,13 @@ Plan runs 764, 765, 767, 769 and 771 made no model call. After the full run, pla
 - **The BMAD session** made the counts, the spec, the measurement of `CENTRAL`, the triage, full verification and the runs. It also found that checkpoint 2's prompt was wrong about `EXPERIENCE.md`.
 - **The implementation subagent** wrote the code, the tests, the guard removals and the review fixes.
 
+## Merge
+
+- **CI:** green on `c7e11f7`, run 46962779241. Its first attempt was cancelled at the job's 20-minute limit after 226 of 263 e2e tests had passed, because installing Playwright Chromium took 6 min 9 s instead of about 20 s; Meinich re-ran it.
+- **Review:** the review session posted it on `c7e11f7`, with seven line comments: https://github.com/IBE160-2026/G97-meinich/pull/103#pullrequestreview-6158958271. One asked for a change before merge (P1): the profit fragment writes «ligger {{driftsmargin.retning}} med {{driftsmargin.egen}}», read as the distance from the median, in 3 052 of run 770's 4 367 texts, against 0 in 4.3b. Its triage (P1–P7) was added to the spec's Review Triage Log by the review session after the merge.
+- **Merged without that change:** PR #103 by Meinich, 2026-12-02 21:03 UTC, as `3d86fcc`. Meinich moved the change to Story 5.5b: the fragment, a phrase-test reason and a new full run before 5.5b draws its texts. The spec's Spec Change Log, `deferred-work.md`, `epics.md` Story 5.5a and 5.5b and `epic-5-context.md` say so. Story 5.5a's last acceptance criterion is not met.
+- Issue #102 is closed. Story 5.5b is next.
+
 ## Links
 
 - AI log: `docs/ai-log.md`, «2026-12-02 — Story 5.5a: the explanation input before one paid run, and a write rule that lets a failure replace a text».

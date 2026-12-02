@@ -2746,6 +2746,7 @@ So that the run is paid for once and the 30 texts Story 5.5b reads are the ones 
 **Given** the finished run
 **When** Story 5.5b starts
 **Then** no change to the prompt, the slot texts or R14 is left for it; one would make every stored row stale or change its digest
+(Not met: the review of PR #103 found that the profit fragment writes «ligger {{driftsmargin.retning}} med {{driftsmargin.egen}}», read as the distance from the median, in 3 052 of run 770's 4 367 texts; Meinich merged without the change and moved it to Story 5.5b, 2026-12-02.)
 
 ### Story 5.5b: 30 explanations read by a person, and the seed
 
@@ -2753,11 +2754,16 @@ As the owner of Peerless,
 I want a sample of stored explanations read by a person before they are published,
 So that recommending phrasing the list missed is caught and added.
 
-**Implements:** FR-54, FR-73 (stored explanations in the demo seed) · **Invariants:** AD-7, AD-9, AD-13, AD-16 · **UX:** – · **Issue / branch / PR:** one issue, branch `story/5.5b-explanation-review`, one PR (AGENTS.md Git workflow). Split from Story 5.5 by the Epic 4 retrospective (Meinich, 2026-12-01); it reads the texts of Story 5.5a's run, the last before the seed.
+**Implements:** FR-52 (the prompt), FR-54, FR-73 (stored explanations in the demo seed) · **Invariants:** AD-7, AD-9, AD-13, AD-16 · **UX:** – · **Issue / branch / PR:** one issue, branch `story/5.5b-explanation-review`, one PR (AGENTS.md Git workflow). Split from Story 5.5 by the Epic 4 retrospective (Meinich, 2026-12-01); it first makes the prompt change Story 5.5a left (Meinich, 2026-12-02, at the merge of PR #103) and its new full run, the last before the seed, and reads that run's texts.
 
 **Acceptance Criteria:**
 
-**Given** the stored explanations of Story 5.5a's full run
+**Given** the profit fragment of 5.5a's prompt, which writes «ligger {{driftsmargin.retning}} med {{driftsmargin.egen}}» (read as the distance from the median; 3 052 of run 770's 4 367 texts)
+**When** this story starts, before any text is drawn
+**Then** the fragment is rewritten, a phrase-test reason refuses a direction slot followed by «med» and an `egen`, `median` or `beste` slot, with its known-bad and known-good cases, and `pnpm explain --plan --all` prints the ceiling of a new full run
+**And** after Meinich's yes to it, the full run stores a text, a failure recorded in step 2's run record, or a counted reason for every 62.100 company's default peer group, and no stored text fails the figure test or the phrase test
+
+**Given** the stored explanations of that full run
 **When** the review is done, before they are committed to the demo seed
 **Then** 30 are drawn at random (the seed of the draw recorded) and read by a person
 

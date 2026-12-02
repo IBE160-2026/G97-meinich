@@ -2,7 +2,7 @@
 title: 'Story 5.5a: The explanation input and the new full run'
 type: 'feature'
 created: '2026-12-01'
-status: 'in-review'
+status: 'done'
 baseline_commit: '9759702ae3e80e895ae8d769fd2198f2aa1782fa'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -286,6 +286,8 @@ P8 of the review: the AI log entry is `a400309`; the session file follows the ru
 
 ## Spec Change Log
 
+- **2026-12-02, Meinich (merge of PR #103 without the review's change):** the last acceptance criterion, that no change to the prompt, the slot texts or R14 is left for 5.5b, is not met. The review of PR #103 found that the profit fragment (`PROMPT_FRAGMENTS.profit`, `scripts/explain/request.ts:51`) writes «ligger {{driftsmargin.retning}} med {{driftsmargin.egen}}», which reads as the distance from the median («ligger under medianen med 4,1 %»), not as the company's own value; 3 052 of run 770's 4 367 stored templates hold it (4 more for another figure), against 0 in the 4.3b dump `20261201T202112Z`, and no phrase-test reason refuses it. Meinich merged without the change and moved it to Story 5.5b: the fragment rewritten, a phrase-test reason with its known-bad and known-good cases, and a new full run after Meinich's yes to its ceiling, before 5.5b draws its 30 texts (`deferred-work.md`, `epics.md` Story 5.5b). The texts of run 770 are therefore not the ones that ship.
+
 ## Review Triage Log
 
 Review pass 1 (2026-12-02), three layers over the diff from `9759702`: Blind Hunter (BH), Edge Case Hunter (EC), Verification Gap (VG). Each verdict was checked against the code by the orchestrating session.
@@ -312,6 +314,22 @@ Review pass 1 (2026-12-02), three layers over the diff from `9759702`: Blind Hun
 | R8 | BH | The fallback of decision 5 has no trigger | false | checkpoint 1, question 5 («som foreslått»): the fallback follows a confirmation sample below its threshold | reject |
 | R9 | VG | Comments in `explanation-payload.ts:334` and `run.ts:285` still name `{{mangler.dokument}}` | false | both describe sample run 234's stored text, which is accurate history | reject |
 | R10 | BH | The default-analysis db test never compares a subject with a note | false | the note is outside the digest (decision 1), so it cannot make the two paths' digests differ | reject |
+
+### Review of PR #103 (review session, 2026-12-02)
+
+Posted on `c7e11f7` by Meinich, with CI green (run 46962779241, re-run after the first attempt hit the job's 20-minute limit while installing Playwright): https://github.com/IBE160-2026/G97-meinich/pull/103#pullrequestreview-6158958271. Seven line comments, each the review session's. Meinich merged with no change; the triage is written here after the merge.
+
+| # | Finding | Route |
+|---|---|---|
+| P1 | `scripts/explain/request.ts:51`: the profit fragment (`PROMPT_FRAGMENTS.profit`, `scripts/explain/request.ts:51`) writes «ligger {{driftsmargin.retning}} med {{driftsmargin.egen}}», which reads as the distance from the median («ligger under medianen med 4,1 %»), not as the company's own value; 3 052 of run 770's 4 367 stored templates hold it (4 more for another figure), against 0 in the 4.3b dump `20261201T202112Z`, and no phrase-test reason refuses it | merged without the change; moved to Story 5.5b by Meinich (Spec Change Log, `deferred-work.md`) |
+| P2 | `scripts/explain/request.ts:55`: the fragments are the new skeleton: 3 347 of 4 367 templates hold «Nådde … grensen for beste fjerdedel» from the profit fragment, and 349 open the strength word for word as its fragment does; the skeleton share (760) counts only the run-237 skeleton | to Story 5.5b's reading (`deferred-work.md`) |
+| P3 | `scripts/explain/request.ts:82`: `absence_claim` rose from 17 (run 464) to 77 (run 770) among the final refusals; the rule naming «what is not in the analysis» for every company may invite it | to Story 5.5b, with the prompt change of P1 (`deferred-work.md`) |
+| P4 | `scripts/explain.ts:134`: the write rule's exception admits only a `finalRefusals` orgnr with a failed row in the same batch | checked; no change |
+| P5 | `src/explanation/figure-test.ts:179`: refusing `mangler.dokument` whatever the analysis holds makes the test stricter, with a known-bad case | checked; no change |
+| P6 | `src/explanation/phrase-test.ts:360`: R14 no longer requiring the note is no weakening; `required_slot_missing` fell from 239 to 0 | checked; no change |
+| P7 | `src/components/analysis/explanation-card.tsx:100`: the note as the card's own paragraph in every state, no ✦ and no link, covered by `e2e/oversikt.spec.ts` | checked; no change |
+
+The review's body also named 12 templates that describe the working capital with «samlet», demo A's among them, for 5.5b's reading (`deferred-work.md`).
 
 ## Verification
 

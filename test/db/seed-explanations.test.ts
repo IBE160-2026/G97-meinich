@@ -8,9 +8,10 @@
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NO_SUBJECT, subjectAnalysis } from '../../scripts/explain-compute.ts';
-import { type SeedPlan, defaultSeedPaths, parseCsv, prepareSeed } from '../../scripts/seed-format.ts';
+import { copyTable } from '../../scripts/seed-export.ts';
+import { SEED_TABLES, type SeedPlan, defaultSeedPaths, parseCsv, prepareSeed } from '../../scripts/seed-format.ts';
 import { type ExplanationCheck, loadSeed, withheldLine } from '../../scripts/seed-load.ts';
-import type { ExplanationAnalysis } from '../../src/analysis/explanation-payload.ts';
+import { namesSomething, type ExplanationAnalysis } from '../../src/analysis/explanation-payload.ts';
 import { DEMO_COMPANIES } from '../../src/demo-companies.ts';
 import { figureTest } from '../../src/explanation/figure-test.ts';
 import { phraseTest } from '../../src/explanation/phrase-test.ts';
@@ -25,7 +26,7 @@ const loaderUrl = setting('LOADER_DATABASE_URL');
 if (loaderUrl === undefined) throw new Error('LOADER_DATABASE_URL is not set; run `pnpm db:roles`');
 const loader = postgres(loaderUrl, { max: 1, onnotice: () => {} });
 
-const CHECK: ExplanationCheck = () => Promise.resolve({ subjectAnalysis, figureTest, phraseTest });
+const CHECK: ExplanationCheck = () => Promise.resolve({ subjectAnalysis, figureTest, phraseTest, namesSomething });
 
 let committed: SeedPlan;
 beforeAll(() => {
@@ -64,7 +65,20 @@ const ADVISING = `${GOOD} Selskapet bør se på kostnadene.`;
 // Fails both: the figure test refuses its number word «tre», the phrase test its «bør» (review R21).
 const BOTH = `${GOOD} Selskapet bør se på tre kostnader.`;
 
-type Row = { orgnr: string; template: string; digest: string; filingYear: number; dataset?: string };
+type Row = {
+  orgnr: string;
+  /** Null for a failed row's: an empty, unquoted field, as COPY writes NULL. */
+  template: string | null;
+  digest: string;
+  filingYear: number;
+  dataset?: string;
+  status?: 'explained' | 'failed';
+  sample?: boolean;
+  /** The slot ids as written; by default the template's distinct slots, or NULL with no template. */
+  slotIds?: string | null;
+  /** The batch_id field as written; by default a quoted batch id. */
+  batchField?: string;
+};
 
 const quote = (text: string) => `"${text.replaceAll('"', '""')}"`;
 
@@ -85,24 +99,25 @@ function explanationCsv(rows: readonly Row[]): Buffer {
     'batch_id',
     'generated_at',
   ]);
-  const lines = rows.map((row) =>
-    [
+  const lines = rows.map((row) => {
+    // slot_ids as pnpm explain writes them: the template's distinct slots in order.
+    const slotIds = row.slotIds !== undefined ? row.slotIds : row.template === null ? null : `{${referencesOf(row.template).join(',')}}`;
+    return [
       quote(row.orgnr),
-      quote('explained'),
-      quote(row.template),
-      // slot_ids as pnpm explain writes them: the template's distinct slots in order.
-      quote(`{${referencesOf(row.template).join(',')}}`),
+      quote(row.status ?? 'explained'),
+      row.template === null ? '' : quote(row.template),
+      slotIds === null ? '' : quote(slotIds),
       String(row.filingYear),
       quote(row.digest),
       quote('a'.repeat(64)),
       quote('claude-haiku-5-5'),
       quote(row.dataset ?? 'demo'),
-      'f',
-      // A full-run explained row keeps its batch (Story 4.3b, the batch check).
-      quote('msgbatch_seed'),
+      row.sample === true ? 't' : 'f',
+      // A full-run row keeps its batch (Story 4.3b, the batch check).
+      row.batchField ?? quote('msgbatch_seed'),
       quote('2026-11-27 12:00:00+00'),
-    ].join(','),
-  );
+    ].join(',');
+  });
   return Buffer.from(`${header.join(',')}\n${lines.map((line) => `${line}\n`).join('')}`);
 }
 
@@ -119,6 +134,8 @@ async function analysisOf(tx: Tx, orgnr: string): Promise<ExplanationAnalysis> {
 }
 
 const stored = (tx: Tx) => tx<{ orgnr: string; template: string }[]>`select orgnr, template from register.explanation order by orgnr`;
+
+const EXPLANATION_TABLE = SEED_TABLES.find((table) => table.name === 'explanation');
 
 describe('the loader checks every explanation against the loaded dataset (decision 8)', () => {
   it('inserts only explanations that pass, and names the rest', async () => {
@@ -224,6 +241,101 @@ describe('the loader checks every explanation against the loaded dataset (decisi
       expect(grant?.ok).toBe(false);
       expect(await loadSeed(tx, committed)).toEqual({ explanationsLoaded: 0, withheld: [] });
       expect(await stored(tx)).toEqual([]);
+    });
+  });
+});
+
+// Story 5.5b, decision 5: the loader's guards for the rows the export writes once the seed holds explanations.
+describe('the loader’s guards for the seeded explanations (Story 5.5b, decision 5)', () => {
+  it('a sample row refuses the load', async () => {
+    await rolledBack(async (tx) => {
+      const a = await analysisOf(tx, A.orgnr);
+      // GOOD loads as a full-run row (the first test of this file); only its sample flag refuses it here.
+      const plan = withRows([{ orgnr: A.orgnr, template: GOOD, digest: a.digest, filingYear: a.filingYear, sample: true }]);
+      await expect(tx.savepoint((sp) => loadSeed(sp, plan, CHECK))).rejects.toThrow('explanation.csv row 1: sample is "t", not f; the seed holds no sample row');
+    });
+  });
+
+  it('a failed row without text is inserted unchecked', async () => {
+    await rolledBack(async (tx) => {
+      await analysisOf(tx, A.orgnr);
+      // Its digest matches no analysis and its year is not B's: a failed row holds nothing to check.
+      const plan = withRows([{ orgnr: B.orgnr, status: 'failed', template: null, digest: '0'.repeat(64), filingYear: 2020 }]);
+      expect(await loadSeed(tx, plan, CHECK)).toEqual({ explanationsLoaded: 1, withheld: [] });
+      expect(await tx`select orgnr, status, template, slot_ids, batch_id from register.explanation`).toEqual([
+        { orgnr: B.orgnr, status: 'failed', template: null, slot_ids: null, batch_id: 'msgbatch_seed' },
+      ]);
+    });
+  });
+
+  it('a failed row with a text refuses the load', async () => {
+    await rolledBack(async (tx) => {
+      const a = await analysisOf(tx, A.orgnr);
+      const withText = withRows([{ orgnr: A.orgnr, status: 'failed', template: GOOD, digest: a.digest, filingYear: a.filingYear }]);
+      await expect(tx.savepoint((sp) => loadSeed(sp, withText, CHECK))).rejects.toThrow('explanation.csv row 1: a failed row holds a template or slot ids');
+      // Slot ids alone refuse it too.
+      const withSlots = withRows([
+        { orgnr: A.orgnr, status: 'failed', template: null, slotIds: '{driftsmargin.gap}', digest: a.digest, filingYear: a.filingYear },
+      ]);
+      await expect(tx.savepoint((sp) => loadSeed(sp, withSlots, CHECK))).rejects.toThrow('explanation.csv row 1: a failed row holds a template or slot ids');
+    });
+  });
+
+  it('a row whose analysis names nothing is withheld', async () => {
+    await rolledBack(async (tx) => {
+      const a = await analysisOf(tx, A.orgnr);
+      const plan = withRows([{ orgnr: A.orgnr, template: GOOD, digest: a.digest, filingYear: a.filingYear }]);
+      // The control: with the real namesSomething, demo A's analysis names its gaps, and GOOD loads.
+      expect(namesSomething(a.payload)).toBe(true);
+      expect(await tx.savepoint((sp) => loadSeed(sp, plan, CHECK))).toEqual({ explanationsLoaded: 1, withheld: [] });
+      // An analysis that names no gap and no strength: the same row, which passes both tests, is withheld.
+      const nothing: ExplanationCheck = () => Promise.resolve({ subjectAnalysis, figureTest, phraseTest, namesSomething: () => false });
+      const result = await loadSeed(tx, plan, nothing);
+      expect(result).toEqual({ explanationsLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'nothing_to_explain' }] });
+      expect(await stored(tx)).toEqual([]);
+      expect(result.withheld.map(withheldLine)).toEqual([`seed: explanation withheld, not loaded: ${A.orgnr} (nothing_to_explain)`]);
+    });
+  });
+
+  it('a quoted empty text refuses the load', async () => {
+    await rolledBack(async (tx) => {
+      const a = await analysisOf(tx, A.orgnr);
+      // A batch id written as "" is an empty text, not NULL: refused, never loaded as NULL.
+      const quoted = withRows([{ orgnr: B.orgnr, status: 'failed', template: null, digest: a.digest, filingYear: a.filingYear, batchField: '""' }]);
+      await expect(tx.savepoint((sp) => loadSeed(sp, quoted, CHECK))).rejects.toThrow('explanation.csv row 1: batch_id is a quoted empty text ("")');
+      // The same row with the field unquoted is NULL, and loads.
+      const unquoted = withRows([{ orgnr: B.orgnr, status: 'failed', template: null, digest: a.digest, filingYear: a.filingYear, batchField: '' }]);
+      expect(await loadSeed(tx, unquoted, CHECK)).toEqual({ explanationsLoaded: 1, withheld: [] });
+    });
+  });
+
+  it('an export and a load give the same rows back, a withheld row aside', async () => {
+    if (EXPLANATION_TABLE === undefined) throw new Error('explanation is not a seed table');
+    await rolledBack(async (tx) => {
+      const a = await analysisOf(tx, A.orgnr);
+      // In the export's order, by orgnr (B's sorts before A's).
+      expect([B.orgnr, A.orgnr]).toEqual([B.orgnr, A.orgnr].sort());
+      const rows: Row[] = [
+        { orgnr: B.orgnr, status: 'failed', template: null, digest: '1'.repeat(64), filingYear: a.filingYear },
+        { orgnr: A.orgnr, template: GOOD, digest: a.digest, filingYear: a.filingYear },
+        // Withheld: no company, so no analysis.
+        { orgnr: NO_SUBJECT, template: GOOD, digest: a.digest, filingYear: a.filingYear },
+      ];
+      const first = await loadSeed(tx, withRows(rows), CHECK);
+      expect(first).toEqual({ explanationsLoaded: 2, withheld: [{ orgnr: NO_SUBJECT, reason: 'no_analysis' }] });
+      // The export, as it runs once EXPLANATIONS_IN_SEED is true.
+      const exported = await copyTable(tx, EXPLANATION_TABLE, { open: false }, [], [], true);
+      const [header, ...exportedRows] = parseCsv(exported.toString('utf8'));
+      expect(exportedRows).toHaveLength(2);
+      // The rows that loaded come back as they went in; the withheld one is missing.
+      const sent = parseCsv(explanationCsv(rows).toString('utf8')).slice(1);
+      expect(exportedRows).toEqual(sent.filter((fields) => fields[0] !== NO_SUBJECT));
+      expect(header).toEqual(parseCsv(explanationCsv([]).toString('utf8'))[0]);
+      // And the exported file loads again with nothing withheld, and exports byte for byte the same.
+      const files = new Map(committed.files);
+      files.set('explanation.csv', exported);
+      expect(await loadSeed(tx, { ...committed, files }, CHECK)).toEqual({ explanationsLoaded: 2, withheld: [] });
+      expect((await copyTable(tx, EXPLANATION_TABLE, { open: false }, [], [], true)).equals(exported)).toBe(true);
     });
   });
 });

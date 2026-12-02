@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { copyTable, exportSeed } from '../../scripts/seed-export.ts';
+import { EXPLANATIONS_IN_SEED, copyTable, exportSeed } from '../../scripts/seed-export.ts';
 import {
   ALLOW_LIST_FILE,
   COVERAGE_FILE,
@@ -770,6 +770,42 @@ describe('the explanation export', () => {
       exported = rows;
     });
     expect(exported).toEqual([]);
+  });
+
+  // Story 5.5b, decision 5: once EXPLANATIONS_IN_SEED is true, the export writes every full-run row, explained and
+  // failed, and never a sample row. Run here with the flag passed, while the committed seed still holds none.
+  it('the export writes every full-run row and no sample row', async () => {
+    if (explanationTable === undefined) throw new Error('explanation is not a seed table');
+    expect(EXPLANATIONS_IN_SEED).toBe(false);
+    let exported: string[][] = [];
+    await rolledBack(admin, async (tx) => {
+      const rows = [
+        { orgnr: '000000033', status: 'explained', sample: false },
+        { orgnr: '000000041', status: 'failed', sample: false },
+        { orgnr: '000000025', status: 'explained', sample: true },
+        { orgnr: '000000041', status: 'failed', sample: true },
+      ] as const;
+      for (const orgnr of new Set(rows.map((row) => row.orgnr))) {
+        await tx`insert into register.company (orgnr, read_at) values (${orgnr}, now())`;
+      }
+      for (const row of rows) {
+        const explained = row.status === 'explained';
+        await tx`
+          insert into register.explanation (orgnr, status, template, slot_ids, filing_year, analysis_digest, prompt_hash,
+                 model_id, dataset, sample, batch_id, generated_at)
+          values (${row.orgnr}, ${row.status}, ${explained ? 'Marginen er {{driftsmargin.egen}}.' : null},
+                  ${explained ? ['driftsmargin.egen'] : null}, 2025, ${'0'.repeat(64)}, ${'0'.repeat(64)}, 'claude-haiku-5-5', 'demo',
+                  ${row.sample}, 'msgbatch_test', now())`;
+      }
+      const ours = new Set<string>(rows.map((row) => row.orgnr));
+      const [, ...all] = parseCsv((await copyTable(tx, explanationTable, { open: true }, [], [], true)).toString('utf8'));
+      // A local database may hold other rows; only these four are this test's.
+      exported = all.filter((fields) => ours.has(fields[0] ?? ''));
+    });
+    expect(exported.map((fields) => [fields[0], fields[1], fields[9]])).toEqual([
+      ['000000033', 'explained', 'f'],
+      ['000000041', 'failed', 'f'],
+    ]);
   });
 });
 

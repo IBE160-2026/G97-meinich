@@ -412,11 +412,29 @@ export function prepareSeed(paths: SeedPaths): SeedPlan {
 // RFC 4180 as COPY … (FORMAT csv) writes it: comma, double quote, LF or
 // CRLF row ends, quotes doubled inside quoted fields.
 export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
+  return parseCsvCells(text).map((row) => row.map((cell) => cell.value));
+}
+
+/**
+ * A CSV field and whether any part of it was quoted. COPY … (FORMAT csv)
+ * writes NULL as an unquoted empty field and an empty text as `""`, so only
+ * `quoted` tells the two apart (Story 5.5b, decision 5).
+ */
+export type CsvCell = { readonly value: string; readonly quoted: boolean };
+
+/** parseCsv, keeping for each field whether it was quoted. */
+export function parseCsvCells(text: string): CsvCell[][] {
+  const rows: CsvCell[][] = [];
+  let row: CsvCell[] = [];
   let field = '';
+  let wasQuoted = false;
   let quoted = false;
   let i = 0;
+  const endField = () => {
+    row.push({ value: field, quoted: wasQuoted });
+    field = '';
+    wasQuoted = false;
+  };
   while (i < text.length) {
     const ch = text[i];
     if (quoted) {
@@ -435,14 +453,13 @@ export function parseCsv(text: string): string[][] {
     }
     if (ch === '"') {
       quoted = true;
+      wasQuoted = true;
     } else if (ch === ',') {
-      row.push(field);
-      field = '';
+      endField();
     } else if (ch === '\n' || ch === '\r') {
-      row.push(field);
+      endField();
       rows.push(row);
       row = [];
-      field = '';
       if (ch === '\r' && text[i + 1] === '\n') i += 1;
     } else {
       field += ch;
@@ -450,8 +467,8 @@ export function parseCsv(text: string): string[][] {
     i += 1;
   }
   if (quoted) throw new SeedRefusal('CSV: unterminated quoted field');
-  if (field !== '' || row.length > 0) {
-    row.push(field);
+  if (field !== '' || wasQuoted || row.length > 0) {
+    endField();
     rows.push(row);
   }
   return rows;

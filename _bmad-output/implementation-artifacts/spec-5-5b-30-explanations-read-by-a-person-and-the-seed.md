@@ -200,6 +200,21 @@ Not run: the "Committed seed", "Demo A's card" and "The note" rows, which belong
 - `test/explanation/phrase-test.test.ts`: the passing case that used `{{driftsmargin.gap}}` is named a gap slot; a real placement case, «{{x.retning}} med {{x.plassering}}», is outside the rule's slots and is refused by `placement_without_verb`, as the test states.
 - `test/db/restore-explanations.test.ts` "after a seed with explanations, the seeded rows are skipped and the sample row inserted, with the counts printed": the CLI's path on a rolled-back transaction, the seeded full-run explained and failed rows skipped, the sample row inserted, «1 rows inserted, 2 identical to the stored row, skipped» printed.
 
+**Full verification, steps 1–6 (the orchestrating session, 2026-12-02, after the review fixes `5057f85`):**
+- 1–2: `check:pins`, `check:env`, `lint`, `typecheck` pass; `pnpm test --maxWorkers=2`: 123 files, 2 829 tests.
+- 3: `pnpm dump:explanations` found the table identical to `.local/explanation-dumps/20261202T200536Z`, so nothing was written. `pnpm seed` ×2 (`explanations: 0 explained loaded, 0 failed loaded, 0 withheld`) and `pnpm seed:export`: `git status seed/` shows nothing changed.
+- 4: `pnpm test:db` 27 files, 282 tests; `pnpm test:ingest` 392.
+- 5: `pnpm build`, `pnpm check:routes`.
+- 6: e2e `chromium` 212, `db-down` 7, `synthetic --no-deps` 44.
+- Payload: `src/components`, `src/app` and `src/messages` are unchanged, so the pages equal `main`'s. Payload growth per tab is measured at the seed commit, when the card shows the seeded texts.
+
+**The guard (decision 3), shown on the real database.**
+- After `pnpm restore:documents` (documents 2 785, columns 5 556), `pnpm explain --sample 20 --max-usd 0.0001` exited 1: «register.document holds 837 companies the seed's manifest does not list (document_figure_orgnrs), so the analyses are not the seed's; run `pnpm seed` first». Its run.step2 record (id 875) holds `document_companies_outside_manifest` 837, `sent` 0 and 0 tokens, and `register.explanation` still held 0 rows.
+- The `--max-usd` of $0.0001 was a second stop: the ceiling check would have refused before the model if the guard had not.
+- `pnpm seed` then put the database back as the seed leaves it.
+
+**`pnpm explain --plan --sample 20` on the seeded database** (run.step2 id 876, nothing sent): 0 document companies outside the manifest, 41 subjects, 20 with a peer group, 1 nothing to explain, **19 to send**, `unchanged` 0, stale rows none. Central $0,0055, one send's ceiling $0,0238, **the ceiling over 3 attempts $0,0715**, as run 765 in 5.5a.
+
 ## Spec Change Log
 
 ## Review Triage Log

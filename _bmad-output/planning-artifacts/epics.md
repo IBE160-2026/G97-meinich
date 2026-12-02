@@ -2160,7 +2160,7 @@ So that the first page gives the whole picture before I open the table.
 
 **Given** the card "Største styrke"
 **When** it renders
-**Then** it shows the figure with the highest Plassering at or beyond beste fjerdedel, ties broken by figure number, with no kroner; no-direction figures and kontantandel never qualify
+**Then** it shows the figure with the highest Plassering at or beyond beste fjerdedel, ties broken by figure number, with no kroner; varekostnadsandel (3), no-direction figures and kontantandel never qualify (varekostnadsandel since Story 5.5a, decision 2)
 **And** with none it reads "Ingen nøkkeltall ligger på eller over beste fjerdedel."
 
 **Given** the card "Mangler grunnlag"

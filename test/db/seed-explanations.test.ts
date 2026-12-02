@@ -49,14 +49,14 @@ async function rolledBack(fn: (tx: Tx) => Promise<void>): Promise<void> {
 
 // A template demo A's default analysis passes, through the figure test and the
 // phrase test: the profit gap, every capital gap (arbeidskapital, kfd, lgd) with
-// its rank right after it, and a slot of the first strength (vare), each named
-// before its slots (R14).
+// its rank right after it, and a slot of the first strength (oml, since Story
+// 5.5a took vare out of the strengths), each named before its slots (R14).
 const GOOD =
   'Analysen gjelder {{aar}}. Driftsmarginen ligger {{driftsmargin.retning}} blant {{antall}}, ' +
   'og gapet til beste fjerdedel er {{driftsmargin.gap}} per år. ' +
   'Arbeidskapitalen gir et kapitalgap på {{arbeidskapital.gap}} én gang, {{arbeidskapital.rang}}. ' +
   'Kundefordringsdagene gir {{kfd.gap}} én gang, {{kfd.rang}}, og leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. ' +
-  'Varekostnadsandelen ligger {{vare.retning}}.';
+  'Omløpshastigheten ligger {{oml.retning}}.';
 // parseTemplate accepts it; the figure test refuses its number word.
 const BAD = 'Analysen gjelder {{aar}}, med {{antall}} og tre gap.';
 // The figure test passes it (no number); the phrase test refuses its «bør».

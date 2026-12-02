@@ -241,8 +241,8 @@ describe('a run', () => {
       'kfd.rang',
       'lgd.gap',
       'lgd.rang',
-      'vare.egen',
-      'vare.plassering',
+      'oml.egen',
+      'oml.plassering',
     ]);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -673,8 +673,8 @@ describe('the run record', () => {
 
 describe('the plan', () => {
   it('--plan prints the count per wording', async () => {
-    // Demo A: driftsmargin and lgd over the median, kfd and vare under it, oml over it; three ranked capital gaps.
-    // Andre (under) is its third strength, past the payload's cap of two since Story 4.3b.
+    // Demo A: driftsmargin and lgd over the median, kfd under it; its strengths oml over it and andre under it
+    // (vare is never a strength since Story 5.5a); three ranked capital gaps.
     const { store } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining() });
     const lines = await planLines(store, ALL, () => AT);
     expect(lines).toContain('  direction words: «over medianen» 6, «under medianen» 4, «lik medianen» 0');
@@ -830,7 +830,7 @@ describe('the request and the template', () => {
     ['Selskapet er blant de {{driftsmargin.plassering}} beste.', 'placement_without_bedre_enn'],
     ['Selskapet gjør det bedre enn. {{driftsmargin.plassering}} er plasseringen.', 'placement_without_bedre_enn'],
     ['{{driftsmargin.plassering}} er plasseringen.', 'placement_without_bedre_enn'],
-    ['Bedre enn {{driftsmargin.plassering}}, men ikke {{vare.plassering}}.', 'placement_without_bedre_enn'],
+    ['Bedre enn {{driftsmargin.plassering}}, men ikke {{oml.plassering}}.', 'placement_without_bedre_enn'],
   ])('a placement slot right after «bedre enn» in its sentence: %j gives %s', (text, kind) => {
     const parsed = parseTemplate(text, demoA.slots);
     expect(parsed.kind === 'template' ? 'template' : parsed.reason).toBe(kind);

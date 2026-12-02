@@ -101,12 +101,17 @@ export function capitalCard(document: DocumentBenchmark, basis: DocumentBasis['k
 }
 
 /**
- * The figures that never qualify as Største styrke (decision 2): the check
- * row (6), personnel cost per FTE (8), equity ratio (13), revenue growth
- * (14) and cash share. Each has no direction in the engine as well; the set
- * keeps the rule even if a direction were added.
+ * The figures that never qualify as Største styrke (decision 2): cost of
+ * goods share (3), the check row (6), personnel cost per FTE (8), equity
+ * ratio (13), revenue growth (14) and cash share. Each but (3) has no
+ * direction in the engine as well; the set keeps the rule even if a
+ * direction were added. Cost of goods share keeps its ↓ direction, but a
+ * low share says what kind of business a company is (a consultancy files
+ * none), not how well it performs, so 0 % is never its strength (Story
+ * 5.5a, decision 2, Meinich 2026-12-01).
  */
 export const NEVER_STRENGTH: ReadonlySet<FigureKey> = new Set<FigureKey>([
+  'vare',
   'total',
   'lonnArsverk',
   'egenkapitalandel',

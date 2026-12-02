@@ -70,10 +70,12 @@ describe('the payload', () => {
       'det nest største kapitalgapet',
       'det tredje største kapitalgapet',
     ]);
-    // Største styrke "Varekostnadsandel", then the next; the third, «Andel andre driftskostnader», is past the cap (Story 4.3b).
-    expect(names(payload.strengths)).toEqual(['Varekostnadsandel', 'Omløpshastighet driftseiendeler']);
+    // Største styrke "Omløpshastighet driftseiendeler", then the next. Varekostnadsandel, at or beyond beste
+    // fjerdedel, is never a strength (Story 5.5a, decision 2): it has no slot.
+    expect(names(payload.strengths)).toEqual(['Omløpshastighet driftseiendeler', 'Andel andre driftskostnader']);
+    expect(analysis.slots.filter((entry) => entry.id.startsWith('vare.'))).toEqual([]);
     expect(slot(analysis, 'driftsmargin.retning')?.text).toBe('over medianen');
-    expect(slot(analysis, 'vare.retning')?.text).toBe('under medianen');
+    expect(slot(analysis, 'andre.retning')?.text).toBe('under medianen');
     expect(payload.notes).toEqual([]);
     expect(payload.year).toEqual({ id: 'aar', text: '2025' });
   });
@@ -302,22 +304,22 @@ describe('the meaning of the slot fields', () => {
       ['Leverandørgjeldsdager', 'higher'],
     ]);
     expect(payload.strengths.map((item) => [item.name, item.better])).toEqual([
-      ['Varekostnadsandel', 'lower'],
       ['Omløpshastighet driftseiendeler', 'higher'],
+      ['Andel andre driftskostnader', 'lower'],
     ]);
   });
 
-  // Story 4.3b, decision 1: the length of the text. The subject is the first covered AS in the seed with five
-  // strengths or more by Største styrke's rule; the expected names are strengthOrder's, read through the page's labels.
+  // Story 4.3b, decision 1: the length of the text. The subject is the first covered AS in the seed with three
+  // strengths or more by Største styrke's rule (five before Story 5.5a took vare out); the expected names are strengthOrder's, read through the page's labels.
   it('the payload holds at most two strengths', () => {
     expect(MAX_STRENGTHS).toBe(2);
     const orderOf = (orgnr: string) => {
       const computed = analysisOf(seedInput(orgnr));
       return computed.kind === 'analysis' ? strengthOrder(computed.shown.benchmark, computed.shown.documentBenchmark) : [];
     };
-    const subject = firstCoveredAs((orgnr) => orderOf(orgnr).length >= 5);
+    const subject = firstCoveredAs((orgnr) => orderOf(orgnr).length >= 3);
     const order = orderOf(subject);
-    expect(order.length).toBeGreaterThanOrEqual(5);
+    expect(order.length).toBeGreaterThanOrEqual(3);
     const { payload, slots } = explained(subject);
     expect(names(payload.strengths)).toEqual(order.slice(0, 2).map((key) => t(KEY_FIGURE_ROWS[key].label)));
     // A strength past the cap has no slot: neither in the payload nor in the digest's slot table.

@@ -117,7 +117,7 @@ context:
 - [x] payload, figure test, R14, card and component, fixtures and tests -- the note
 - [x] `scripts/explain/request.ts`, tests -- fragments, the rank rule, the note rules out
 - [x] `scripts/explain.ts`, `run.ts`, `plan.ts`, tests -- R13, X1
-- [ ] `scripts/explain/plan.ts` -- `CENTRAL` from run 464 (scratch measurement, totals only)
+- [x] `scripts/explain/plan.ts` -- `CENTRAL` from run 464 (scratch measurement, totals only)
 - [x] AGENTS.md, PRD, `epics.md`, `.memlog.md`, `deferred-work.md` (resolve the 10, leave the abbreviations open until after the run)
 - [ ] Full verification (AGENTS.md 1–7), payload growth per tab
 - [ ] Runs: `dump:explanations`; same-20 `--plan`, yes, run; capital `--plan`, yes, run; `--plan --all`, yes, `--all`; `dump:explanations`
@@ -128,6 +128,16 @@ context:
 - Given the finished run, when 5.5b starts, then no change to the prompt, the slot texts or R14 is left.
 
 ## Implementation Notes
+
+**`CENTRAL` (task 6, decision 10; the orchestrating session, 2026-12-02).** Measured over run 464 (run.step2 id 464) by reading its three batches' results back from the results endpoint, with no model call, in a worktree at the baseline `9759702`, so each analysis was computed on unchanged code. Only totals were kept (`.local/scratch-5.5a/central-result.json`): no text, no orgnr.
+
+| | answers | input tokens | output tokens | mean in | mean out |
+|---|---|---|---|---|---|
+| without a capital gap | 5 342 | 18 945 855 | 2 212 117 | 3 547 | 414 |
+| with a capital gap | 336 | 1 302 090 | 291 649 | 3 875 | 868 |
+| total | 5 678 | 20 247 945 | 2 503 766 | | |
+
+Every result succeeded, and every request's digest equals its analysis's. The totals equal run 464's own record, with 4 573, 685 and 420 answers per attempt. The old values (2 930/582 and 3 634/1 244, from sample runs) put output too high and input too low.
 
 **Dispatch of 2026-12-02: the code and documentation tasks only** (Meinich's order: tasks 1–5 and 7; not `CENTRAL`, full verification, the runs or anything after them). Seven commits, `7540df7` … `f90d44c`, on `story/5.5a-explanation-input`, not pushed. No model call, no `pnpm explain` in any mode, no row written or deleted; the only database work was read-only queries and `pnpm test:db` (rolled back).
 

@@ -17,14 +17,18 @@ import { MAX_TOKENS, SYSTEM_PROMPT } from './request.ts';
 export { PRICE_DATE, PRICE_PER_MTOK } from '../classify/plan.ts';
 
 /**
- * The central estimate per answer, measured (Story 4.3b, checkpoint 1,
- * 2026-11-29; run.step2's token counts over the answers of each run): the
- * same 20, runs 234 and 237, 2 930 in and 582 out; the capital sample,
- * runs 247 to 252, 3 634 in and 1 244 out. Thinking is in the output.
+ * The central estimate per answer, measured (Story 5.5a, 2026-12-02) over
+ * every answer of Story 4.3b's full run, run.step2 id 464: its three
+ * batches' results read back with no model call, 5 678 answers, each
+ * request's payload kind from its analysis (the digest checked); the totals
+ * equal run 464's own, 20 247 945 in and 2 503 766 out. Without a capital
+ * gap, 5 342 answers: 3 547 in and 414 out on average; with one, 336
+ * answers: 3 875 in and 868 out. Thinking is in the output. Measured under
+ * 4.3b's prompt and payload, which still held the note.
  */
 export const CENTRAL = {
-  plain: { input: 2930, output: 582 },
-  capital: { input: 3634, output: 1244 },
+  plain: { input: 3547, output: 414 },
+  capital: { input: 3875, output: 868 },
 } as const;
 // Norwegian text and JSON keys run fewer characters per token than
 // classify's register text.

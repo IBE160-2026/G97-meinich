@@ -1054,9 +1054,9 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     expect(demoA.payload.capital_gaps_one_off).not.toHaveLength(0);
     const { store } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining(plain), [UNKNOWN]: explaining(plain) });
     const lines = await planLines(store, ALL, () => AT);
-    // Measured per answer at checkpoint 1: 3 634 in and 1 244 out with a capital gap, 2 930 and 582 without.
-    const inTokens = 3634 + 2 * 2930;
-    const outTokens = 1244 + 2 * 582;
+    // Measured per answer over run 464 (Story 5.5a): 3 875 in and 868 out with a capital gap, 3 547 and 414 without.
+    const inTokens = 3875 + 2 * 3547;
+    const outTokens = 868 + 2 * 414;
     const usd = new Decimal(inTokens).mul('0.05').add(new Decimal(outTokens).mul('0.25')).div(1_000_000);
     expect(lines).toContain(
       `  central, measured per answer by payload kind (1 with a capital gap, 2 without): ${new Decimal(inTokens).div(1_000_000).toFixed(4)} M in, ${new Decimal(outTokens).div(1_000_000).toFixed(4)} M out, ${dollars(usd)}`,

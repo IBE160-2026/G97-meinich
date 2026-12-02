@@ -2,7 +2,7 @@
 title: 'Story 5.5a: The explanation input and the new full run'
 type: 'feature'
 created: '2026-12-01'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '9759702ae3e80e895ae8d769fd2198f2aa1782fa'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -190,6 +190,31 @@ Every result succeeded, and every request's digest equals its analysis's. The to
 ## Spec Change Log
 
 ## Review Triage Log
+
+Review pass 1 (2026-12-02), three layers over the diff from `9759702`: Blind Hunter (BH), Edge Case Hunter (EC), Verification Gap (VG). Each verdict was checked against the code by the orchestrating session.
+
+| ID | Layer | Finding | Verdict | Evidence | Route |
+|---|---|---|---|---|---|
+| P1 | VG | `postgresStore.stored()` now selects `template`, `slot_ids`, `filing_year`, `dataset` for X1, and no db test reads them back; one dropped column would make every restored row `withheld_by_checks` and resent | medium | `test/db/explanation.test.ts:369` checks only `orgnr`, `status`, `batch_id`; every X1 test uses `fakeStore` | patch: a db test that a written explained row comes back with those columns and `checksRefusal` passes it |
+| P2 | VG, BH | `stale_kept` through `recordFailure` (an expired request, a lost batch at the last attempt) has no test | medium | the kept-row `it.each` covers only `no_result_in_batch`, `analysis_changed`, `batch_errored`; removing `countKept` from `recordFailure` fails nothing | patch: add `batch_expired` and `batch_lost_not_found` cases |
+| P3 | BH | The strength fragment is word for word the run-237 skeleton («er {{x.egen}} og ligger {{x.retning}}, og den er bedre enn {{x.plassering}}») that decision 5 replaces; the profit fragment differs only by « i {{aar}}» | medium | `PROMPT_FRAGMENTS.strength` in `scripts/explain/request.ts` matches the skeleton regex of the measurement | patch: no fragment holds the skeleton, with a test |
+| P4 | EC | The header comment says a final refusal replaces a row «whose text the card would withhold anyway»; an older-prompt row with an unchanged digest passes both checks and is shown | low | the card checks neither `prompt_hash` nor `model_id` (`explanation-card.ts` `checked`) | patch: the comment says the replacement is decision 6's own (the stored texts are this run's), not that the card withheld them |
+| P5 | BH | The two upserts in `postgresStore.write` repeat the column list; R13's exception rests on their difference | low | `scripts/explain.ts` write, two `insert … on conflict` statements | patch: one statement, `… or excluded.orgnr = any(finalRefusals)` |
+| P6 | BH | `withheld_by_checks` and `checksRefusal` are typed `string` though the reasons are a closed union | low | `scripts/explain/plan.ts` `checksRefusal(): string \| null` | patch: `FigureTestReason \| PhraseTestReason` |
+| P7 | BH | The resolved 4.3b R13 entry says nothing of repeated resends: a row kept by `stale_kept` is sent again by each later `--all` run | low | `deferred-work.md` R13 entry's resolution; run 464 had none of those reasons | patch: the resolution states there is no bound, why (counted per run in `stale_kept`, none in run 464), and that a count above 0 is reported |
+| P8 | BH | `docs/ai-log.md` and the session file are not in the diff, though R13 lets a failed row overwrite a stored text | low | AGENTS.md Working style and Git workflow | patch: the orchestrating session writes both before the PR |
+| D1 | BH | `test/db/explanation-default.test.ts` rebuilds the page's group by hand; a change to the page's own `groupAt` (band, funnel, candidate read) would pass it | low | the boundary test holds `standardAnalysis`, but the group assembly in `analysis-page.tsx` is pre-existing and untested against the stored digest | defer |
+| D2 | BH | The new e2e asserts `data-state="none"` for the company outside the demo data; it breaks once the seed holds that company's text (5.5b) | medium | it holds only while `register.explanation` is empty; demo A's existing no-text e2e has the same dependence | defer to 5.5b |
+| R1 | EC | A final refusal overwrites an older explained text the card would still show | false | that is decision 6 (Meinich): the table equals the run's own result, so 5.5b reads only this run's texts | reject |
+| R2 | EC, BH | The card shows no note when the standard group is empty | false | frozen decision 1: «With no default analysis (an empty standard group), there is no note» | reject |
+| R3 | EC, BH | `--plan` with no dataset loaded counts every explained row as withheld | low | explained rows exist only after `pnpm seed`, which writes `register.dataset`; the card refuses the same way; a fix adds a branch | reject |
+| R4 | BH | The Implementation Notes say the `CENTRAL` entry stays open, while task 6 resolves it | low | the note was written before task 6; the fix edits this spec | reject (spec-only) |
+| R5 | BH | The story is `in-review` before the runs | false | Meinich's order: review the code, then stop before the first `--plan` | reject |
+| R6 | BH | `CENTRAL` was measured under the old prompt and payload | low | the comment says so; the ceiling, not `CENTRAL`, is checked against `--max-usd`; the confirmation runs' token counts are reported at their checkpoints | reject |
+| R7 | BH | Decision 9's thresholds are unclear, and the full run has none | false | one of the same 20 is `nothing_to_explain` (4.3b, run 460); the thresholds and the full run without one are Meinich's decisions | reject |
+| R8 | BH | The fallback of decision 5 has no trigger | false | checkpoint 1, question 5 («som foreslått»): the fallback follows a confirmation sample below its threshold | reject |
+| R9 | VG | Comments in `explanation-payload.ts:334` and `run.ts:285` still name `{{mangler.dokument}}` | false | both describe sample run 234's stored text, which is accurate history | reject |
+| R10 | BH | The default-analysis db test never compares a subject with a note | false | the note is outside the digest (decision 1), so it cannot make the two paths' digests differ | reject |
 
 ## Verification
 

@@ -532,3 +532,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-gh-100-restore-explanations.md`
   summary: The mapping of a 23503 raised by the COPY itself to `MissingCompanies(undefined)` in `restoreExplanationsInto` (`scripts/restore-explanations.ts`) is tested only through a fake `restore`; deleting it passes the suite.
   evidence: Review of issue #100, Verification Gap V3: the pre-copy count always throws first in `test/db/restore-explanations.test.ts`, so the branch is reached only by a company deleted between the count and the COPY; a test needs a stub transaction around `copyIn`.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-5a-the-explanation-input-and-the-new-full-run.md`
+  summary: `test/db/explanation-default.test.ts` holds demo A's and B's digests equal on the page's read and `pnpm explain`'s, but rebuilds the page's group by hand (`loadCandidates` with the subject's orgnr, `assemblePeerGroup` at `DEFAULT_BAND` under `V1_FUNNEL`); a change to `groupAt` in `src/components/analysis/analysis-page.tsx` (band, funnel or candidate read) would pass it. Move the page's group assembly into a function both the page and the test call, or test the page's own path.
+  evidence: Story 5.5a review, Review Triage Log D1; the boundary test holds `standardAnalysis` as the one way to the analysis, not the group it is given.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-5a-the-explanation-input-and-the-new-full-run.md`
+  owner: Story 5.5b, which writes the stored explanations into the committed demo seed.
+  summary: `e2e/oversikt.spec.ts` "outside the demo data: the card places the note once, with no text" asserts `data-state="none"`, and demo A's existing no-text e2e asserts the same; both hold only while `register.explanation` is empty after `pnpm seed`. When 5.5b's seed holds these companies' texts, assert the note apart from the state, or pin the state with a hand-written row as `e2e/synthetic-documents.spec.ts` does.
+  evidence: Story 5.5a review, Review Triage Log D2; both tests failed locally against run 464's stored rows before `pnpm seed` emptied the table (spec Implementation Notes).

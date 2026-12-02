@@ -70,6 +70,7 @@ export const WITHHELD_REASONS = [
   'misspelled_figure_name',
   'direction_word_before_slot',
   'direction_phrase_outside_slot',
+  'value_after_direction',
   'compares_with_boundary',
   'placement_without_verb',
   'rank_not_after_its_gap',

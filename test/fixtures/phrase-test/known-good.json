@@ -32,6 +32,10 @@
     {
       "name": "the note left to the card (Story 5.5a)",
       "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}."
+    },
+    {
+      "name": "the direction, then a clause with its own words (Story 5.5b)",
+      "template": "Driftsmarginen i {{aar}} er {{driftsmargin.egen}} og ligger {{driftsmargin.retning}}, med en grense for beste fjerdedel på {{driftsmargin.beste}}; gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}."
     }
   ]
 }

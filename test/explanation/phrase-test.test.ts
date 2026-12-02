@@ -302,6 +302,25 @@ describe('direction (decision 5)', () => {
     expect(check('Driftsmarginen er {{driftsmargin.egen}} mot medianen {{driftsmargin.median}}.')).toEqual(PASS);
   });
 
+  it.each([
+    ['«med» and the own value', 'Driftsmarginen ligger {{driftsmargin.retning}} med {{driftsmargin.egen}}.'],
+    ['a comma before «med»', 'Driftsmarginen ligger {{driftsmargin.retning}}, med {{driftsmargin.egen}}.'],
+    ['«med» and the median', 'Driftsmarginen ligger {{driftsmargin.retning}} med {{driftsmargin.median}}.'],
+    ['«med» and the boundary', 'Driftsmarginen ligger {{driftsmargin.retning}} med {{driftsmargin.beste}}.'],
+    ['another figure’s value after «med»', 'Driftsmarginen ligger {{driftsmargin.retning}} med {{driftsmargin.egen}}, og omløpshastigheten ligger {{oml.retning}}  MED  {{oml.egen}}.'],
+  ])('a value right after a direction slot and «med»: %s is refused (Story 5.5b)', (_label, template) => {
+    expect(check(template)).toEqual(fails('value_after_direction'));
+  });
+
+  it.each([
+    ['«og ligger {{x.retning}}» and the value before it', 'Driftsmarginen er {{driftsmargin.egen}} og ligger {{driftsmargin.retning}}.'],
+    ['«med» and words before the slot', 'Driftsmarginen ligger {{driftsmargin.retning}}, med en grense for beste fjerdedel på {{driftsmargin.beste}}.'],
+    ['«med» and a placement slot', 'Driftsmarginen ligger {{driftsmargin.retning}} med {{driftsmargin.gap}} per år.'],
+    ['another word than «med»', 'Driftsmarginen ligger {{driftsmargin.retning}} mot {{driftsmargin.median}}.'],
+  ])('no value right after a direction slot and «med»: %s passes (Story 5.5b)', (_label, template) => {
+    expect(check(template)).toEqual(PASS);
+  });
+
   it('only the model’s words are read: a direction slot’s own «under medianen» passes', () => {
     expect(check('Driftsmarginen ligger {{driftsmargin.retning}}.')).toEqual(PASS);
   });
@@ -310,6 +329,8 @@ describe('direction (decision 5)', () => {
     ['the sentence of run 234', 'Driftsmarginen er {{driftsmargin.egen}}. Grensen for beste fjerdedel er {{driftsmargin.beste}}, og selskapets egen verdi ligger over den.'],
     ['lower is better: a cost share «under grensen»', 'Varekostnadsandelen er {{vare.egen}} og ligger under grensen for beste fjerdedel.'],
     ['a `beste` slot in the sentence, no boundary word', 'Varekostnadsandelen er {{vare.egen}}, under {{vare.beste}}.'],
+    ['«høyere enn grensen» (Story 5.5b)', 'Driftsmarginen er {{driftsmargin.egen}}, høyere enn grensen for beste fjerdedel.'],
+    ['«lavere enn grensen» (Story 5.5b)', 'Varekostnadsandelen er {{vare.egen}}, lavere enn grensen for beste fjerdedel.'],
   ])('the own value compared with the boundary: %s is refused', (_label, template) => {
     expect(check(template)).toEqual(fails('compares_with_boundary'));
   });
@@ -535,10 +556,12 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
   ];
 
   const EXPECTED_GOOD_TEXT_RESULTS: readonly (readonly [string, object])[] = [
-    ['run 199\'s capital-gap text, as slots', PASS],
-    ['run 193\'s capital-gap text, as slots', fails('causal_phrase')],
+    // Story 5.5b, decision 1: «ligger {{x.retning}}, med {{x.egen}}» is the comma form value_after_direction refuses.
+    ['run 199\'s capital-gap text, as slots', fails('value_after_direction')],
+    ['run 193\'s capital-gap text, as slots', fails('value_after_direction')],
     ['run 199\'s first printed example, as slots', PASS],
-    ['run 199\'s second printed example, as slots (its strength set on the fixture\'s totalkapitalrentabilitet)', fails('absence_claim')],
+    // Story 5.5b, decision 2: «er høyere enn grensen for beste fjerdedel» is refused before its absence claim.
+    ['run 199\'s second printed example, as slots (its strength set on the fixture\'s totalkapitalrentabilitet)', fails('compares_with_boundary')],
     ['run 199\'s third printed example, as slots', PASS],
     ['«totalkapitalrentabilitet» and «beste fjerdedel»', PASS],
     ['«tredje største kapitalgapet»', fails('rank_word_outside_slot')],

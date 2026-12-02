@@ -56,6 +56,8 @@ import {
   RECOMMENDING,
   SENTENCE_START_IMPERATIVES,
   SUM_PHRASES,
+  VALUE_AFTER_DIRECTION,
+  VALUE_FIELDS,
   type NamedFigure,
   type PhraseTestReason,
   type PhraseTestResult,
@@ -66,6 +68,8 @@ export { PHRASE_TEST_REASONS, type PhraseTestReason, type PhraseTestResult } fro
 
 // Regex pieces, taken from regex literals so this file holds no letter in a string.
 const FLAGS = /(?:)/giu.flags;
+// For a pattern that is tested, not searched: no global flag, so no lastIndex.
+const TEST_FLAGS = /(?:)/iu.flags;
 const NOT_WORD_BEFORE = /(?<![\p{L}\p{N}])/u.source;
 const NOT_WORD_AFTER = /(?![\p{L}\p{N}])/u.source;
 const WHITESPACE = /\s+/u.source;
@@ -139,6 +143,32 @@ function boundaryComparisons(text: string): string[] {
     .flatMap((sentence) => matchesOf(BOUNDARY_COMPARISON_PATTERN, sentence));
 }
 const RANK_PATTERN = wholeWords(RANK_WORDS);
+// The whole text between a direction slot and the next slot: «med», with or without a comma before it (value_after_direction).
+const VALUE_AFTER_DIRECTION_PATTERN = new RegExp(
+  '^' + /\s*,?\s*/u.source + '(?:' + alternatives(VALUE_AFTER_DIRECTION) + ')' + /\s*$/u.source,
+  TEST_FLAGS,
+);
+
+/**
+ * Whether a direction slot is followed by «med» and directly a value slot
+ * (Story 5.5b, decision 1): «ligger {{x.retning}} med {{x.egen}}» reads as
+ * the distance from the median, not as the own value.
+ */
+function valueAfterDirection(parts: readonly TemplatePart[]): boolean {
+  return parts.some((part, at) => {
+    if (part.kind !== KIND.slot || fieldOfSlot(part.id) !== DIRECTION_FIELD) return false;
+    const between = parts[at + 1];
+    const next = parts[at + 2];
+    return (
+      between !== undefined &&
+      between.kind === KIND.text &&
+      next !== undefined &&
+      next.kind === KIND.slot &&
+      (VALUE_FIELDS as readonly string[]).includes(fieldOfSlot(next.id)) &&
+      VALUE_AFTER_DIRECTION_PATTERN.test(between.text.normalize())
+    );
+  });
+}
 // An absence word, then within the window and the same clause a word an absence object begins.
 const ABSENCE_PATTERN = new RegExp(
   '(?:' + alternatives(ABSENCE_WORDS) + ')' + /[^.,;:!?]/u.source + '{0,' + String(ABSENCE_WINDOW) + '}?' + '(?:' + alternatives(ABSENCE_OBJECTS) + ')',
@@ -393,6 +423,7 @@ export function phraseTest(row: StoredTemplate, analysis: ExplanationAnalysis): 
     );
   if (clauseHas(DIRECTION_FIELD, DIRECTION_WORD_PATTERN).some(Boolean)) return fail(REASON.direction_word_before_slot);
   if (hits(REASON.direction_phrase_outside_slot)) return fail(REASON.direction_phrase_outside_slot);
+  if (valueAfterDirection(parts)) return fail(REASON.value_after_direction);
   if (hits(REASON.compares_with_boundary) || bestSentenceComparisons(parts).length > 0) return fail(REASON.compares_with_boundary);
   if (clauseHas(PLACEMENT_FIELD, PLACEMENT_VERB_PATTERN).some((has) => !has)) return fail(REASON.placement_without_verb);
   if (ranksBeforeOrAwayFromTheirGap(parts)) return fail(REASON.rank_not_after_its_gap);

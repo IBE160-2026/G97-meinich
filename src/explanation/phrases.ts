@@ -32,6 +32,7 @@ export const PHRASE_TEST_REASONS = [
   'misspelled_figure_name',
   'direction_word_before_slot',
   'direction_phrase_outside_slot',
+  'value_after_direction',
   'compares_with_boundary',
   'placement_without_verb',
   'rank_not_after_its_gap',
@@ -67,6 +68,8 @@ export const PLACEMENT_FIELD: SlotField = 'plassering';
 export const GAP_FIELD: SlotField = 'gap';
 export const RANK_FIELD: SlotField = 'rang';
 export const BEST_FIELD: SlotField = 'beste';
+/** The value slots that may not follow a direction slot and «med» (value_after_direction). */
+export const VALUE_FIELDS: readonly SlotField[] = ['egen', 'median', 'beste'];
 
 // ---------------------------------------------------------------------------
 // recommending_phrase (decision 3): the text explains, it never advises.
@@ -251,13 +254,30 @@ export const AVERAGE_WORDS: readonly string[] = ['median', 'medianen', 'snittet'
 export const AVERAGE_ALONE: readonly string[] = ['snitt', 'snittet', 'gjennomsnitt', 'gjennomsnittet', 'gjennomsnittlig'];
 
 /**
+ * value_after_direction (Story 5.5b, decision 1): a direction slot, then only
+ * one of these words, with or without a comma before it, then directly an
+ * `egen`, `median` or `beste` slot. «ligger {{x.retning}} med {{x.egen}}»
+ * reads as the distance from the median («ligger under medianen med 4,1 %»),
+ * not as the company's own value (run 770: 3 112 stored templates).
+ * «{{x.retning}}, med en grense … {{x.beste}}», where words stand between
+ * «med» and the slot, passes.
+ */
+export const VALUE_AFTER_DIRECTION: readonly string[] = ['med'];
+
+/**
  * The own value compared with the boundary in the model's words (Meinich, 2026-11-28, after sample run
  * 234: «grensen for beste fjerdedel er {{x.beste}}, og selskapets egen verdi ligger over den»): one of
  * these, outside a slot, in a sentence that holds a `beste` slot or one of `BOUNDARY_WORDS`, refuses
  * (compares_with_boundary). Where lower is better the boundary can lie below the own value, so the model
  * never states the side; the engine's slots do.
  */
-export const BOUNDARY_COMPARISONS: readonly string[] = ['over', 'under'];
+export const BOUNDARY_COMPARISONS: readonly string[] = [
+  'over',
+  'under',
+  // Story 5.5b, decision 2: the comparison written out (5 stored templates of run 770).
+  'høyere enn grensen',
+  'lavere enn grensen',
+];
 
 /** Words that name the boundary of beste fjerdedel (compares_with_boundary). */
 export const BOUNDARY_WORDS: readonly string[] = ['grensen', 'beste fjerdedel'];

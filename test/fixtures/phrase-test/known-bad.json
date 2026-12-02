@@ -102,6 +102,21 @@
       "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}, høyere enn medianen."
     },
     {
+      "name": "a direction slot, then «med» and the own value (Story 5.5b, run 770)",
+      "reason": "value_after_direction",
+      "template": "Driftsmarginen ligger {{driftsmargin.retning}} med {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}."
+    },
+    {
+      "name": "a direction slot, then «med» and the own value, with a comma before «med» (Story 5.5b, run 770)",
+      "reason": "value_after_direction",
+      "template": "Driftsmarginen ligger {{driftsmargin.retning}}, med {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}."
+    },
+    {
+      "name": "a direction slot, then «med» and the median (Story 5.5b)",
+      "reason": "value_after_direction",
+      "template": "Driftsmarginen er {{driftsmargin.egen}} og ligger {{driftsmargin.retning}} med {{driftsmargin.median}}; gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}."
+    },
+    {
       "name": "run 234: the own value «over» the boundary",
       "reason": "compares_with_boundary",
       "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Grensen for beste fjerdedel er {{driftsmargin.beste}}, og selskapets egen verdi ligger over den. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}."
@@ -110,6 +125,16 @@
       "name": "«under grensen for beste fjerdedel»",
       "reason": "compares_with_boundary",
       "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Leverandørgjeldsdagene er {{lgd.egen}} og ligger under grensen for beste fjerdedel. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}."
+    },
+    {
+      "name": "higher than the boundary (Story 5.5b)",
+      "reason": "compares_with_boundary",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}, høyere enn grensen for beste fjerdedel."
+    },
+    {
+      "name": "lower than the boundary (Story 5.5b)",
+      "reason": "compares_with_boundary",
+      "template": "Driftsmarginen er {{driftsmargin.egen}}, lavere enn grensen for beste fjerdedel, og gapet er {{driftsmargin.gap}} per år. Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}. Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}."
     },
     {
       "name": "a placement without a verb",

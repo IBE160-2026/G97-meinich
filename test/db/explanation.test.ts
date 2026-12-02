@@ -15,6 +15,8 @@ import { largestCapitalGap, type CapitalChoice } from '../../src/engine/benchmar
 import { t } from '../../src/messages/index.ts';
 import { apiOnlySubject, seedInput } from '../explain/seed-analysis.ts';
 import { defaultAnalysis } from '../../src/analysis/explanation-payload.ts';
+import { checksRefusal } from '../../scripts/explain/plan.ts';
+import { MINIMAL } from '../explanation/phrase-fixture.ts';
 import { narrow } from '../narrow.ts';
 import { root, setting, supabaseDbUrl } from './db-env.ts';
 
@@ -306,6 +308,37 @@ describe('the store', () => {
         tx.savepoint((sp) => postgresStore(sp, compute).write([again], { batchId: 'msgbatch_3', collectedAt: COLLECTED }, new Set([AS]))),
       ).rejects.toThrow(/names no failed row/);
       expect(await written(tx)).toEqual(explained);
+    });
+  });
+
+  // Story 5.5a, decision 8 (X1): stored() reads what the checks need, so a stored row is judged as it was written.
+  it('stored() reads back the columns the checks read, and a written row passes them against its analysis', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      // The figure test's hand-made analysis, which the fixture's one-slot template passes (no slot is required in it).
+      const template = 'Driftsmarginen er {{driftsmargin.egen}}.';
+      const written = row('explained', {
+        batch_id: 'msgbatch_1',
+        template,
+        slot_ids: ['driftsmargin.egen'],
+        filing_year: MINIMAL.filingYear,
+        analysis_digest: MINIMAL.digest,
+        dataset: 'demo',
+      }) as ExplanationRow;
+      await store.write([written], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      const read = (await store.stored()).filter((entry) => entry.orgnr === AS);
+      expect(read).toHaveLength(1);
+      const [stored] = read;
+      if (stored === undefined) throw new Error('stored() returned no row');
+      expect({ template: stored.template, slot_ids: stored.slot_ids, filing_year: stored.filing_year, dataset: stored.dataset }).toEqual({
+        template,
+        slot_ids: ['driftsmargin.egen'],
+        filing_year: MINIMAL.filingYear,
+        dataset: 'demo',
+      });
+      expect(checksRefusal(stored, MINIMAL, 'demo')).toBeNull();
     });
   });
 

@@ -810,6 +810,16 @@ describe('the request and the template', () => {
     expect(PROMPT_FRAGMENTS.profit).toContain('{{antall}}');
   });
 
+  // Story 5.5a, decision 5: the fragments replace the pattern 4 227 of run 464's 4 257 templates followed, so none holds it.
+  it('no fragment holds the run-237 skeleton', () => {
+    const SKELETON = /er \{\{([a-z]+)\.egen\}\}( i \{\{aar\}\})? og ligger \{\{\1\.retning\}\}, og den er bedre enn \{\{\1\.plassering\}\}/u;
+    // The skeleton as Story 4.3b's pattern wrote it matches, so the check is not empty.
+    expect(SKELETON.test('Driftsmarginen er {{driftsmargin.egen}} og ligger {{driftsmargin.retning}}, og den er bedre enn {{driftsmargin.plassering}} av {{antall}}.')).toBe(true);
+    const fragments = Object.values(PROMPT_FRAGMENTS);
+    expect(fragments).toHaveLength(3);
+    expect(fragments.filter((fragment) => SKELETON.test(fragment))).toEqual([]);
+  });
+
   // Story 5.5a, decision 3: the rank slot's text is the whole rank («det nest største kapitalgapet»), so nothing after it
   // says what it ranks among; the legend's meaning of `rang` and the slot texts stay.
   it('the prompt writes nothing after a rank slot', () => {
@@ -1646,6 +1656,8 @@ describe('R13 and X1 (Story 5.5a, decisions 6 and 8)', () => {
   });
 
   const ERRORED = '100000015';
+  const EXPIRED = '100000016';
+  const expired = { custom_id: EXPIRED, result: { type: 'expired' } };
   const errored = { custom_id: ERRORED, result: { type: 'errored', error: { type: 'error', error: { type: 'api_error', message: 'stored' } } } };
   const MISSING = '100000011';
 
@@ -1675,11 +1687,31 @@ describe('R13 and X1 (Story 5.5a, decisions 6 and 8)', () => {
         return { fake, orgnr: ERRORED, model: storedResponses([...RESPONSES, errored]) };
       },
     ],
+    // Through recordFailure, which writes no row: an expired request at its last attempt (never billed).
+    [
+      'batch_expired',
+      () => {
+        const fake = fakeStore({ [EXPIRED]: explaining() });
+        fake.rows.set(EXPIRED, older(EXPIRED));
+        return { fake, orgnr: EXPIRED, model: storedResponses([...RESPONSES, expired]) };
+      },
+    ],
+    // And a batch lost at the company's last attempt: DIGIT is refused at attempts 1 and 2, and the third batch is gone.
+    [
+      'batch_lost_not_found',
+      () => {
+        const fake = fakeStore({ [DIGIT]: explaining() });
+        fake.rows.set(DIGIT, older(DIGIT));
+        return { fake, orgnr: DIGIT, model: storedResponses(RESPONSES, { [LAST]: { reason: 'not_found', at: 'ended' } }) };
+      },
+    ],
   ] as const)('%s keeps an older explained row and is counted', async (reason, setUp) => {
     const { fake, orgnr, model } = setUp();
     expect(await runExplain(deps(fake.store, () => model), ALL, CAP)).toBe(1);
     expect(fake.rows.get(orgnr)).toEqual(older(orgnr));
-    expect(fake.runs[0]?.failures).toEqual([{ orgnr, reason }]);
+    // A lost batch is also recorded with no orgnr (R16).
+    const lost = reason === 'batch_lost_not_found' ? [{ orgnr: null, reason }] : [];
+    expect(fake.runs[0]?.failures).toEqual([...lost, { orgnr, reason }]);
     expect(fake.runs[0]?.counts).toMatchObject({ failed: 1, failure_reasons: { [reason]: 1 }, stale_kept: { [reason]: 1 } });
   });
 

@@ -120,27 +120,18 @@ export function postgresStore(sql: postgres.Sql | postgres.TransactionSql, compu
             throw new Error(`a final refusal of batch ${batch.batchId} names no failed row of it`);
           }
         }
-        const kept = rows.filter((row) => !finalRefusals.has(row.orgnr)).map(columns);
-        const replacing = rows.filter((row) => finalRefusals.has(row.orgnr)).map(columns);
-        for (let start = 0; start < kept.length; start += WRITE_CHUNK) {
+        // The write rule's WHERE, which also admits a final refusal's failed row over an explained one (decision 6).
+        const replacing = [...finalRefusals];
+        for (let start = 0; start < rows.length; start += WRITE_CHUNK) {
           await tx`
-            insert into register.explanation ${tx(kept.slice(start, start + WRITE_CHUNK) as never)}
+            insert into register.explanation ${tx(rows.slice(start, start + WRITE_CHUNK).map(columns) as never)}
             on conflict (orgnr, sample) do update set
               status = excluded.status, template = excluded.template, slot_ids = excluded.slot_ids,
               filing_year = excluded.filing_year, analysis_digest = excluded.analysis_digest,
               prompt_hash = excluded.prompt_hash, model_id = excluded.model_id, dataset = excluded.dataset,
               batch_id = excluded.batch_id, generated_at = excluded.generated_at
-            where register.explanation.status = 'failed' or excluded.status = 'explained'`;
-        }
-        // A refusal at the last attempt: its failed row replaces an explained one, with no WHERE (decision 6).
-        for (let start = 0; start < replacing.length; start += WRITE_CHUNK) {
-          await tx`
-            insert into register.explanation ${tx(replacing.slice(start, start + WRITE_CHUNK) as never)}
-            on conflict (orgnr, sample) do update set
-              status = excluded.status, template = excluded.template, slot_ids = excluded.slot_ids,
-              filing_year = excluded.filing_year, analysis_digest = excluded.analysis_digest,
-              prompt_hash = excluded.prompt_hash, model_id = excluded.model_id, dataset = excluded.dataset,
-              batch_id = excluded.batch_id, generated_at = excluded.generated_at`;
+            where register.explanation.status = 'failed' or excluded.status = 'explained'
+               or excluded.orgnr::text = any(${tx.array(replacing)}::text[])`;
         }
         const collected = await tx`
           update run.explain_batch set collected_at = ${batch.collectedAt}

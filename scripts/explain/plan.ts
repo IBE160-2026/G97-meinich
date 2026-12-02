@@ -5,8 +5,11 @@
 // requests, as classify's do; the central estimate, since Story 4.3b, on
 // the tokens sample runs were billed per answer, by payload kind.
 import type { ExplanationAnalysis } from '../../src/analysis/explanation-payload.ts';
-import { figureTest } from '../../src/explanation/figure-test.ts';
-import { phraseTest } from '../../src/explanation/phrase-test.ts';
+import { figureTest, type FigureTestReason } from '../../src/explanation/figure-test.ts';
+import { phraseTest, type PhraseTestReason } from '../../src/explanation/phrase-test.ts';
+
+/** Why the current checks refuse a stored row: the figure test's reason or the phrase test's. */
+export type ChecksReason = FigureTestReason | PhraseTestReason;
 import { Decimal } from '../../src/engine/decimal.ts';
 import { digest } from '../../src/engine/digest.ts';
 import type { EmptyReason } from '../../src/engine/peers.ts';
@@ -140,7 +143,7 @@ export type Work = {
    * Explained under the same digest, model and prompt, but refused now by the figure test or the phrase test, by
    * reason: sent again, so in the ceiling (Story 5.5a, decision 8, X1).
    */
-  readonly withheldByChecks: Record<string, number>;
+  readonly withheldByChecks: Partial<Record<ChecksReason, number>>;
   /** Failed under the same digest, model and prompt: not sent again unless asked (`--retry-failed`). */
   readonly failedUnchanged: number;
   readonly pending: number;
@@ -151,7 +154,7 @@ export type Work = {
  * phrase test, as the card and the seed loader run them. With no dataset loaded, the row is checked against the
  * tag it does not carry, so it is refused as `dataset_mismatch`, as the card refuses it.
  */
-export function checksRefusal(row: StoredRow, analysis: ExplanationAnalysis, dataset: 'demo' | 'full' | null): string | null {
+export function checksRefusal(row: StoredRow, analysis: ExplanationAnalysis, dataset: 'demo' | 'full' | null): ChecksReason | null {
   const loaded = dataset ?? (row.dataset === 'demo' ? 'full' : 'demo');
   const figures = figureTest(row, analysis, loaded);
   if (figures.kind === 'fail') return figures.reason;
@@ -189,7 +192,7 @@ export function decideWork(
 ): Work {
   const byOrgnr = new Map(stored.map((row) => [row.orgnr, row]));
   const send: WorkItem[] = [];
-  const withheldByChecks: Record<string, number> = {};
+  const withheldByChecks: Partial<Record<ChecksReason, number>> = {};
   let unchanged = 0;
   let failedUnchanged = 0;
   let pending = 0;

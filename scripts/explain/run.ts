@@ -18,8 +18,8 @@
 //   (the store's write rule, R13), with one exception since Story 5.5a
 //   (decision 6): a refusal at the last attempt (parseTemplate, the figure
 //   test, the phrase test, or a text cut at max_tokens) writes its failed row
-//   over an older explained row of the same (orgnr, sample), whose text the
-//   card would withhold anyway. Every other failure (no result in the batch,
+//   over an older explained row of the same (orgnr, sample), so the stored
+//   texts are this run's result, not an older prompt's. Every other failure (no result in the batch,
 //   a changed analysis, another failed response, an expired request or a
 //   lost batch at the last attempt) leaves an explained row standing, and is
 //   counted by reason in `stale_kept`.
@@ -91,8 +91,8 @@ import {
   sampleOrder,
   wordingCounts,
 } from './plan.ts';
-import { figureTest } from '../../src/explanation/figure-test.ts';
-import { phraseTest } from '../../src/explanation/phrase-test.ts';
+import { figureTest, type FigureTestReason } from '../../src/explanation/figure-test.ts';
+import { phraseTest, type PhraseTestReason } from '../../src/explanation/phrase-test.ts';
 import { MAX_ATTEMPTS, MODEL_ID, fillTemplate, parseTemplate, promptHash } from './request.ts';
 import { t } from '../../src/messages/index.ts';
 
@@ -227,7 +227,7 @@ export type Counts = {
    * Explained under the same digest, model and prompt, but refused by the figure or phrase test now, by reason:
    * sent again, in the ceiling (Story 5.5a, decision 8, X1).
    */
-  withheld_by_checks: Record<string, number>;
+  withheld_by_checks: Partial<Record<FigureTestReason | PhraseTestReason, number>>;
   /**
    * Failures that left an older explained row of the same (orgnr, sample) standing, by reason (Story 5.5a, decision
    * 6): no result in the batch, a changed analysis, another failed response, an expired request or a lost batch.
@@ -384,8 +384,8 @@ const millions = (n: number) => new Decimal(n).div(1_000_000).toFixed(4);
 const dollars = (amount: Decimal) => `$${amount.toFixed(4)}`;
 const planLine = (name: string, estimate: CostPlan['high']) =>
   `  ${name}: ${millions(estimate.inputTokens)} M in, ${millions(estimate.outputTokens)} M out, ${dollars(estimate.usd)}`;
-const tally = (counts: Record<string, number>) =>
-  Object.keys(counts).length === 0 ? 'none' : Object.entries(counts).map(([key, n]) => `${key} ${n}`).join(', ');
+const tally = (counts: Partial<Record<string, number>>) =>
+  Object.keys(counts).length === 0 ? 'none' : Object.entries(counts).map(([key, n]) => `${key} ${n ?? 0}`).join(', ');
 const words = (counts: Record<string, number>) => Object.entries(counts).map(([word, n]) => `«${word}» ${n}`).join(', ');
 
 /** Runs `work` under one run record, ended with the counts, also on an error, which is rethrown. */

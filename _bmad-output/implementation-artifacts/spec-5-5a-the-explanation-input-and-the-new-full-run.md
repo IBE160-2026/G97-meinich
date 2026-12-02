@@ -180,6 +180,13 @@ Every result succeeded, and every request's digest equals its analysis's. The to
 - `stale_kept` counts every failure that leaves the run's own explained row standing, `recordFailure`'s too (an expired request or a lost batch at the last attempt), since decision 6 says «every other failed response».
 - The `deferred-work.md` entry for `CENTRAL` stays open: its measurement is task 6, left to the orchestrating session. The abbreviation entry stays open until after the run, as the task says.
 
+**Review fixes (coordinator's review, 2026-12-02)**, one commit:
+- The profit and strength fragments are rewritten so none holds the run-237 skeleton (test "no fragment holds the run-237 skeleton"); all three still pass "each fragment of the prompt passes both tests". The fragments guard above was taken on the earlier strength fragment.
+- `postgresStore.write` is one upsert whose WHERE also admits the final refusals (`or excluded.orgnr::text = any(…)`). With `or` made `and`: "a final refusal replaces an explained row" fails.
+- `test/db/explanation.test.ts` "stored() reads back the columns the checks read…": with `slot_ids` out of `stored()`'s SELECT it fails (`expected { …(4) } to deeply equal { …(4) }`).
+- `batch_expired` and `batch_lost_not_found` join "%s keeps an older explained row and is counted". With `countKept` out of `recordFailure` both fail.
+- `checksRefusal` and `withheld_by_checks` are typed with the figure and phrase tests' reasons; the run header's decision 6 wording is corrected; the R13 entry in `deferred-work.md` answers the question of repeated resends.
+
 **Verification run in this dispatch** (at `f90d44c`):
 - `pnpm lint`, `pnpm typecheck`: pass.
 - `pnpm test --maxWorkers=2`: 123 files, 2 807 tests passed.

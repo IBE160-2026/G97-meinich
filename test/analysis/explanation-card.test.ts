@@ -19,6 +19,8 @@ import { fullAnalysis, MINIMAL, readPhraseFixture, type PhraseKnownGood } from '
 import { narrow } from '../narrow.ts';
 
 const ANALYSIS = fullAnalysis();
+// The fixture analysis's note (its document is outside the demo data), which the card places itself (Story 5.5a).
+const NOTE = nb['keyFigures.notInDataset.state'];
 const [GOOD] = readPhraseFixture<{ cases: PhraseKnownGood[] }>('known-good.json').cases;
 if (GOOD === undefined) throw new Error('the phrase test has no known-good case');
 
@@ -64,7 +66,7 @@ describe('explanationCard', () => {
 
   it('a digest mismatch is withheld and logged', () => {
     const view = card({ stored: stored(GOOD.template, { analysis_digest: 'f'.repeat(64) }) });
-    expect(view).toEqual({ kind: 'withheld', reason: 'digest_mismatch' });
+    expect(view).toEqual({ kind: 'withheld', reason: 'digest_mismatch', note: NOTE });
     expect(cardSentence(view)).toBe(NO_TEXT);
     expect(out.mock.calls).toEqual(withheldLines('digest_mismatch'));
     expect(err.mock.calls).toEqual([]);
@@ -77,41 +79,43 @@ describe('explanationCard', () => {
     ['the phrase test', `${GOOD.template} Selskapet bør se på kostnadene.`, 'recommending_phrase'],
   ] as const)('a refused row is withheld with its reason: %s', (_label, template, reason) => {
     const view = card({ stored: stored(template) });
-    expect(view).toEqual({ kind: 'withheld', reason });
+    expect(view).toEqual({ kind: 'withheld', reason, note: NOTE });
     expect(cardSentence(view)).toBe(NO_TEXT);
     expect(out.mock.calls).toEqual(withheldLines(reason));
   });
 
   it('no row', () => {
     const view = card({ stored: null });
-    expect(view).toEqual({ kind: 'none' });
+    expect(view).toEqual({ kind: 'none', note: NOTE });
     expect(cardSentence(view)).toBe(NO_TEXT);
     expect(out.mock.calls).toEqual([]);
   });
 
   it('a failed row', () => {
     const view = card({ stored: stored(null, { status: 'failed', slot_ids: null }) });
-    expect(view).toEqual({ kind: 'withheld', reason: 'not_explained' });
+    expect(view).toEqual({ kind: 'withheld', reason: 'not_explained', note: NOTE });
     expect(cardSentence(view)).toBe(NO_TEXT);
     expect(out.mock.calls).toEqual(withheldLines('not_explained'));
   });
 
   it('a row of another dataset, or with no dataset loaded, is withheld as dataset_mismatch', () => {
-    expect(card({ stored: stored(GOOD.template, {}, 'full') })).toEqual({ kind: 'withheld', reason: 'dataset_mismatch' });
-    expect(card({ stored: stored(GOOD.template, {}, null) })).toEqual({ kind: 'withheld', reason: 'dataset_mismatch' });
-    expect(card({ stored: stored(GOOD.template, { dataset: 'full' }, null) })).toEqual({ kind: 'withheld', reason: 'dataset_mismatch' });
+    const withheld = { kind: 'withheld', reason: 'dataset_mismatch', note: NOTE };
+    expect(card({ stored: stored(GOOD.template, {}, 'full') })).toEqual(withheld);
+    expect(card({ stored: stored(GOOD.template, {}, null) })).toEqual(withheld);
+    expect(card({ stored: stored(GOOD.template, { dataset: 'full' }, null) })).toEqual(withheld);
   });
 
   it('a row beside an empty standard group is withheld as no_analysis', () => {
-    expect(card({ stored: stored(GOOD.template), analysis: null })).toEqual({ kind: 'withheld', reason: 'no_analysis' });
-    expect(card({ stored: null, analysis: null })).toEqual({ kind: 'none' });
+    // With no default analysis there is no note either.
+    expect(card({ stored: stored(GOOD.template), analysis: null })).toEqual({ kind: 'withheld', reason: 'no_analysis', note: null });
+    expect(card({ stored: null, analysis: null })).toEqual({ kind: 'none', note: null });
   });
 
   it('nothing to explain has its own sentence', () => {
-    // MINIMAL's payload names no gap and no strength.
+    // MINIMAL's payload names no gap and no strength, and it has no note.
     for (const adjusted of [false, true]) {
       const view = card({ stored: null, analysis: MINIMAL, adjusted });
-      expect(view).toEqual({ kind: 'nothing' });
+      expect(view).toEqual({ kind: 'nothing', note: null });
       expect(cardSentence(view)).toBe(NOTHING);
     }
     expect(nb['explanation.card.nothing']).toBe(NOTHING);
@@ -119,25 +123,61 @@ describe('explanationCard', () => {
 
   it('an adjusted group with a valid default text', () => {
     const view = card({ stored: stored(GOOD.template), adjusted: true });
-    expect(view).toEqual({ kind: 'adjusted' });
+    expect(view).toEqual({ kind: 'adjusted', note: NOTE });
     expect(cardSentence(view)).toBe(ADJUSTED);
     expect(out.mock.calls).toEqual([]);
   });
 
   it('an adjusted group without a default text', () => {
     const view = card({ stored: null, adjusted: true });
-    expect(view).toEqual({ kind: 'none' });
+    expect(view).toEqual({ kind: 'none', note: NOTE });
     expect(cardSentence(view)).toBe(NO_TEXT);
   });
 
   it('an adjusted group whose default text fails a check', () => {
     const digest = card({ stored: stored(GOOD.template, { analysis_digest: 'f'.repeat(64) }), adjusted: true });
-    expect(digest).toEqual({ kind: 'withheld', reason: 'digest_mismatch' });
+    expect(digest).toEqual({ kind: 'withheld', reason: 'digest_mismatch', note: NOTE });
     expect(cardSentence(digest)).toBe(NO_TEXT);
     const phrase = card({ stored: stored(`${GOOD.template} Selskapet bør se på kostnadene.`), adjusted: true });
-    expect(phrase).toEqual({ kind: 'withheld', reason: 'recommending_phrase' });
+    expect(phrase).toEqual({ kind: 'withheld', reason: 'recommending_phrase', note: NOTE });
     expect(cardSentence(phrase)).toBe(NO_TEXT);
     expect(out.mock.calls).toEqual(withheldLines('digest_mismatch', 'recommending_phrase'));
+  });
+});
+
+// Story 5.5a, decision 1: the card places the note itself, in every state, once; the model never writes it.
+describe('the note', () => {
+  const STATES: readonly (readonly [ExplanationCardView['kind'], () => ExplanationCardView])[] = [
+    ['shown', () => card({ stored: stored(GOOD.template) })],
+    ['adjusted', () => card({ stored: stored(GOOD.template), adjusted: true })],
+    ['none', () => card({ stored: null })],
+    ['withheld', () => card({ stored: stored(GOOD.template, { analysis_digest: 'f'.repeat(64) }) })],
+    // An analysis that names nothing, with the fixture's note.
+    ['nothing', () => card({ stored: null, analysis: { ...MINIMAL, note: NOTE } })],
+  ];
+
+  it.each(STATES)('the card shows the note once when %s', (kind, view) => {
+    const shown = view();
+    expect(shown.kind).toBe(kind);
+    expect(shown.note).toBe(NOTE);
+    // Never inside the model's text or the card's sentence: the one copy is the note's own.
+    const parts = shown.kind === 'shown' ? shown.parts.map((part) => part.text).join('') : '';
+    expect(`${parts} ${cardSentence(shown) ?? ''}`).not.toContain(NOTE);
+  });
+
+  it('no note without one in the default analysis', () => {
+    const without = fullAnalysis(['note']);
+    expect(without.note).toBeNull();
+    const views = [
+      card({ stored: null, analysis: without }),
+      card({ stored: stored(GOOD.template), analysis: without }),
+      card({ stored: null, analysis: MINIMAL }),
+      card({ stored: null, analysis: null }),
+      card({ stored: stored(GOOD.template), analysis: null }),
+    ];
+    // The note is outside the digest: the stored text still matches the analysis without one, and is shown.
+    expect(views.map((view) => view.kind)).toEqual(['none', 'shown', 'nothing', 'none', 'withheld']);
+    for (const view of views) expect(view.note, view.kind).toBeNull();
   });
 });
 
@@ -176,12 +216,11 @@ const LINK_TABLE: readonly (readonly [string, readonly string[], FigureLink | nu
   ['aar', [], null],
   ['driftsmargin.retning', [], null],
   ['oml.rang', ['oml', 'lgd'], null],
-  ['mangler.dokument', [], null],
 ];
 
 describe('the figure links (decision 5)', () => {
   it('every slot field links as the table says', () => {
-    expect(LINK_TABLE).toHaveLength(20);
+    expect(LINK_TABLE).toHaveLength(19);
     for (const [id, order, expected] of LINK_TABLE) {
       expect(slotLink(id, withCapital(order)), `${id} with ${order.join(', ')}`).toEqual(expected);
     }
@@ -206,7 +245,7 @@ describe('the figure links (decision 5)', () => {
       '640 000 kr',
       '21,4 %',
     ]);
-    // The year, the direction and rank words and the note are text without a link.
+    // The year and the direction and rank words are text without a link (the note is no part: the card's own, Story 5.5a).
     for (const word of ['2025', 'under medianen', 'det største kapitalgapet', 'det nest største kapitalgapet', 'over medianen']) {
       expect(view.parts.filter((part) => part.text === word), word).toEqual([{ text: word, link: null }]);
     }

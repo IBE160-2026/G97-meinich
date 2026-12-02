@@ -127,8 +127,8 @@ function nameOf(slotId: string): string {
 
 /**
  * A template written here from the analysis's own payload, as the model is asked to write one: the profit
- * gap, each capital gap with its rank, the first strength's direction and the note (R14), each slot after
- * its figure's name. The test asserts that it passes both tests before it is stored.
+ * gap, each capital gap with its rank and the first strength's direction (R14), each slot after its figure's
+ * name. Not the note: the card places it (Story 5.5a). The test asserts that it passes both tests before it is stored.
  */
 function templateFor(analysis: ExplanationAnalysis): string {
   const { payload } = analysis;
@@ -151,7 +151,6 @@ function templateFor(analysis: ExplanationAnalysis): string {
     const direction = idOf(strength.slots, 'retning');
     sentences.push(`${nameOf(direction)} ligger {{${direction}}}.`);
   }
-  for (const note of payload.notes) sentences.push(`{{${note.id}}}`);
   return sentences.join(' ');
 }
 
@@ -162,9 +161,9 @@ describe('the card outside the demo seed', () => {
       if (loaded === undefined) throw new Error('no dataset is loaded: run `pnpm seed`');
       await tx`set local role reader`;
       const { analysis } = narrow(await subjectAnalysis(OUTSIDE, tx), 'analysis');
-      // API figures only: no document figure reaches its payload, and its note says so.
+      // API figures only: no document figure reaches its payload, and its note, the card's own, says so.
       expect(analysis.payload.capital_gaps_one_off).toHaveLength(0);
-      expect(analysis.payload.notes).toHaveLength(1);
+      expect(analysis.note).not.toBeNull();
       const template = templateFor(analysis);
       const ids = referencesOf(template);
       const stored = {
@@ -193,6 +192,7 @@ describe('the card outside the demo seed', () => {
       await tx`set local role reader`;
       const view = explanationCard({ stored: await loadExplanation(OUTSIDE, tx), analysis, adjusted: false });
       expect(narrow(view, 'shown').parts.map((part) => part.text).join('')).toBe(fillTemplate(template, analysis.slots));
+      expect(view.note).toBe(analysis.note);
     });
   });
 });

@@ -293,6 +293,24 @@ test.describe('the rest of Oversikt (Story 3.4)', () => {
     await expect(page).toHaveURL(new RegExp(`/analyse/${S.orgnr}/nokkeltall$`));
   });
 
+  // Story 5.5a, decision 1: the note about the absent document figures is the card's own, shown once, in its own
+  // paragraph, with no ✦ and no link. The seed holds no stored text, so the card is in the state `none`.
+  test('outside the demo data: the card places the note once, with no text', async ({ page }) => {
+    outsideDemoData();
+    await page.goto(`/analyse/${S.orgnr}/oversikt`);
+    const explanation = card(page, 'card-explanation');
+    await expect(explanation).toHaveAttribute('data-state', 'none');
+    await expect(explanation.locator('[data-card="empty"]')).toHaveText(nb['explanation.card.noText']);
+    const note = explanation.locator('[data-card="note"]');
+    await expect(note).toHaveCount(1);
+    await expect(note).toHaveText(nb['keyFigures.notInDataset.state']);
+    await expect(note.getByTestId('ai-mark')).toHaveCount(0);
+    await expect(note.getByRole('link')).toHaveCount(0);
+    await expect(explanation.getByTestId('ai-mark')).toHaveCount(0);
+    // Once: the sentence before it holds none of its words.
+    await expect(explanation.locator('[data-card="empty"]')).not.toContainText(nb['keyFigures.notInDataset.state']);
+  });
+
   test('the grid at three widths', async ({ page }) => {
     outsideDemoData();
     const ids = ['hero', 'beeswarm', 'card-capital', 'card-strength', 'card-missing'];
@@ -530,6 +548,8 @@ test.describe('the explanation card without a stored text (Story 4.4)', () => {
     await expect(card(page).locator('[data-card="empty"]')).toHaveText(nb['explanation.card.noText']);
     await expect(card(page).getByTestId('ai-mark')).toHaveCount(0);
     await expect(card(page).getByRole('link')).toHaveCount(0);
+    // Demo A's document was read: no note (Story 5.5a).
+    await expect(card(page).locator('[data-card="note"]')).toHaveCount(0);
     // The grid's last card, across all twelve columns: as wide as the hero and the beeswarm together.
     await expect(rendered(page).getByTestId('oversikt').locator(':scope > *').last()).toHaveAttribute('data-testid', 'card-explanation');
     await expect(async () => {

@@ -80,15 +80,17 @@ describe('recommending phrases and imperatives (decision 3)', () => {
 
 describe('required slots (R14)', () => {
   const CAPITAL = 'Omløpshastigheten gir {{oml.gap}} i kapital én gang, {{oml.rang}}. Leverandørgjeldsdagene gir {{lgd.gap}} én gang, {{lgd.rang}}.';
-  const FULL = `Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. ${CAPITAL} Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}. {{mangler.dokument}}`;
+  const FULL = `Driftsmarginen er {{driftsmargin.egen}}, og gapet er {{driftsmargin.gap}} per år. ${CAPITAL} Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}.`;
   const leftOut: readonly (readonly [Item, string, string])[] = [
     ['profit', 'the profit gap', '{{driftsmargin.gap}}'],
     ['capital', 'the capital gaps', CAPITAL],
     ['strength', 'the first strength', '{{totalkapitalrentabilitet.egen}}'],
-    ['note', 'the note', '{{mangler.dokument}}'],
   ];
 
-  it('a template naming every required slot passes', () => {
+  // Story 5.5a, decision 1: the note is no slot and not required; the card places it. The analysis has one.
+  it('a template naming every required slot passes, and the note is left to the card', () => {
+    expect(fullAnalysis().note).not.toBeNull();
+    expect(FULL).not.toContain('mangler.dokument');
     expect(check(FULL, fullAnalysis())).toEqual(PASS);
   });
 
@@ -530,9 +532,6 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['legend: aar', 'meta_text', 'teksten'],
     ['legend: antall', 'meta_text', 'sloten'],
     ['legend: antall', 'meta_text', 'teksten'],
-    ['legend: mangler.dokument', 'note_paraphrase', 'er ikke lest inn'],
-    ['legend: mangler.dokument', 'note_paraphrase', 'ikke lest i denne versjonen'],
-    ['legend: mangler.dokument', 'note_paraphrase', 'kunne ikke leses sikkert'],
   ];
 
   const EXPECTED_GOOD_TEXT_RESULTS: readonly (readonly [string, object])[] = [
@@ -544,7 +543,7 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['«totalkapitalrentabilitet» and «beste fjerdedel»', PASS],
     ['«tredje største kapitalgapet»', fails('rank_word_outside_slot')],
     ['«i prosent»', PASS],
-    ['«én», a missing-document note and a direction slot', PASS],
+    ["«én» and a direction slot (the note is the card's own since Story 5.5a)", PASS],
     ['a text with no slot and no number', fails('absence_claim')],
     ['one day in the singular (Story 4.3b: format.ts writes «1 dag»)', PASS],
   ];

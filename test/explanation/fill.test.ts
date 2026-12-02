@@ -9,7 +9,7 @@ const SLOTS = [
   { id: 'driftsmargin.plassering', text: 'bedre enn 68 %' },
   { id: 'driftsmargin.retning', text: 'under medianen' },
   { id: 'aar', text: '2025' },
-  { id: 'mangler.dokument', text: 'Regnskapstallene er ikke lastet inn.' },
+  { id: 'driftsmargin.egen', text: '3,4 %' },
 ];
 
 describe('fillParts', () => {
@@ -27,14 +27,14 @@ describe('fillParts', () => {
   });
 
   it('keeps every part in order, each slot with its id, and joins back to the filled text', () => {
-    const template = '{{driftsmargin.retning}} i {{aar}}. {{mangler.dokument}}';
+    const template = '{{driftsmargin.retning}} i {{aar}}. {{driftsmargin.egen}}';
     const parts = fillParts(template, SLOTS);
     expect(parts).toEqual([
       { kind: 'slot', id: 'driftsmargin.retning', text: 'Under medianen' },
       { kind: 'text', text: ' i ' },
       { kind: 'slot', id: 'aar', text: '2025' },
       { kind: 'text', text: '. ' },
-      { kind: 'slot', id: 'mangler.dokument', text: 'Regnskapstallene er ikke lastet inn.' },
+      { kind: 'slot', id: 'driftsmargin.egen', text: '3,4 %' },
     ]);
     expect(parts.map((part) => part.text).join('')).toBe(fillTemplate(template, SLOTS));
     expect(parts.filter((part) => part.kind === 'slot')).toHaveLength(templateParts(template).filter((part) => part.kind === 'slot').length);

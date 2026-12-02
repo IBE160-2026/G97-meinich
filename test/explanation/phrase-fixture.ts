@@ -1,9 +1,11 @@
 // The phrase test's hand-made analysis (Story 4.3a): the figure test's
 // fixture (test/fixtures/figure-test/analysis.json, invented values, no
 // orgnr) with a payload that names a profit gap (driftsmargin), two capital
-// gaps (oml first, then lgd), one strength (totalkapitalrentabilitet) and
-// the missing-document note, so R14's required slots are the profit gap,
-// each capital gap with its rank, a slot of the strength and the note.
+// gaps (oml first, then lgd) and one strength (totalkapitalrentabilitet),
+// so R14's required slots are the profit gap, each capital gap with its rank
+// and a slot of the strength. Its analysis has the missing-document note,
+// which the card places itself (Story 5.5a): it is no slot and no text
+// writes it.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import nb from '../../src/messages/nb.json' with { type: 'json' };
@@ -40,8 +42,6 @@ export function fullAnalysis(without: readonly Item[] = []): ExplanationAnalysis
   const oml: PayloadItem = { name: nb['fig.oml'], better: 'higher', slots: slotsOf(base, 'oml', [...COMPARED, 'gap', 'rang']) };
   const lgd: PayloadItem = { name: nb['fig.lgd'], better: 'higher', slots: slotsOf(base, 'lgd', [...COMPARED, 'gap', 'rang']) };
   const strength: PayloadItem = { name: nb['fig.tkr'], better: 'higher', slots: slotsOf(base, 'totalkapitalrentabilitet', COMPARED) };
-  const note = base.slots.find((slot) => slot.id === 'mangler.dokument');
-  if (note === undefined) throw new Error('the fixture has no mangler.dokument');
   return {
     ...base,
     payload: {
@@ -49,8 +49,8 @@ export function fullAnalysis(without: readonly Item[] = []): ExplanationAnalysis
       profit_gaps_per_year: without.includes('profit') ? [] : [profit],
       capital_gaps_one_off: without.includes('capital') ? [] : [oml, lgd],
       strengths: without.includes('strength') ? [] : [strength],
-      notes: without.includes('note') ? [] : [{ id: note.id, text: note.text }],
     },
+    note: without.includes('note') ? null : nb['keyFigures.notInDataset.state'],
   };
 }
 

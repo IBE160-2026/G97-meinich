@@ -7,7 +7,7 @@
 //   (`shownGroup`), and the key-figure table's own rows (`keyFigureRows`),
 //   so a slot says exactly what the page says.
 // - A slot is `{{id}}` in the model's text. Its id is `<figure>.<field>`
-//   (fields `SLOT_FIELDS`), or `aar`, `antall` or `mangler.dokument`. Its
+//   (fields `SLOT_FIELDS`), or `aar` or `antall`. Its
 //   text comes from `src/engine/format.ts` (through the rows) or from
 //   `src/messages/nb.json`; its value is the engine's exact value on the
 //   wire (`toWire`), or null for a word.
@@ -29,12 +29,16 @@
 //   (`SLOT_FIELD_MEANINGS`, no digit) and fixed structural keys. Never an orgnr, a company name, register text, a
 //   peer's identity, a fingerprint, a classification or anything from
 //   stages 4 and 5 (test/explain/payload.test.ts).
-// - A subject whose document figures are absent gets `mangler.dokument`
+// - A subject whose document figures are absent gets a note
 //   (`noteMessage`, an exhaustive switch over the document basis): outside
 //   the dataset (`not_in_dataset`) the page's own sentence, and for every
 //   other basis but `read` its state's sentence (Story 4.3a, R15), worded as
-//   the page words it (absence-state.ts) but with no year and no digit, so
-//   the slot stays a word.
+//   the page words it (absence-state.ts) but with no year and no digit.
+//   Since Story 5.5a (decision 1) the note is no slot and is not sent: it is
+//   a fixed fact about the subject's own filing, the same for every group,
+//   so the card places it itself (`ExplanationAnalysis.note`, outside the
+//   payload and the digest), and no model writes it. The figure test refuses
+//   its former slot id, `mangler.dokument`, in a template.
 //
 // Pure, and it imports nothing from scripts/ or the model's SDK: the request
 // path can compute the same digest in Story 4.4.
@@ -77,6 +81,11 @@ export type SlotField = (typeof SLOT_FIELDS)[number];
 /** The slot ids that name no figure. */
 export const YEAR_SLOT = 'aar';
 export const COUNT_SLOT = 'antall';
+/**
+ * The note's slot id until Story 5.5a: never a slot since (decision 1). The
+ * figure test refuses it in a template (`slot_not_in_analysis`), so a text
+ * that writes the note can never stand beside the card's own copy.
+ */
 export const MISSING_DOCUMENT_SLOT = 'mangler.dokument';
 
 /** The working-capital total's figure id (Story 3.4's "Arbeidskapital"). */
@@ -141,11 +150,6 @@ export const SLOT_FIELD_MEANINGS: readonly SlotFieldMeaning[] = [
     meaning:
       'Antall sammenlignbare selskaper i analysen, med substantivet: «sammenlignbare selskaper», i entall «sammenlignbart selskap». Skriv det alltid som denne sloten, aldri som teksten, og skriv aldri «selskaper» eller «selskap» rett etter den.',
   },
-  {
-    field: MISSING_DOCUMENT_SLOT,
-    meaning:
-      'En setning om at nøkkeltallene fra selskapets årsregnskap ikke er med i analysen: årsregnskapet er ikke i demodataene, er ikke lest inn, er ikke lest i denne versjonen eller kunne ikke leses sikkert.',
-  },
 ];
 
 /** What the model is sent. Only slot ids, slot texts, names from nb.json, `SLOT_FIELD_MEANINGS` and these keys. */
@@ -156,12 +160,17 @@ export type ExplanationPayload = {
   readonly profit_gaps_per_year: readonly PayloadItem[];
   readonly capital_gaps_one_off: readonly PayloadItem[];
   readonly strengths: readonly PayloadItem[];
-  readonly notes: readonly PayloadSlot[];
 };
 
 /** One company's explanation input. */
 export type ExplanationAnalysis = {
   readonly payload: ExplanationPayload;
+  /**
+   * The note about the subject's absent document figures (`noteMessage`'s
+   * text), or null for a document that was read. Outside the payload and the
+   * digest: the card shows it itself, in every state (Story 5.5a, decision 1).
+   */
+  readonly note: string | null;
   /** The closed slot table, every slot the payload names, sorted by id. */
   readonly slots: readonly Slot[];
   /** `digest()` of the analysis's wire encoding (`analysisWire`). */
@@ -183,8 +192,8 @@ function unhandled(value: never): never {
 }
 
 /**
- * The `mangler.dokument` note's text for the subject's document basis, or
- * null for a document that was read. Grouped as `documentSubline` groups
+ * The note's text for the subject's document basis, or null for a document
+ * that was read. Grouped as `documentSubline` groups
  * the page's states: failed, not reconciled and refused read as one.
  */
 export function noteMessage(basis: DocumentBasis['kind']): MessageId | null {
@@ -414,7 +423,6 @@ export function explanationAnalysis<P extends Peer>(
   });
 
   const note = noteMessage(basis);
-  const notes: PayloadSlot[] = note === null ? [] : [table.add(MISSING_DOCUMENT_SLOT, t(note), null)];
 
   const slots = table.sorted();
   const peers = shown.peers.map((peer) => peer.orgnr).sort(compareBytes);
@@ -426,8 +434,8 @@ export function explanationAnalysis<P extends Peer>(
       profit_gaps_per_year: profit,
       capital_gaps_one_off: capital,
       strengths,
-      notes,
     },
+    note: note === null ? null : t(note),
     slots,
     digest: analysisDigest({ subject, filing_year: shown.filingYear, band, peers, slots }),
     filingYear: shown.filingYear,

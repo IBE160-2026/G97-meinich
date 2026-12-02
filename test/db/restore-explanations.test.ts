@@ -274,15 +274,46 @@ describe('restoreExplanationsInto', () => {
     expect((thrown as MissingCompanies).count).toBe(2);
   });
 
-  it('a second restore of the same rows fails with 23505', async () => {
+  // Story 5.5b, decision 6: the seed holds the full run's rows, so a dump taken after the run holds them too.
+  it('a row identical to the stored one is skipped', async () => {
+    const [manifest, first, second, partly, count] = await rolledBack(async (tx) => {
+      await companies(tx);
+      const m = await manifestOf(tx);
+      await tx.unsafe('SAVEPOINT once');
+      const once = await restoreExplanationsInto(tx, dumpOf(m));
+      // The same dump again: every row is stored as it is, so every row is skipped.
+      const twice = await restoreExplanationsInto(tx, dumpOf(m));
+      await tx.unsafe('ROLLBACK TO SAVEPOINT once');
+      // One row stored as the seed would hold it: that one is skipped, the other two inserted.
+      const [header, first, ...rest] = CSV.split('\n');
+      expect([header, first]).toEqual([HEADER, expect.stringMatching(new RegExp(`^${A},explained,`))]);
+      expect(rest).toHaveLength(4);
+      await copyIn(tx, 'explanation', columns, Buffer.from(`${HEADER}\n${first ?? ''}\n`));
+      const some = await restoreExplanationsInto(tx, dumpOf(m));
+      const [stored] = await tx<{ n: number }[]>`select count(*)::int as n from register.explanation where orgnr in (${A}, ${B})`;
+      return [m, once, twice, some, stored?.n] as const;
+    });
+    expect([first.inserted, first.skipped]).toEqual([3, 0]);
+    expect([second.inserted, second.skipped]).toEqual([0, 3]);
+    expect(sameDigests(second, manifest)).toBe(true);
+    expect([partly.inserted, partly.skipped]).toEqual([2, 1]);
+    expect(sameDigests(partly, manifest)).toBe(true);
+    expect(count).toBe(3);
+  });
+
+  it('a stored key with another row still fails with 23505', async () => {
     const code = await rolledBack(async (tx) => {
       await companies(tx);
       const m = await manifestOf(tx);
-      await restoreExplanationsInto(tx, dumpOf(m));
+      // A's full-run row stored with another batch: the same key, another row.
+      const [header, first] = CSV.split('\n');
+      const other = (first ?? '').replace('msgbatch_test_1', 'msgbatch_test_9');
+      expect(other).not.toBe(first);
+      await copyIn(tx, 'explanation', columns, Buffer.from(`${header ?? ''}\n${other}\n`));
       await tx.unsafe('SAVEPOINT again');
       try {
         await restoreExplanationsInto(tx, dumpOf(m));
-        return 'restored twice';
+        return 'restored over another row';
       } catch (error) {
         await tx.unsafe('ROLLBACK TO SAVEPOINT again');
         return String((error as { code?: unknown }).code);

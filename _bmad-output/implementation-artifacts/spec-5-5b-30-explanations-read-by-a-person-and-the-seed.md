@@ -1,0 +1,152 @@
+---
+title: 'Story 5.5b: 30 explanations read by a person, and the seed'
+type: 'feature'
+created: '2026-12-02'
+status: 'ready-for-dev'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-5-context.md'
+  - '{project-root}/_bmad-output/implementation-artifacts/spec-5-5a-the-explanation-input-and-the-new-full-run.md'
+  - '{project-root}/_bmad-output/implementation-artifacts/spec-gh-100-restore-explanations.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Run 770's texts cannot ship.
+- 3 056 of its 4 367 stored templates write «{{x.retning}} med {{x.egen}}», which reads as the distance from the median (5.5a's profit fragment).
+- Run 770 was written against 837 companies' local document rows the seed does not hold.
+- No person has read a sample, and the seed holds no explanation.
+
+**Approach:** Rewrite the fragment and tighten the phrase test. Run two confirmation samples and one full run on the database exactly as `pnpm seed` leaves it, each after its `--plan` and Meinich's yes. Draw and read 30 texts, then lift `WHERE false` with the loader's missing guards. Issue #104, branch `story/5.5b-explanation-review`, one PR; the spec is kept whole (Meinich, 2026-12-02).
+
+## Decisions (checkpoint 1, Meinich 2026-12-02; counts from the local database, `.local/scratch-5.5b/`, totals only)
+
+1. **The profit fragment and `value_after_direction`.**
+   - The new `PROMPT_FRAGMENTS.profit`: «I {{aar}} er driftsmarginen {{driftsmargin.egen}}, den ligger {{driftsmargin.retning}} og er bedre enn {{driftsmargin.plassering}} av {{antall}}. Med en driftsmargin på grensen for beste fjerdedel, {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år.»
+   - Its words may change only to pass `parseTemplate`, the figure test, the phrase test and «no fragment holds the run-237 skeleton».
+   - The phrase-test reason `value_after_direction` comes right after `direction_outside_slot`. It fires on a `retning` slot followed by «med», with or without a comma before it, and then directly an `egen`, `median` or `beste` slot.
+   - It hits 3 112 stored templates: 3 056 without the comma and 56 more with only the comma form («ligger under medianen, med 4,1 %»). The review session counted 58 for the comma; the total is the same. No template writes «på» or a placement after the direction.
+   - The clause «{{x.retning}}, med en grense … {{x.beste}}», where «med» does not stand right before a value slot, still passes (Meinich, 2026-12-02, approval).
+   - After each run, the skeleton share counts both forms, as totals:
+     - run 237's «er {{x.egen}} og ligger {{x.retning}}, og den er bedre enn»;
+     - this fragment's «er {{x.egen}}, den ligger {{x.retning}} og er bedre enn».
+2. **Before the run.**
+   - `compares_with_boundary` gains «høyere enn grensen» and «lavere enn grensen», with their own known-bad cases. They hit 5 stored templates.
+   - Lines 415, 426 (the rest), 524 and 552 wait for the reading; each counted 0 stored, except the fragment copies, «samlet» (13) and the skeleton.
+   - The prompt's `absence_claim` rule stands: 61 of its 65 written refusals claim no gap or no strength.
+3. **Where the runs run.**
+   - The confirmation and full runs run on the database as `pnpm seed` leaves it, with no `restore:documents` before them, so their digests are the seed's.
+   - **The guard:** a real `pnpm explain` run (any selection, not `--plan`) refuses before it reaches the model, and before any write (the stale rows' `markFailed` included), when `register.document` holds an orgnr not in `seed/demo/manifest.json`'s `document_figure_orgnrs`. That list equals `document.csv`'s 331 companies, and the synthetic e2e already keeps it current. The message gives the count only and says to run `pnpm seed` first. `--plan` prints the count and runs.
+   - **AGENTS.md step 7, new order:**
+     - `pnpm restore:explanations`: the seeded rows are skipped as identical, and the `sample` rows are inserted;
+     - then `pnpm explain --plan --all`, before any document restore. It must give `unchanged` = the seed's explained, `failed_unchanged` = its failed, `withheld_by_checks` {} and send 0;
+     - `pnpm restore:documents` last.
+   - **After `restore:documents`:** the local page withholds, as `digest_mismatch`, every text whose analysis moves with the local rows (at most 4 481; the card reads «Det finnes ingen lagret forklaring for dette selskapet.» and logs the reason). The guard refuses a real run until `pnpm seed`. `pnpm analysis:layers` still needs the restore and is unaffected.
+4. **Blinding: A, publish** (Meinich).
+   - The export writes the texts of the labelled set's 845 companies (816 explained, 29 failed) like any other.
+   - Why:
+     - AGENTS.md's rule covers fingerprint results only;
+     - Story 5.4 published 352 of their classifications;
+     - under decision 3 the texts are written from seed data only, and the payload holds no fingerprint or classification.
+   - What stays:
+     - the spec, the PR, the AI log and the terminal show only totals for the 845, never a text or an orgnr;
+     - a refused text of the set is still never written to `run-<id>.jsonl` (P3);
+     - the 30 are drawn outside the set.
+   - AGENTS.md says nothing against it; its `WHERE false` sentence is replaced.
+5. **The seed and the loader.**
+   - `seed:export` writes every full-run row, explained and failed, never a `sample` row.
+   - `pnpm seed`:
+     - refuses the load on a `sample` row;
+     - inserts a failed row unchecked only when its text and slot ids are null, and refuses one that holds either;
+     - withholds an explained row whose analysis names nothing as `nothing_to_explain` (stderr, as other withheld rows);
+     - refuses a quoted `""` in a text column.
+   - A withheld row makes CI's `git diff seed/` fail.
+   - **The acceptance criterion's «failure recorded in step 2's run record»:** the full run's `run.step2` record holds each failure with its reason. That record stays local; its id is named in this spec, the PR and the session file. The seed carries the outcome, the failed row, whose `batch_id` names the batch that failed it.
+6. **`restore:explanations`.** It skips a row identical to the stored one, inserts the rest, and still refuses a stored key whose row differs with 23505.
+7. **CI.**
+   - `pnpm seed` is measured with the explanations, and the time is stated for Story 5.7.
+   - PR #103's clean rerun took 13 min and already holds both of CI's `pnpm seed` runs. The estimate is therefore 13 min + 2 × what the explanations add to one `pnpm seed` (Meinich, 2026-12-02, approval).
+   - `timeout-minutes` goes from 20 to 30 only if that estimate approaches 20. The 6 min Playwright install of PR #103's first run is noted beside it.
+8. **E2e.** Demo A's card asserts its shown text with the numbers as links. The «outside the demo data» test asserts the note apart from the card's state. The third `none` assertion follows the company it reads.
+9. **Thresholds and the draw.**
+   - The same 20: at least 18 of 19; the capital sample: at least 19 of 20; both from `run.step2`.
+   - The 30 are the first of the full run's explained, non-sample rows outside the labelled set, in the order of `digest(['peerless-5.5b-reading', orgnr])` (`readingOrder`, as `sampleOrder` with its own seed string, recorded).
+   - They are filled by `fillParts` as the page shows them and written without orgnr to the gitignored `.local/reading-5.5b/`. Meinich reads them; the result goes in `docs/ai-sessions/`.
+   - A finding becomes a phrase-test rule, measured over every stored template first. The texts it hits are regenerated under the same prompt or withheld, and the 30 pass afterwards.
+
+## Boundaries & Constraints
+
+**Always:**
+- The model is called only after Meinich's yes to each ceiling `--plan` prints. The key is never printed, committed or logged.
+- Rows change only through `pnpm seed`, `pnpm restore:documents`, `pnpm restore:explanations` and `pnpm explain`'s own writes; every subagent prompt carries this rule. `pnpm dump:explanations` runs before the first write to `register.explanation` and after the full run.
+- Totals only for the 845 in every output.
+- The figure and phrase tests are never weakened.
+- If FR-52, FR-54, FR-73, AD-7, AD-13 or AD-16 change, the PRD, the technical note and `epics.md` change in the same PR, with a `(change)` line in `.memlog.md`.
+- The PR reports each tab's payload growth after gzip against `main`.
+
+**Never:** no change to the prompt, the slot texts or R14 after the full run. No push before Meinich says so.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected | Test that fails with the guard removed |
+|---|---|---|---|
+| Value after direction | «… {{driftsmargin.retning}} med {{driftsmargin.egen}}», «… {{x.retning}}, med {{x.egen}}», or `median`/`beste` (3 112 stored) | `value_after_direction` | `test/fixtures/phrase-test/known-bad.json` «a direction slot, then «med» and the own value», «… with a comma before «med»» and «… and the median» (`test/explanation/phrase-known-bad.test.ts`) |
+| Not after direction | «… og ligger {{x.retning}}» or «{{x.retning}}, med en grense … {{x.beste}}» | pass | `test/fixtures/phrase-test/known-good.json` «the direction, then a clause with its own words» |
+| Boundary in words | «høyere enn grensen», «lavere enn grensen» | `compares_with_boundary` | `test/fixtures/phrase-test/known-bad.json` «higher than the boundary», «lower than the boundary» |
+| The fragment | `PROMPT_FRAGMENTS.profit` | passes every check, holds no run-237 skeleton | `test/explain/run.test.ts` "each fragment of the prompt passes both tests" (the old fragment fails it), "no fragment holds the run-237 skeleton" |
+| Local documents | `register.document` holds an orgnr outside the manifest's list; a real run | refused before the model and before any write (stale rows included), count only, «run pnpm seed first» | `test/explain/run.test.ts` "a real run refuses when register.document holds companies the seed does not"; `test/db/explanation.test.ts` "the store counts document companies outside the manifest" |
+| `--plan` there | the same state, `--plan` | runs and prints the count | `test/explain/run.test.ts` "--plan prints the local document companies and runs" |
+| Export | explained, failed and sample rows | every full-run row, no `sample` row | `test/db/seed.test.ts` "the committed seed holds every full-run row and no sample row" |
+| Round trip | load then export, one row withheld | the rest come back unchanged; the withheld row is missing | `test/db/seed-explanations.test.ts` "an export and a load give the same rows back, a withheld row aside" |
+| Sample row | a `sample` row in `explanation.csv` | the load refuses | `test/db/seed-explanations.test.ts` "a sample row refuses the load" |
+| Failed row | failed, text and slot ids null / failed with a text | inserted unchecked / the load refuses | `test/db/seed-explanations.test.ts` "a failed row without text is inserted unchecked", "a failed row with a text refuses the load" |
+| Names nothing | explained row, analysis names no gap and no strength | withheld as `nothing_to_explain` | `test/db/seed-explanations.test.ts` "a row whose analysis names nothing is withheld" |
+| Empty text | a quoted `""` in a text column | the load refuses | `test/db/seed-explanations.test.ts` "a quoted empty text refuses the load" |
+| Committed seed | `seed/demo/explanation.csv` | every row loads; none withheld | `test/db/seed.test.ts` "every committed explanation loads with no row withheld" (replaces "the committed seed holds no explanation") |
+| Restore | the dump holds seeded rows and `sample` rows | identical rows skipped, the rest inserted; a differing key 23505 | `test/db/restore-explanations.test.ts` "a row identical to the stored one is skipped", "a stored key with another row still fails with 23505" |
+| The draw | the full run's rows and the labelled set | the first 30 in `readingOrder`, none in the set | `test/explain/run.test.ts` "the reading draw follows readingOrder outside the labelled set" |
+| Demo A's card | the seeded demo | `shown`, each number a link | `e2e/oversikt.spec.ts` "demo A's card shows its stored text, each number a link" |
+| The note | the company outside the demo data | the note once, whatever the state | `e2e/oversikt.spec.ts` "outside the demo data: the card places the note once" |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `scripts/explain/request.ts:51` -- `PROMPT_FRAGMENTS.profit`
+- `src/explanation/phrase-test.ts`, `src/explanation/phrases.ts` -- `PHRASE_TEST_REASONS`, `BOUNDARY_COMPARISONS`; fixtures `test/fixtures/phrase-test/known-{bad,good}.json`; the guard list over `nb.json` in `test/explanation/phrase-test.test.ts`
+- `scripts/explain/run.ts`, `scripts/explain.ts` (`postgresStore`) -- the local-documents guard; `scripts/explain/plan.ts` -- `sampleOrder` → `readingOrder`
+- `scripts/seed-export.ts:151` -- `WHERE false`; `scripts/seed-load.ts:170-230` -- `loadExplanations`, `parseCsv`
+- `scripts/restore-explanations.ts` -- the 23505 rule
+- `test/db/seed.test.ts:752`; `e2e/oversikt.spec.ts:302, 546, 569`; `.github/workflows/ci.yml:18`
+- AGENTS.md -- `WHERE false`, step 7's order, the guard; the PRD (FR-73) and `epics.md` if their wording of the seed changes
+
+## Tasks & Acceptance
+
+**Execution (one commit per group):**
+- [ ] `src/explanation/*`, fixtures, tests -- `value_after_direction`; `compares_with_boundary` widened
+- [ ] `scripts/explain/request.ts`, tests -- the profit fragment
+- [ ] `scripts/explain*`, tests -- the local-documents guard; `readingOrder`
+- [ ] `scripts/seed-load.ts`, `scripts/seed-export.ts`, tests -- the loader's guards and the export (still `WHERE false` until the run; lifted in the seed commit)
+- [ ] `scripts/restore-explanations.ts`, tests -- skip identical rows
+- [ ] AGENTS.md, planning documents, `deferred-work.md`
+- [ ] Full verification (AGENTS.md 1–6), payload growth per tab
+- [ ] Runs on the seeded database: `dump:explanations`; same-20 `--plan`, yes, run; capital `--plan`, yes, run; `--plan --all`, yes, `--all`; `dump:explanations`; the skeleton share
+- [ ] The draw and Meinich's reading; any phrase rule, its measurement and its regeneration
+- [ ] Lift `WHERE false`, export, e2e changes, measure `pnpm seed`, CI timeout decision; full verification again with the new step 7
+
+**Acceptance Criteria:**
+- Given the full run, when it ends, then every 62.100 AS with a default group has a text, a failure in its `run.step2` record, or a counted reason, and `--plan --all` gives `unchanged` = explained, `withheld_by_checks` {}, `failed_unchanged` = failed.
+- Given the committed seed, when CI runs, then `pnpm seed` loads every explanation row, `pnpm seed:export` writes it back unchanged, and the job is green.
+
+## Implementation Notes
+
+## Spec Change Log
+
+## Review Triage Log
+
+## Verification
+
+**Commands:** AGENTS.md "Full verification", with the new step 7 order of decision 3.

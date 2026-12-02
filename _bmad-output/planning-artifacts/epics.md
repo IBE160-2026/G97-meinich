@@ -57,7 +57,7 @@ PRD ids are kept (FR numbers are stable; out-of-order ids are as in the PRD). St
 - FR-31: One closable-share control (0 to full convergence) live-recomputes four separate amounts (profit uplift, working capital released, operating-asset capital released, implied EV); target is always the favourable quartile; median marked on the control, never the target; no favourable quartile → no amount.
 - FR-32: Implied EV = annual profit uplift × a user-entered EV/EBIT multiple; no default, field starts empty, EV hidden until entered; engine never looks up or suggests a multiple; based on API-sourced `driftsresultat`.
 - FR-69: All visitor state — orgnr, active tab, excluded peers, size-band step, closable share, EV/EBIT multiple — lives in the URL, never the database or browser storage; refresh/bookmark/share reproduces the analysis; no anonymous write to any table. Stage split: holds for every visitor in v1; anonymous-session wording and write into a workspace on registration are stage 2.
-- FR-52: Stored explanation text names the largest kroner gaps and strengths; v1 makes no persistence claim (other-year wording refused under FR-54); every number links to where the analysis shows it with its calculation, except a working-capital total that is not the largest capital gap (a year, words and the note are not links); generated and cached for the default peer group only; no gap and no strength → no text, and the card says so; a text refused at its last attempt is not stored; an adjusted group hides it with "Forklaringen gjelder standard peer-gruppe. Tilbakestill for å se den." and a reset action; no generation from any request. Stage split: v1 shows stored text (batch or test mode); regeneration for an adjusted group by a signed-in user is stage 2.
+- FR-52: Stored explanation text names the largest kroner gaps and strengths; v1 makes no persistence claim (other-year wording refused under FR-54); every number links to where the analysis shows it with its calculation, except a working-capital total that is not the largest capital gap (a year and words are not links); the missing-document note is the card's own, never the model's, shown once in every state (Story 5.5a); generated and cached for the default peer group only; no gap and no strength → no text, and the card says so; a text refused at its last attempt is not stored, and replaces an older stored text with a failed row (Story 5.5a, R13); an adjusted group hides it with "Forklaringen gjelder standard peer-gruppe. Tilbakestill for å se den." and a reset action; no generation from any request. Stage split: v1 shows stored text (batch or test mode); regeneration for an adjusted group by a signed-in user is stage 2.
 - FR-53: An automated test (never weakened) rejects generated text containing any figure absent from the engine output, or a present figure in the wrong place — another company's, year's or dataset's, or not the value of the slot it stands in; every number lies exactly on one slot, and a direction phrase outside its slot or a number word fails; the name before a slot is FR-54's; parses Norwegian number formats (space/NBSP/narrow-space thousands, decimal comma, `kr` before/after, `%`); unparseable = fail; runs on stored fixtures in CI without a model key.
 - FR-54: A recommending/imperative phrase list ("bør", "anbefaler", "må redusere", …) lives in one reviewable file; a hit at generation → regenerate; a hit at seed load → withheld and reported; before publishing the demo seed, 30 random stored explanations are read and recorded in `docs/ai-sessions/`, missed phrasing added to the list.
 - FR-55: The interface reflows to one column down to ~375px; the page body never scrolls horizontally; checked at phone width during development.
@@ -2469,7 +2469,7 @@ So that the explanation card has a text for each company, or a recorded reason w
 
 **Given** `register.explanation`
 **When** a run writes a row
-**Then** a `failed` or `pending` row never overwrites an `explained` one, and a sample row never overwrites a full-run row (the key and write rule, R13), and each row keeps the batch it came from (P4) (tests)
+**Then** a `failed` or `pending` row never overwrites an `explained` one, and a sample row never overwrites a full-run row (the key and write rule, R13), and each row keeps the batch it came from (P4) (tests); since Story 5.5a (decision 6) the failed row of a refusal at the last attempt replaces an older explained row of the same key, and every other failure leaves it standing, counted in `stale_kept`
 
 **Given** a failed row under the same digest, model and prompt
 **When** a later run plans its work
@@ -2503,7 +2503,7 @@ So that I understand what the numbers mean without reading every row.
 **When** Oversikt renders
 **Then** the full-width explanation card shows the kicker "Forklaring" with ✦, the text clamped to two lines with "Les mer" expanding in place, and the source line "Skrevet av KI ut fra tall Peerless har regnet ut. Hvert tall finnes i analysen." with the key "✦ KI-generert"
 **And** ✦ is `aria-hidden` and screen readers hear "KI-generert" once for the card; no number in the text carries ✦
-**And** every number in the text is a link to where the analysis shows it with its calculation, except a working-capital total that is not the largest capital gap, which no view shows at full convergence; a year, a direction or rank word and the note are not links (Story 4.4 spec, decision 5; Meinich, 2026-11-30: Story 3.7's drill-downs exist only for kroner amounts)
+**And** every number in the text is a link to where the analysis shows it with its calculation, except a working-capital total that is not the largest capital gap, which no view shows at full convergence; a year, a direction or rank word and the note are not links (Story 4.4 spec, decision 5; Meinich, 2026-11-30: Story 3.7's drill-downs exist only for kroner amounts); since Story 5.5a the note is no slot: the card shows it itself, as its own paragraph
 
 **Given** a stored explanation whose digest does not match, or no stored explanation
 **When** Oversikt renders
@@ -2720,10 +2720,11 @@ So that the run is paid for once and the 30 texts Story 5.5b reads are the ones 
 **Given** the `deferred-work.md` entries owned by Story 5.5a (the note, `vare` at 0 %, the rank wording, «bedre enn 100 %», the prompt's pattern, R13's stale rows, `CENTRAL`, `defaultAnalysis` on the page, the abbreviations, and the retrospective's X1)
 **When** the spec's checkpoint is held, before any code
 **Then** each is decided with its counts, totals only: the payloads whose digest changes, the stored templates it affects, and the failed rows it reaches; and each change is classed as a digest change, a prompt-hash change, a phrase-test change or code only
+**And** (decided at checkpoint 1, Meinich 2026-12-01; spec decisions 1–11) the note leaves the payload and is placed by the card; `vare` joins `NEVER_STRENGTH`; the rank wording changes in the prompt only; «bedre enn 100 %» is not changed; the prompt's one worked pattern becomes one fragment per kind of item; a refusal at the last attempt replaces an older explained row (R13); the page and `pnpm explain` go through `standardAnalysis`; and `pnpm explain` runs the checks on every stored row it would count as unchanged (X1)
 
 **Given** a payload with the note `mangler.dokument`
 **When** the card shows its text
-**Then** the card places the note itself, the slot is not in what the model is sent, the phrase test still refuses a paraphrase of the note, and the note is never shown twice; the phrase test's change comes with its own known-bad and known-good cases and is not a weakening (Meinich, 2026-12-01: the direction; the decision at the checkpoint with the counts)
+**Then** the card places the note itself, in every state, as its own paragraph with no ✦ and no link; the slot is not in what the model is sent, the phrase test still refuses a paraphrase of the note, R14 no longer requires it, and the note is never shown twice (the figure test refuses `{{mangler.dokument}}` as `slot_not_in_analysis`); the phrase test's change comes with its own known-bad and known-good cases and is not a weakening (Meinich, 2026-12-01: the direction; the decision at the checkpoint with the counts)
 
 **Given** the page and `pnpm explain`
 **When** each builds a company's default analysis
@@ -2735,7 +2736,7 @@ So that the run is paid for once and the 30 texts Story 5.5b reads are the ones 
 
 **Given** the current figure and phrase tests
 **When** `pnpm explain --plan` runs
-**Then** it counts the stored explained rows the current checks would withhold (Epic 4 retrospective, X1)
+**Then** it counts the stored explained rows the current checks would withhold (Epic 4 retrospective, X1), by reason in `withheld_by_checks`, and sends them, so they are in the ceiling
 
 **Given** every digest, prompt and R14 change merged in the branch, and the explanation rows restorable after `pnpm seed` (the issue from Epic 4 retrospective action 4, merged first)
 **When** `pnpm explain --plan --all` prints its ceiling and Meinich says yes to it

@@ -236,6 +236,12 @@ P8 of the review: the AI log entry is `a400309`; the session file follows the ru
 - Cost: 70 359 tokens in and 3 404 out, $0,0044 against a ceiling of $0,0715. Run 460 used 70 777 in and 7 614 out for the same 19; the note's sentence and the old pattern are gone.
 - Skeleton share (decision 5, `.local/scratch-5.5a/skeleton.mjs`, totals only): **5 of 19** stored templates hold the run-237 skeleton (4 once, 1 twice), against 4 227 of 4 257 in run 464.
 
+**`pnpm explain --plan --sample-capital 20`, the capital sample** (run.step2 id 767, nothing sent):
+- 853 subjects, 349 with a peer group, 329 passed over without a capital gap, 0 nothing to explain. **19 to send, 1 unchanged**: one company is also among the same 20, stored in run 766 under the same digest, model and prompt, as in 4.3b.
+- Central $0,0078, one send's ceiling $0,0242, **the ceiling over 3 attempts $0,0726**.
+- The comparable ceiling is 4.3b's, $0,0724 (run.step2 id 461, spec-4-3b line 298). `run.step2` stores no ceiling, and 4.3a's spec records its capital runs' costs, not their ceilings.
+- Threshold (decision 9): at least 19 of 20, `explained` + `unchanged`, from the run's record.
+
 ## Spec Change Log
 
 ## Review Triage Log

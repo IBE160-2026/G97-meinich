@@ -230,6 +230,12 @@ A's Oversikt grows by its new strength's name (Omløpshastighet driftseiendeler 
 
 P8 of the review: the AI log entry is `a400309`; the session file follows the runs.
 
+**Confirmation run 1, the same 20** (run.step2 id 766; Meinich's yes to $0,0715 after `--plan`, id 765; `pnpm explain --sample 20 --max-usd 0.0715`, 3 min 8 s; output to `.local/scratch-5.5a/run-same20.log`, never shown):
+- Attempts [19, 1]: one of the 19 was refused at attempt 1 and stored at attempt 2. Result: **19 explained, 0 failed**, `failure_reasons` {}. No text was refused at its last attempt (`refused_written` 0). `stale_kept` {}, `withheld_by_checks` {}.
+- **The threshold (at least 18 of 19, from the run record) is met.**
+- Cost: 70 359 tokens in and 3 404 out, $0,0044 against a ceiling of $0,0715. Run 460 used 70 777 in and 7 614 out for the same 19; the note's sentence and the old pattern are gone.
+- Skeleton share (decision 5, `.local/scratch-5.5a/skeleton.mjs`, totals only): **5 of 19** stored templates hold the run-237 skeleton (4 once, 1 twice), against 4 227 of 4 257 in run 464.
+
 ## Spec Change Log
 
 ## Review Triage Log

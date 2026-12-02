@@ -194,6 +194,42 @@ Every result succeeded, and every request's digest equals its analysis's. The to
 - `pnpm build`, `pnpm check:routes`: pass (7 app entries, no server action).
 - E2e, chromium, against the already-seeded local database (not reseeded): "outside the demo data: the card places the note once, with no text" and demo A's "the no-text sentence…" both fail on `data-state`, «Expected: "none"», «Received: "withheld"»: the local database holds run 464's 4 257 explained rows, whose digests no longer match after the note and `vare` changes (on CI, which holds no stored text, the state is `none`). With the `data-state` line taken out for one run, not committed, the note test passed (the note once, its text, no ✦, no link). Full verification's `pnpm seed` empties the table, so both run as written there.
 
+**Full verification (the orchestrating session, 2026-12-02, after the review fixes `d2fab0b` and the AI log `a400309`), AGENTS.md steps 1–7:**
+1. `check:pins`, `check:env`, `lint`, `typecheck`: pass.
+2. `pnpm test --maxWorkers=2`: 123 files, 2 810 tests, pass.
+3. `pnpm dump:explanations`: the table was identical to `.local/explanation-dumps/20261201T202112Z` (4 612 rows, md5 `6e19c00fffebe8ec33351cfef22e34ae`), so nothing was written. `pnpm seed` twice and `pnpm seed:export`: `git status seed/` shows nothing changed.
+4. `pnpm test:db`: 27 files, 268 tests, pass (`derive.test.ts` too, with the seed loaded and the document dump not restored). `pnpm test:ingest`: 392 passed.
+5. `pnpm build`, `pnpm check:routes`: pass.
+6. E2e, one worker, one project at a time: `chromium` 212 passed, `db-down` 7 passed, `synthetic --no-deps` 44 passed. The new «outside the demo data: the card places the note once, with no text» ran against the emptied table.
+7. `pnpm restore:documents`: documents 2 785, columns 5 556, fingerprints 2 537. `pnpm restore:explanations`: 4 612 rows, md5 per (sample, status) and in total equal to the dump's. `pnpm explain --plan --all`: see below.
+
+- **An incident in step 7, repaired.** Building `main` for the payload measurement, `pnpm install` in a worktree under the scratchpad rewrote the repository's 22 top-level `node_modules` links to that worktree's store (19:42). Steps 1–6 had finished before then; the last e2e log is from 19:41:57.
+  - Both restores ran with those links, against an identical install of the same lockfile, and their md5s match.
+  - The first `--plan --all` then failed to load `@anthropic-ai/sdk`. `pnpm install --frozen-lockfile` in the repository restored the links: 0 now point outside it.
+  - No code, git file or row was touched by it.
+
+**Payload growth per tab against `main`** (`origin/main` `40e8f9a` built in a worktree, both servers on the same seeded database, HTML bytes after gzip -9, `.local/scratch-5.5a/payload-{main,branch}.json`). N is the seed company outside the demo data (e2e `OUTSIDE`, not in the labelled set), whose card now shows the note; demo A and B have basis `read` and no note.
+
+| | Oversikt | Peers | Nøkkeltall | Verdi |
+|---|---|---|---|---|
+| A | +34 (65 645 → 65 679) | +2 | +3 | +3 |
+| B | +5 | −3 | +3 | +3 |
+| N | +123 (114 730 → 114 853) | +4 | +2 | +3 |
+
+A's Oversikt grows by its new strength's name (Omløpshastighet driftseiendeler in place of Varekostnadsandel). N's Oversikt grows by the note's paragraph, 296 bytes raw. The other tabs move by −3 to +5 bytes, the build id. Every card's state is `none` (the table is empty after `pnpm seed`).
+
+**`pnpm explain --plan --all` after step 7** (with the old rows restored; run.step2 record written, nothing sent):
+- 10 371 subjects, 4 632 with a peer group, 59 nothing to explain, **4 573 to send**, 287 with a capital gap. `unchanged` 0 (every row is stale under the new prompt hash), `withheld_by_checks` none, `failed_unchanged` 0, stale rows none.
+- Central $1,3216. One send's ceiling is $5,7384; **the ceiling over 3 attempts is $17,2151**.
+- Decision 11 predicted about $17,09 ("a few cents"). The fragments make the prompt longer than the one pattern, so the ceiling is $0,1291 above $17,0860.
+
+**`pnpm explain --plan --sample 20`, the same 20** (run.step2 id 765, nothing sent):
+- 41 subjects, 20 with a peer group, 1 nothing to explain, 19 to send, `unchanged` 0, stale rows none.
+- Central $0,0055, one send's ceiling $0,0238, **the ceiling over 3 attempts $0,0715**.
+- Run 459 had $0,0714 for the same 19.
+
+P8 of the review: the AI log entry is `a400309`; the session file follows the runs.
+
 ## Spec Change Log
 
 ## Review Triage Log

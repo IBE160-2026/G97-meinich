@@ -148,6 +148,11 @@ export interface Store {
   analysis(orgnr: string): Promise<Computed>;
   /** `register.dataset`'s tag, or null when no seed is loaded. */
   dataset(): Promise<'demo' | 'full' | null>;
+  /**
+   * How many companies `register.document` holds that the loaded seed's manifest does not list
+   * (`document_figure_orgnrs`): above 0, a real run refuses (Story 5.5b, decision 3). A count, never an orgnr.
+   */
+  documentCompaniesOutsideSeed(): Promise<number>;
   /** Every stored row, of both `sample` values. */
   stored(): Promise<StoredExplanation[]>;
   /**
@@ -199,6 +204,11 @@ export type Options = {
 export type Counts = {
   /** A --plan run: nothing sent, no explanation written. */
   plan: boolean;
+  /**
+   * Companies in register.document that the loaded seed's manifest does not list (Story 5.5b, decision 3): a real run
+   * refuses above 0, before any write and before the model; --plan prints the count and runs.
+   */
+  document_companies_outside_seed: number;
   /** Subjects whose analysis was computed. */
   subjects: number;
   with_peer_group: number;
@@ -251,6 +261,7 @@ export class Refusal extends Error {}
 
 const emptyCounts = (plan: boolean): Counts => ({
   plan,
+  document_companies_outside_seed: 0,
   subjects: 0,
   with_peer_group: 0,
   without_capital_gap: 0,
@@ -405,6 +416,7 @@ async function recorded<T>(store: Store, now: () => Date, counts: Counts, failur
 export async function planLines(store: Store, options: Options, now: () => Date = () => new Date()): Promise<string[]> {
   const counts = emptyCounts(true);
   return recorded(store, now, counts, [], async () => {
+    counts.document_companies_outside_seed = await store.documentCompaniesOutsideSeed();
     const { work, plan, oneSend, allAttempts } = await workOf(store, options, counts, await store.dataset());
     const { selection } = options;
     const name =
@@ -415,6 +427,7 @@ export async function planLines(store: Store, options: Options, now: () => Date 
           : 'every AS in a covered industry';
     return [
       `explain plan (${name}), nothing sent, no explanation written. Model ${MODEL_ID}, Batch API, $${PRICE_PER_MTOK.input.toString()} in / $${PRICE_PER_MTOK.output.toString()} out per MTok (read ${PRICE_DATE}).`,
+      `  companies in register.document outside the seed's manifest (a real run refuses above 0; run \`pnpm seed\` first): ${counts.document_companies_outside_seed}`,
       `  subjects ${counts.subjects}: with a peer group ${counts.with_peer_group}; empty group, no call: ${tally(counts.empty)}; no filing, no peer group ${counts.no_peer_group}`,
       ...(selection.kind === 'sample_capital' ? [`  passed over, a peer group but no capital gap: ${counts.without_capital_gap}`] : []),
       `  nothing to explain (no gap and no strength), no call: ${counts.nothing_to_explain}`,
@@ -735,6 +748,15 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
     withRefusedFile(deps, runId, refused, options.labelled, counts, async () => {
       const dataset = await store.dataset();
       if (dataset === null) throw new Refusal('no dataset is loaded; run `pnpm seed` first');
+      // Story 5.5b, decision 3: the runs are made on the database as `pnpm seed` leaves it, so their digests are the
+      // seed's. Checked before anything is computed or written (the stale rows' markFailed included) and before the
+      // model is reached; the run record is the only write, and it holds the count and the refusal.
+      counts.document_companies_outside_seed = await store.documentCompaniesOutsideSeed();
+      if (counts.document_companies_outside_seed > 0) {
+        throw new Refusal(
+          `register.document holds ${counts.document_companies_outside_seed} companies the seed's manifest does not list (document_figure_orgnrs), so the analyses are not the seed's; run \`pnpm seed\` first. Nothing sent, nothing written`,
+        );
+      }
       const sample = isSample(options.selection);
       const { work, stale, pending, oneSend, allAttempts, explained } = await workOf(store, options, counts, dataset);
       // A stale row is set to failed with its reason, before anything is sent and with no model call,

@@ -85,7 +85,10 @@ export function parseArgs(argv: readonly string[]): Args {
 type Compute = typeof import('./explain-compute.ts');
 
 /** The store: analyses through the compute module as `reader`, rows, batches and the run record as `derive`. */
-export function postgresStore(sql: postgres.Sql | postgres.TransactionSql, compute: Pick<Compute, 'coveredAsOrgnrs' | 'datasetTag' | 'subjectAnalysis'>): Store {
+export function postgresStore(
+  sql: postgres.Sql | postgres.TransactionSql,
+  compute: Pick<Compute, 'coveredAsOrgnrs' | 'datasetTag' | 'documentCompaniesOutsideManifest' | 'subjectAnalysis'>,
+): Store {
   // One transaction: a savepoint inside the caller's (the tests'), or a transaction of its own.
   const atomically = (work: (tx: postgres.TransactionSql) => Promise<void>): Promise<unknown> =>
     'savepoint' in sql ? sql.savepoint(work) : sql.begin(work);
@@ -103,6 +106,8 @@ export function postgresStore(sql: postgres.Sql | postgres.TransactionSql, compu
       }
     },
     dataset: () => compute.datasetTag(),
+    // As `reader`, through the compute module: derive holds no SELECT on register.dataset (Story 5.5b, decision 3).
+    documentCompaniesOutsideSeed: () => compute.documentCompaniesOutsideManifest(),
     stored: () =>
       sql<Awaited<ReturnType<Store['stored']>>>`
         select orgnr, status, template, slot_ids, filing_year, analysis_digest, model_id, prompt_hash, dataset, sample, batch_id

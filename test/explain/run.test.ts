@@ -52,7 +52,7 @@ import { digest } from '../../src/engine/digest.ts';
 import { figureTest } from '../../src/explanation/figure-test.ts';
 import { phraseTest } from '../../src/explanation/phrase-test.ts';
 import { narrow } from '../narrow.ts';
-import { CENTRAL, costPlan, payloadKind, sampleOrder } from '../../scripts/explain/plan.ts';
+import { CENTRAL, READING_SEED, costPlan, payloadKind, readingDraw, readingOrder, sampleOrder } from '../../scripts/explain/plan.ts';
 import { seedInput } from './seed-analysis.ts';
 import { storedRow as fixtureRow } from '../explanation/figure-fixture.ts';
 import { MINIMAL } from '../explanation/phrase-fixture.ts';
@@ -84,7 +84,7 @@ type BatchRow = { record: BatchRecord | { readonly batchId: string; readonly req
  * scripts/explain.ts, tested against Postgres in test/db/explanation.test.ts),
  * except a final refusal's (Story 5.5a, decision 6).
  */
-function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo' | 'full' | null = 'demo') {
+function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo' | 'full' | null = 'demo', outsideSeed = 0) {
   const rows = new Map<string, ExplanationRow>();
   const sampleRows = new Map<string, ExplanationRow>();
   const batches = new Map<string, BatchRow>();
@@ -99,6 +99,7 @@ function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo'
       return Promise.resolve(found);
     },
     dataset: () => Promise.resolve(dataset),
+    documentCompaniesOutsideSeed: () => Promise.resolve(outsideSeed),
     stored: () => Promise.resolve([...rows.values(), ...sampleRows.values()] as StoredExplanation[]),
     write: (written, batch, finalRefusals = new Set()) => {
       const entry = batches.get(batch.batchId);
@@ -695,6 +696,89 @@ describe('the run record', () => {
     await expect(runExplain(deps(store, noModel), ALL, CAP)).rejects.toBeInstanceOf(Refusal);
     expect(runs).toHaveLength(1);
     expect(runs[0]?.error).toBe('Error: no dataset is loaded; run `pnpm seed` first');
+  });
+});
+
+// Story 5.5b, decision 3: the runs are made on the database as `pnpm seed` leaves it, so their digests are the seed's.
+describe('the local-documents guard (Story 5.5b, decision 3)', () => {
+  const STALE = '100000030';
+  const nothing: ExplanationAnalysis = {
+    ...demoA,
+    payload: { ...demoA.payload, profit_gaps_per_year: [], capital_gaps_one_off: [], strengths: [] },
+  };
+
+  it('a real run refuses when register.document holds companies the seed does not', async () => {
+    // A company to send and a stale explained row a run would set to failed: neither is touched.
+    const { store, rows, batches, runs } = fakeStore({ [GOOD]: explaining(), [STALE]: explaining(nothing) }, 'demo', 837);
+    const stale = storedRow(STALE, 'explained');
+    rows.set(STALE, stale);
+    leftBatch(batches, [request(GOOD)]);
+    const refusal = runExplain(deps(store, noModel), ALL, CAP);
+    await expect(refusal).rejects.toBeInstanceOf(Refusal);
+    await expect(refusal).rejects.toThrow(
+      "register.document holds 837 companies the seed's manifest does not list (document_figure_orgnrs), so the analyses are not the seed's; run `pnpm seed` first. Nothing sent, nothing written",
+    );
+    expect(rows.get(STALE)).toEqual(stale);
+    expect(rows.size).toBe(1);
+    expect([...batches.values()].map((entry) => [entry.collectedAt, entry.lostReason])).toEqual([[null, null]]);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.counts).toMatchObject({ document_companies_outside_seed: 837, subjects: 0, sent: 0, stale_failed: {} });
+    expect(runs[0]?.failures).toEqual([]);
+    expect(runs[0]?.error).toContain('837 companies');
+    expect(runs[0]?.error).not.toContain(GOOD);
+  });
+
+  it('a sample run refuses the same way', async () => {
+    const { store, sampleRows, runs } = fakeStore({ [GOOD]: explaining() }, 'demo', 1);
+    const sample: Options = { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() };
+    await expect(runExplain(deps(store, noModel), sample, CAP)).rejects.toBeInstanceOf(Refusal);
+    expect(sampleRows.size).toBe(0);
+    expect(runs[0]?.counts?.document_companies_outside_seed).toBe(1);
+  });
+
+  it('--plan prints the local document companies and runs', async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() }, 'demo', 837);
+    const lines = await planLines(store, ALL, () => AT);
+    expect(lines).toContain("  companies in register.document outside the seed's manifest (a real run refuses above 0; run `pnpm seed` first): 837");
+    expect(lines).toContain('  would send 1; unchanged 0; pending 0');
+    expect(runs[0]?.counts).toMatchObject({ plan: true, document_companies_outside_seed: 837, with_peer_group: 1 });
+    expect(runs[0]?.error).toBeNull();
+    expect(rows.size).toBe(0);
+  });
+
+  it('a seeded database (no company outside the manifest) runs', async () => {
+    const { store, runs } = fakeStore({ [GOOD]: explaining() });
+    expect(await runExplain(deps(store, () => storedResponses(RESPONSES)), ALL, CAP)).toBe(0);
+    expect(runs[0]?.counts).toMatchObject({ document_companies_outside_seed: 0, explained: 1 });
+  });
+});
+
+// Story 5.5b, decision 9: the 30 texts a person reads.
+describe('the reading draw (Story 5.5b, decision 9)', () => {
+  it('the reading draw follows readingOrder outside the labelled set', () => {
+    const orgnrs = Array.from({ length: 50 }, (_, at) => String(200000000 + at));
+    const labelled = new Set(orgnrs.slice(0, 10));
+    const rows = [
+      ...orgnrs.map((orgnr, at) => ({ orgnr, status: at % 7 === 3 ? ('failed' as const) : ('explained' as const), sample: false })),
+      // A sample row of a company is never drawn, nor a company with only a sample row.
+      { orgnr: orgnrs[20] ?? '', status: 'explained' as const, sample: true },
+      { orgnr: '299999999', status: 'explained' as const, sample: true },
+    ];
+    const eligible = rows.filter((row) => !row.sample && row.status === 'explained' && !labelled.has(row.orgnr)).map((row) => row.orgnr);
+    expect(eligible.length).toBeGreaterThan(30);
+    const expected = eligible
+      .map((orgnr) => ({ orgnr, key: digest([READING_SEED, orgnr]) }))
+      .sort((a, b) => (a.key < b.key ? -1 : 1))
+      .map(({ orgnr }) => orgnr)
+      .slice(0, 30);
+    const drawn = readingDraw(rows, labelled);
+    expect(READING_SEED).toBe('peerless-5.5b-reading');
+    expect(drawn).toEqual(expected);
+    expect(drawn).toHaveLength(30);
+    expect(drawn.filter((orgnr) => labelled.has(orgnr))).toEqual([]);
+    expect(new Set(drawn).size).toBe(30);
+    // Its own order, not the sample order.
+    expect(readingOrder(eligible, labelled)).not.toEqual(sampleOrder(eligible, labelled));
   });
 });
 

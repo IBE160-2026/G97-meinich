@@ -186,6 +186,35 @@ describe('the run record', () => {
   });
 });
 
+// Story 5.5b, decision 3: a real pnpm explain run refuses while register.document holds a company the loaded
+// seed's manifest does not list. The count is read as `reader` through the compute module, here on the test's
+// transaction, so the rows it inserts are seen and rolled back.
+describe('the local-documents guard (Story 5.5b, decision 3)', () => {
+  it('the store counts document companies outside the manifest', async () => {
+    await rolledBack(async (tx) => {
+      const store = postgresStore(tx, { ...compute, documentCompaniesOutsideManifest: () => compute.documentCompaniesOutsideManifest(tx) });
+      const [dataset] = await tx<{ listed: number }[]>`select jsonb_array_length(manifest -> 'document_figure_orgnrs')::int as listed from register.dataset`;
+      expect(dataset?.listed).toBeGreaterThan(0);
+      // Every listed company with a document is not counted: the count is of document companies the list leaves out.
+      const [truth] = await tx<{ n: number }[]>`
+        select count(distinct orgnr)::int as n from register.document
+         where orgnr::text not in (select jsonb_array_elements_text(manifest -> 'document_figure_orgnrs') from register.dataset)`;
+      const before = await store.documentCompaniesOutsideSeed();
+      expect(before).toBe(truth?.n);
+      await company(tx, AS);
+      for (const year of [2024, 2025]) {
+        await tx`
+          insert into register.document (orgnr, filing_year, layout, status, read_at, reader_commit, dataset)
+          values (${AS}, ${year}, 'paper', 'paper', now(), ${'a'.repeat(40)}, 'full')`;
+      }
+      // One company, two documents: counted once.
+      expect(await store.documentCompaniesOutsideSeed()).toBe(before + 1);
+      await tx`update register.dataset set manifest = jsonb_set(manifest, '{document_figure_orgnrs}', (manifest -> 'document_figure_orgnrs') || to_jsonb(${AS}::text))`;
+      expect(await store.documentCompaniesOutsideSeed()).toBe(before);
+    });
+  });
+});
+
 describe('the store', () => {
   it('the store starts and ends a run record', async () => {
     await rolledBack(async (tx) => {

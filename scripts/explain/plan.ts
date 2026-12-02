@@ -81,17 +81,50 @@ export function costPlan(analyses: readonly ExplanationAnalysis[]): CostPlan {
   };
 }
 
+/** Every orgnr outside the labelled set, in the order of `digest([seed, orgnr])`. */
+function digestOrder(seed: string, subjects: readonly string[], labelled: ReadonlySet<string>): string[] {
+  return subjects
+    .filter((orgnr) => !labelled.has(orgnr))
+    .map((orgnr) => ({ orgnr, key: digest([seed, orgnr]) }))
+    .sort((a, b) => (a.key < b.key ? -1 : 1))
+    .map(({ orgnr }) => orgnr);
+}
+
+/** The seed string of the sample order (Story 4.1). */
+export const SAMPLE_SEED = 'peerless-4.1-sample';
+
 /**
  * The order a sample is drawn in: every subject outside the labelled set,
  * by a digest, so the plan and the run draw the same ones. The caller takes
  * from it until it has `size` subjects with a peer group.
  */
 export function sampleOrder(subjects: readonly string[], labelled: ReadonlySet<string>): string[] {
-  return subjects
-    .filter((orgnr) => !labelled.has(orgnr))
-    .map((orgnr) => ({ orgnr, key: digest(['peerless-4.1-sample', orgnr]) }))
-    .sort((a, b) => (a.key < b.key ? -1 : 1))
-    .map(({ orgnr }) => orgnr);
+  return digestOrder(SAMPLE_SEED, subjects, labelled);
+}
+
+/** The seed string of the reading draw (Story 5.5b, decision 9), recorded so the draw can be made again. */
+export const READING_SEED = 'peerless-5.5b-reading';
+
+/** How many texts a person reads (Story 5.5b). */
+export const READING_SIZE = 30;
+
+/** The order the reading draw takes texts in: as `sampleOrder`, with its own seed string (decision 9). */
+export function readingOrder(orgnrs: readonly string[], labelled: ReadonlySet<string>): string[] {
+  return digestOrder(READING_SEED, orgnrs, labelled);
+}
+
+/**
+ * The 30 texts a person reads (Story 5.5b, decision 9): the first `size` of the full run's explained rows (never a
+ * `sample` row), outside the labelled set, in `readingOrder`. Orgnrs only; the caller fills each text as the page
+ * shows it and writes it without its orgnr.
+ */
+export function readingDraw(
+  rows: readonly Pick<StoredRow, 'orgnr' | 'status' | 'sample'>[],
+  labelled: ReadonlySet<string>,
+  size: number = READING_SIZE,
+): string[] {
+  const explained = rows.filter((row) => !row.sample && row.status === 'explained').map((row) => row.orgnr);
+  return readingOrder(explained, labelled).slice(0, size);
 }
 
 /** The key under which an empty group is counted: its EmptyReason, or `no_reason` when no stage gave one. */

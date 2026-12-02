@@ -263,7 +263,7 @@ const LATER_TEXT_REASONS: readonly TextReason[] = [
   REASON.literal_better,
 ];
 
-/** A figure slot's figure, or null for a slot that names none (`aar`, `antall`, `mangler.dokument`). */
+/** A figure slot's figure, or null for a slot that names none (`aar`, `antall`). */
 function figureOfSlot(id: string): NamedFigure | null {
   const parts = id.split(DOT);
   if (parts.length !== 2) return null;
@@ -349,13 +349,15 @@ export function phraseTest(row: StoredTemplate, analysis: ExplanationAnalysis): 
 
   if (hits(REASON.recommending_phrase)) return fail(REASON.recommending_phrase);
 
-  // R14: the profit gap, every capital gap with its gap and rank slots, a slot of the first strength, and the note, when the payload has them.
+  // R14: the profit gap, every capital gap with its gap and rank slots, and a slot of the first strength, when the payload
+  // has them. Not the note since Story 5.5a (decision 1): the card places it, and note_paraphrase still refuses it in
+  // the model's words.
   const { payload } = analysis;
   const gapOf = (item: PayloadItem | undefined) => item?.slots.find((slot) => fieldOfSlot(slot.id) === GAP_FIELD)?.id;
   // Every capital gap with its rank (Meinich, 2026-11-28, after sample run 250: the working capital's parts left out).
   const slotOf = (item: PayloadItem, field: string) => item.slots.find((slot) => fieldOfSlot(slot.id) === field)?.id;
   const capital = payload.capital_gaps_one_off.flatMap((item) => [slotOf(item, GAP_FIELD), slotOf(item, RANK_FIELD)]);
-  const required = [gapOf(payload.profit_gaps_per_year[0]), ...capital, ...payload.notes.map((note) => note.id)];
+  const required = [gapOf(payload.profit_gaps_per_year[0]), ...capital];
   const strength = payload.strengths[0];
   if (
     required.some((id) => id !== undefined && !slots.includes(id)) ||

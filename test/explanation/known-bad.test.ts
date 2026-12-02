@@ -27,7 +27,7 @@ const KNOWN_BAD = readFixture<{ readonly cases: readonly KnownBad[] }>('known-ba
 const KNOWN_GOOD = readFixture<{ readonly cases: readonly KnownGood[] }>('known-good.json').cases;
 
 function run(known: KnownBad) {
-  const analysis = buildAnalysis(known.slots);
+  const analysis = buildAnalysis(known.slots, undefined, known.extraSlots);
   const row = storedRow(known.template, analysis, known.row);
   return figureTest(row, known.analysis === null ? null : analysis, 'demo');
 }
@@ -36,7 +36,6 @@ function run(known: KnownBad) {
 function written(id: string, value: string | null): string {
   if (id === 'aar') return String(value);
   if (id === 'antall') return nb['explanation.peerCount'].replace('{n}', formatCount(Number(value)));
-  if (id === 'mangler.dokument') return nb['keyFigures.notInDataset.state'];
   const [figure = '', field = ''] = id.split('.');
   if (value === null) return 'a figure slot with no value';
   if (field === 'plassering') return formatWholePercent(value);
@@ -63,7 +62,7 @@ describe('the hand-made analysis (decision 10)', () => {
     const words = BASE.slots.filter((slot) => isWord(slot.id));
     const others = BASE.slots.filter((slot) => !isWord(slot.id));
     expect(words).toHaveLength(7);
-    expect(others).toHaveLength(23);
+    expect(others).toHaveLength(22);
     for (const slot of words) expect([WORDS.has(slot.text), slot.value], slot.id).toEqual([true, null]);
     for (const slot of others) expect(slot.text, slot.id).toBe(written(slot.id, slot.value));
   });
@@ -82,8 +81,8 @@ describe('the hand-made analysis (decision 10)', () => {
 });
 
 describe('the known-bad texts (FR-53)', () => {
-  it('rejects all 38 known-bad texts, each for its own reason', () => {
-    expect(KNOWN_BAD).toHaveLength(38);
+  it('rejects all 39 known-bad texts, each for its own reason', () => {
+    expect(KNOWN_BAD).toHaveLength(39);
     for (const known of KNOWN_BAD) expect(run(known), known.name).toEqual({ kind: 'fail', reason: known.reason });
   });
 

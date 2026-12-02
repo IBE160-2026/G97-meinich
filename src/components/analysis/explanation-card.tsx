@@ -16,6 +16,10 @@
 // - Otherwise one slate sentence (`cardSentence`), and on an adjusted group
 //   "Tilbakestill" inside it, the peer-change provider's reset, which keeps
 //   `andel` and `multippel` and then focuses this card's heading.
+// - In every state, last, the note about the subject's absent document
+//   figures when the default analysis has one (Story 5.5a, decision 1): its
+//   own paragraph, after the model's text and its source line, so it is
+//   never read as the model's; no ✦ and no link.
 import { cardSentence, type ExplanationCardView, type FigureLink } from '@/analysis/explanation-card';
 import { rowFragment } from '@/analysis/key-figure-rows';
 import type { AnalysisTarget } from '@/analysis/peer-change';
@@ -92,6 +96,11 @@ export function ExplanationCard({ view }: { readonly view: ExplanationCardView }
             : sentence}
         </p>
       )}
+      {view.note !== null ? (
+        <p className="m-0 mt-2 text-slate" data-card="note">
+          {view.note}
+        </p>
+      ) : null}
     </section>
   );
 }

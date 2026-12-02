@@ -39,12 +39,14 @@ export const BASE: FixtureAnalysis = readFixture<FixtureAnalysis>('analysis.json
 
 const compareBytes = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** The fixture as an `ExplanationAnalysis`: slots patched, sorted by id, values on the wire, the digest taken over them. */
-export function buildAnalysis(patch: SlotPatch = {}, subject = BASE.subject): ExplanationAnalysis {
+/**
+ * The fixture as an `ExplanationAnalysis`: slots patched, `extra` slots added (a known-bad case's analysis built
+ * before Story 5.5a, which held the note's slot), sorted by id, values on the wire, the digest taken over them.
+ */
+export function buildAnalysis(patch: SlotPatch = {}, subject = BASE.subject, extra: readonly FixtureSlot[] = []): ExplanationAnalysis {
   const unknown = Object.keys(patch).filter((id) => !BASE.slots.some((slot) => slot.id === id));
   if (unknown.length > 0) throw new Error(`patch names no fixture slot: ${unknown.join(', ')}`);
-  const slots: Slot[] = BASE.slots
-    .map((slot) => ({ ...slot, ...patch[slot.id] }))
+  const slots: Slot[] = [...BASE.slots.map((slot) => ({ ...slot, ...patch[slot.id] })), ...extra]
     .map((slot) => ({ id: slot.id, text: slot.text, value: slot.value === null ? null : toWire(new Decimal(slot.value)) }))
     .sort((a, b) => compareBytes(a.id, b.id));
   const slotOf = (id: string) => {
@@ -61,8 +63,9 @@ export function buildAnalysis(patch: SlotPatch = {}, subject = BASE.subject): Ex
       profit_gaps_per_year: [],
       capital_gaps_one_off: [],
       strengths: [],
-      notes: [],
     },
+    // No note: the figure test never reads it; the card's tests set one (Story 5.5a).
+    note: null,
     slots,
     digest: analysisDigest({ subject, filing_year: BASE.filing_year, band: BASE.band, peers: BASE.peers, slots }),
     filingYear: BASE.filing_year,
@@ -96,6 +99,8 @@ export type KnownBad = {
   readonly template: string | null;
   readonly row?: Partial<StoredTemplate>;
   readonly slots?: SlotPatch;
+  /** Slots added to the analysis (Story 5.5a: the note's former slot). */
+  readonly extraSlots?: readonly FixtureSlot[];
   readonly analysis?: null;
 };
 

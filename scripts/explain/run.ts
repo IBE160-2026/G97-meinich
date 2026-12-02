@@ -15,7 +15,14 @@
 // - Rows are keyed (orgnr, sample), and a run reads, fails and counts only
 //   rows of its own `sample` value (Story 4.3b, R12): a sample run never
 //   touches a full run's row. A failed row never replaces an explained one
-//   (the store's write rule, R13).
+//   (the store's write rule, R13), with one exception since Story 5.5a
+//   (decision 6): a refusal at the last attempt (parseTemplate, the figure
+//   test, the phrase test, or a text cut at max_tokens) writes its failed row
+//   over an older explained row of the same (orgnr, sample), so the stored
+//   texts are this run's result, not an older prompt's. Every other failure (no result in the batch,
+//   a changed analysis, another failed response, an expired request or a
+//   lost batch at the last attempt) leaves an explained row standing, and is
+//   counted by reason in `stale_kept`.
 // - A stored explained row of a company that now gets no text (nothing to
 //   explain, an empty group, no peer group; in an --all run, a company no
 //   longer a covered AS, `not_covered`) is set to failed with that reason,
@@ -47,6 +54,10 @@
 //   again in this run (R16).
 // - A failed row under the same digest, model and prompt is not sent again,
 //   only counted (`failed_unchanged`), unless `--retry-failed` (P3).
+// - An explained row under the same digest, model and prompt is `unchanged`
+//   only when the figure test and the phrase test still pass it; one they
+//   refuse is counted in `withheld_by_checks` by reason and sent (Story 5.5a,
+//   decision 8, X1), in --plan as in a real run.
 // - A response is stored only as a template that `parseTemplate` accepts
 //   and the figure test (src/explanation/figure-test.ts) and then the phrase
 //   test (src/explanation/phrase-test.ts, Story 4.3a) pass. A refused
@@ -80,8 +91,8 @@ import {
   sampleOrder,
   wordingCounts,
 } from './plan.ts';
-import { figureTest } from '../../src/explanation/figure-test.ts';
-import { phraseTest } from '../../src/explanation/phrase-test.ts';
+import { figureTest, type FigureTestReason } from '../../src/explanation/figure-test.ts';
+import { phraseTest, type PhraseTestReason } from '../../src/explanation/phrase-test.ts';
 import { MAX_ATTEMPTS, MODEL_ID, fillTemplate, parseTemplate, promptHash } from './request.ts';
 import { t } from '../../src/messages/index.ts';
 
@@ -106,7 +117,7 @@ export type ExplanationRow = {
   readonly generated_at: Date;
 };
 
-export type StoredExplanation = StoredRow & { readonly filing_year: number };
+export type StoredExplanation = StoredRow;
 export type Failure = { readonly orgnr: string | null; readonly reason: string };
 
 /** One request of a batch, as run.explain_batch keeps it: what its result is checked and stored against. */
@@ -141,9 +152,14 @@ export interface Store {
   stored(): Promise<StoredExplanation[]>;
   /**
    * One batch's rows, and the batch marked collected, in one transaction (P4, R17). A failed row never replaces
-   * an explained row of the same (orgnr, sample) (R13).
+   * an explained row of the same (orgnr, sample) (R13), except the failed row of a company in `finalRefusals`, refused
+   * at its last attempt, which does (Story 5.5a, decision 6). Every orgnr in it names a failed row of `rows`.
    */
-  write(rows: readonly ExplanationRow[], batch: { readonly batchId: string; readonly collectedAt: Date }): Promise<void>;
+  write(
+    rows: readonly ExplanationRow[],
+    batch: { readonly batchId: string; readonly collectedAt: Date },
+    finalRefusals?: ReadonlySet<string>,
+  ): Promise<void>;
   /**
    * Sets these companies' explained rows of this `sample` value to failed, with no text and no batch (a stale row;
    * see `NoText`): the one exception to the write rule, and never a row of the other `sample` value (R12).
@@ -207,6 +223,16 @@ export type Counts = {
   unchanged: number;
   /** Failed under the same digest, model and prompt, not sent again (`--retry-failed` sends them). */
   failed_unchanged: number;
+  /**
+   * Explained under the same digest, model and prompt, but refused by the figure or phrase test now, by reason:
+   * sent again, in the ceiling (Story 5.5a, decision 8, X1).
+   */
+  withheld_by_checks: Partial<Record<FigureTestReason | PhraseTestReason, number>>;
+  /**
+   * Failures that left an older explained row of the same (orgnr, sample) standing, by reason (Story 5.5a, decision
+   * 6): no result in the batch, a changed analysis, another failed response, an expired request or a lost batch.
+   */
+  stale_kept: Record<string, number>;
   /** Companies in an uncollected batch of this run's own `sample` value: resumed, never also sent new (decision 5). */
   pending: number;
   /** Texts refused at their last attempt written to the refused file, without orgnr (P3). */
@@ -239,6 +265,8 @@ const emptyCounts = (plan: boolean): Counts => ({
   failure_reasons: {},
   unchanged: 0,
   failed_unchanged: 0,
+  withheld_by_checks: {},
+  stale_kept: {},
   pending: 0,
   refused_written: 0,
   refused_labelled: 0,
@@ -307,7 +335,7 @@ async function select(store: Store, options: Options, counts: Counts): Promise<{
   return { items, noText, subjects };
 }
 
-async function workOf(store: Store, options: Options, counts: Counts) {
+async function workOf(store: Store, options: Options, counts: Counts, dataset: 'demo' | 'full' | null) {
   const { items, noText, subjects } = await select(store, options, counts);
   const sample = isSample(options.selection);
   // A run reads, fails and counts only rows of its own `sample` value (R12): a sample run never a full run's.
@@ -328,8 +356,9 @@ async function workOf(store: Store, options: Options, counts: Counts) {
   const pending = await pendingBatches(store, sample, (request) => noTextOrgnrs.has(request.orgnr) || !covered.has(request.orgnr));
   // A company in one of them is resumed, never also sent new (decision 5).
   const resumedOrgnrs = new Set([...pending.values()].flatMap((batch) => [...batch.items.keys()]));
-  const work = decideWork(items, own, resumedOrgnrs, { ...PROMPT, retryFailed: options.retryFailed === true });
+  const work = decideWork(items, own, resumedOrgnrs, { ...PROMPT, retryFailed: options.retryFailed === true, dataset });
   counts.unchanged = work.unchanged;
+  counts.withheld_by_checks = work.withheldByChecks;
   counts.failed_unchanged = work.failedUnchanged;
   counts.pending = work.pending;
   counts.wording = wordingCounts(work.send.map((item) => item.analysis));
@@ -341,6 +370,8 @@ async function workOf(store: Store, options: Options, counts: Counts) {
     work,
     stale,
     pending,
+    /** The run's own explained rows at its start: a failure that leaves one standing is counted in `stale_kept`. */
+    explained,
     plan: costPlan(work.send.map((item) => item.analysis)),
     /** One send's ceiling: every company the run may send, at max_tokens. */
     oneSend,
@@ -353,8 +384,8 @@ const millions = (n: number) => new Decimal(n).div(1_000_000).toFixed(4);
 const dollars = (amount: Decimal) => `$${amount.toFixed(4)}`;
 const planLine = (name: string, estimate: CostPlan['high']) =>
   `  ${name}: ${millions(estimate.inputTokens)} M in, ${millions(estimate.outputTokens)} M out, ${dollars(estimate.usd)}`;
-const tally = (counts: Record<string, number>) =>
-  Object.keys(counts).length === 0 ? 'none' : Object.entries(counts).map(([key, n]) => `${key} ${n}`).join(', ');
+const tally = (counts: Partial<Record<string, number>>) =>
+  Object.keys(counts).length === 0 ? 'none' : Object.entries(counts).map(([key, n]) => `${key} ${n ?? 0}`).join(', ');
 const words = (counts: Record<string, number>) => Object.entries(counts).map(([word, n]) => `«${word}» ${n}`).join(', ');
 
 /** Runs `work` under one run record, ended with the counts, also on an error, which is rethrown. */
@@ -374,7 +405,7 @@ async function recorded<T>(store: Store, now: () => Date, counts: Counts, failur
 export async function planLines(store: Store, options: Options, now: () => Date = () => new Date()): Promise<string[]> {
   const counts = emptyCounts(true);
   return recorded(store, now, counts, [], async () => {
-    const { work, plan, oneSend, allAttempts } = await workOf(store, options, counts);
+    const { work, plan, oneSend, allAttempts } = await workOf(store, options, counts, await store.dataset());
     const { selection } = options;
     const name =
       selection.kind === 'sample'
@@ -389,6 +420,7 @@ export async function planLines(store: Store, options: Options, now: () => Date 
       `  nothing to explain (no gap and no strength), no call: ${counts.nothing_to_explain}`,
       `  stale rows a run would set to failed: ${tally(counts.stale_failed)}`,
       `  would send ${work.send.length}; unchanged ${work.unchanged}; pending ${work.pending}`,
+      `  explained under the same digest, model and prompt, refused by the checks now, sent again: ${tally(work.withheldByChecks)}`,
       `  failed under the same digest, model and prompt, not sent again${options.retryFailed === true ? '' : ' (--retry-failed sends them)'}: ${work.failedUnchanged}`,
       planLine(
         `central, measured per answer by payload kind (${plan.central.capital} with a capital gap, ${work.send.length - plan.central.capital} without)`,
@@ -456,7 +488,14 @@ const RESENT_RESPONSE_FAILURES: ReadonlySet<string> = new Set(['stop_max_tokens'
 /** A failure that never makes a failed row, also at the last attempt: it is only recorded (decision 5). */
 const UNBILLED_FAILURES: ReadonlySet<string> = new Set(['batch_expired']);
 
-type RunState = { readonly counts: Counts; readonly failures: Failure[]; readonly examples: Collected[]; readonly refused: Refused[] };
+type RunState = {
+  readonly counts: Counts;
+  readonly failures: Failure[];
+  readonly examples: Collected[];
+  readonly refused: Refused[];
+  /** The run's own explained rows at its start (`stale_kept`). */
+  readonly explained: ReadonlySet<string>;
+};
 
 /**
  * Reads one batch's results and stores what is final, with the batch's id,
@@ -487,6 +526,7 @@ async function collect(
     return lost(deps, batchId, error.reason, batch, attempt, run);
   }
   const rows: ExplanationRow[] = [];
+  const finalRefusals = new Set<string>();
   const resend: Resend[] = [];
   const seen = new Set<string>();
   const last = attempt >= MAX_ATTEMPTS;
@@ -504,11 +544,17 @@ async function collect(
     batch_id: batchId,
     generated_at: deps.now(),
   });
-  const fail = (orgnr: string, item: Pending, reason: string) => {
+  /**
+   * A failed row. A refusal at the last attempt replaces an older explained row (`final`, Story 5.5a, decision 6);
+   * any other failure leaves one standing, counted in `stale_kept`.
+   */
+  const fail = (orgnr: string, item: Pending, reason: string, final = false) => {
     counts.failed += 1;
     counts.failure_reasons[reason] = (counts.failure_reasons[reason] ?? 0) + 1;
     failures.push({ orgnr, reason });
     rows.push(row(orgnr, item, null));
+    if (final) finalRefusals.add(orgnr);
+    else countKept(run, orgnr, reason);
   };
   /**
    * A refusal that is sent again: before the last attempt it goes in the next batch; at the last it is failed,
@@ -523,7 +569,7 @@ async function collect(
       recordFailure(run, orgnr, reason);
       return;
     }
-    fail(orgnr, item, reason);
+    fail(orgnr, item, reason, true);
     if (text !== null) run.refused.push({ orgnr, reason, attempt, text });
   };
   const apply = (result: BatchResult) => {
@@ -585,15 +631,21 @@ async function collect(
   for (const result of results) apply(result);
   // A missing result is failed at once, at any attempt.
   for (const [orgnr, item] of items) if (!seen.has(orgnr)) fail(orgnr, item, 'no_result_in_batch');
-  await deps.store.write(rows, { batchId, collectedAt: deps.now() });
+  await deps.store.write(rows, { batchId, collectedAt: deps.now() }, finalRefusals);
   return resend;
 }
 
-/** A failure that writes no row: counted and recorded in run.step2, as a failed row's is. */
+/** A failure that leaves the run's own explained row of `orgnr`, if any, standing: counted by reason (decision 6). */
+function countKept(run: RunState, orgnr: string, reason: string) {
+  if (run.explained.has(orgnr)) run.counts.stale_kept[reason] = (run.counts.stale_kept[reason] ?? 0) + 1;
+}
+
+/** A failure that writes no row: counted and recorded in run.step2, as a failed row's is; an explained row stands. */
 function recordFailure(run: RunState, orgnr: string, reason: string) {
   run.counts.failed += 1;
   run.counts.failure_reasons[reason] = (run.counts.failure_reasons[reason] ?? 0) + 1;
   run.failures.push({ orgnr, reason });
+  countKept(run, orgnr, reason);
 }
 
 /**
@@ -684,7 +736,7 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
       const dataset = await store.dataset();
       if (dataset === null) throw new Refusal('no dataset is loaded; run `pnpm seed` first');
       const sample = isSample(options.selection);
-      const { work, stale, pending, oneSend, allAttempts } = await workOf(store, options, counts);
+      const { work, stale, pending, oneSend, allAttempts, explained } = await workOf(store, options, counts, dataset);
       // A stale row is set to failed with its reason, before anything is sent and with no model call,
       // and before the ceiling check (review R1): failing it costs nothing, and a run refused for its ceiling
       // records as failed only rows it set to failed. Only rows of this run's own `sample` value (R12).
@@ -711,7 +763,7 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
         return 0;
       }
       const model = deps.model();
-      const run: RunState = { counts, failures, examples, refused };
+      const run: RunState = { counts, failures, examples, refused, explained };
       // A batch an interrupted run left uncollected is attempt 1 of its companies: no attempt is carried across runs.
       let next: Resend[] = [];
       // Attempt 1 counts the resumed companies too: their batch was their first send.

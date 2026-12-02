@@ -1,10 +1,10 @@
 {
-  "comment": "Texts the figure test must always refuse (Story 4.2, FR-53), each with the reason it must give, against analysis.json. Hand-made values only (decision 10): no orgnr, no figure from a sample company. The seven run-181 templates (docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md) keep their words, with every figure the model wrote replaced by an invented one. Fields: row overrides the stored row (default: explained, slot_ids from the template, the analysis's digest and year, dataset demo); slots patches the analysis before its digest is taken; analysis null means the company has none;",
+  "comment": "Texts the figure test must always refuse (Story 4.2, FR-53), each with the reason it must give, against analysis.json. Hand-made values only (decision 10): no orgnr, no figure from a sample company. The seven run-181 templates (docs/ai-sessions/2026-11-27-story-4-1-explanations-batch.md) keep their words, with every figure the model wrote replaced by an invented one. Fields: row overrides the stored row (default: explained, slot_ids from the template, the analysis's digest and year, dataset demo); slots patches the analysis before its digest is taken; analysis null means the company has none; extraSlots adds slots to the analysis, as one built before Story 5.5a held the note's slot, so that case fails only on the figure test's own refusal of mangler.dokument. Since Story 5.5a the run-181 templates no longer end with that slot.",
   "cases": [
     {
       "name": "run 181 #1: the count and the year written as digits",
       "reason": "number_outside_slot",
-      "template": "Sammenligningen med 41 sammenlignbare selskaper for 2025 viser ingen gap i lønnsomhet per år og ingen engangsgap i kapital. Selskapet har sterke sider innen driftsmargin, der egen verdi er {{driftsmargin.egen}} mot medianen {{driftsmargin.median}}, og innen totalkapitalrentabilitet, der egen verdi er {{totalkapitalrentabilitet.egen}} mot medianen {{totalkapitalrentabilitet.median}}. Driftsmargin ligger {{driftsmargin.retning}} og plasserer seg {{driftsmargin.plassering}}, mens totalkapitalrentabiliteten ligger {{totalkapitalrentabilitet.retning}} og plasserer seg {{totalkapitalrentabilitet.plassering}}. {{mangler.dokument}}"
+      "template": "Sammenligningen med 41 sammenlignbare selskaper for 2025 viser ingen gap i lønnsomhet per år og ingen engangsgap i kapital. Selskapet har sterke sider innen driftsmargin, der egen verdi er {{driftsmargin.egen}} mot medianen {{driftsmargin.median}}, og innen totalkapitalrentabilitet, der egen verdi er {{totalkapitalrentabilitet.egen}} mot medianen {{totalkapitalrentabilitet.median}}. Driftsmargin ligger {{driftsmargin.retning}} og plasserer seg {{driftsmargin.plassering}}, mens totalkapitalrentabiliteten ligger {{totalkapitalrentabilitet.retning}} og plasserer seg {{totalkapitalrentabilitet.plassering}}."
     },
     {
       "name": "run 181 #3: the company with capital gaps, the count and the year as digits",
@@ -19,17 +19,17 @@
     {
       "name": "run 181 #8: the count as digits",
       "reason": "number_outside_slot",
-      "template": "Sammenlignet med 63 selskaper i Peerless-utvalget for {{aar}} ligger driftsmargin for dette selskapet på {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}} og en beste verdi på {{driftsmargin.beste}}. Det gir en plassering {{driftsmargin.plassering}}, og driftsmarginen er {{driftsmargin.retning}}, med et årlig resultatgap på {{driftsmargin.gap}}. Det er ikke identifisert noen kapitalgap eller styrker i sammenligningen. {{mangler.dokument}}"
+      "template": "Sammenlignet med 63 selskaper i Peerless-utvalget for {{aar}} ligger driftsmargin for dette selskapet på {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}} og en beste verdi på {{driftsmargin.beste}}. Det gir en plassering {{driftsmargin.plassering}}, og driftsmarginen er {{driftsmargin.retning}}, med et årlig resultatgap på {{driftsmargin.gap}}. Det er ikke identifisert noen kapitalgap eller styrker i sammenligningen."
     },
     {
       "name": "run 181 #11: the count as digits",
       "reason": "number_outside_slot",
-      "template": "Sammenlignet med 38 selskaper i utvalget ligger driftsmargin for året {{aar}} på {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}}, og selskapet er {{driftsmargin.retning}} med en plassering {{driftsmargin.plassering}}. Det gir et årlig resultatgap på {{driftsmargin.gap}}, mens beste selskap i utvalget har en driftsmargin på {{driftsmargin.beste}}. Det er ingen kapitalgap å melde, og heller ingen styrker i datagrunnlaget. {{mangler.dokument}}"
+      "template": "Sammenlignet med 38 selskaper i utvalget ligger driftsmargin for året {{aar}} på {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}}, og selskapet er {{driftsmargin.retning}} med en plassering {{driftsmargin.plassering}}. Det gir et årlig resultatgap på {{driftsmargin.gap}}, mens beste selskap i utvalget har en driftsmargin på {{driftsmargin.beste}}. Det er ingen kapitalgap å melde, og heller ingen styrker i datagrunnlaget."
     },
     {
       "name": "run 181 #12: the count and the year as digits",
       "reason": "number_outside_slot",
-      "template": "Sammenlignet med 72 selskaper i Peerless for 2025 ligger driftsmargin for dette selskapet på {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}}, og er dermed {{driftsmargin.retning}}. Selskapet er {{driftsmargin.plassering}} i gruppen, og det beste selskapet har {{driftsmargin.beste}}. Gapet til medianen utgjør {{driftsmargin.gap}} per år. Det er ikke registrert noen kapitalgap eller styrker for selskapet. {{mangler.dokument}}"
+      "template": "Sammenlignet med 72 selskaper i Peerless for 2025 ligger driftsmargin for dette selskapet på {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}}, og er dermed {{driftsmargin.retning}}. Selskapet er {{driftsmargin.plassering}} i gruppen, og det beste selskapet har {{driftsmargin.beste}}. Gapet til medianen utgjør {{driftsmargin.gap}} per år. Det er ikke registrert noen kapitalgap eller styrker for selskapet."
     },
     {
       "name": "run 181 #19: the year as digits",
@@ -204,6 +204,12 @@
       "name": "a direction phrase with no slot at all",
       "reason": "direction_outside_slot",
       "template": "Leverandørgjeldsdagene ligger Over medianen."
+    },
+    {
+      "name": "the note written as a slot (Story 5.5a: the card places the note, so a text that writes it would show it twice)",
+      "reason": "slot_not_in_analysis",
+      "template": "Driftsmarginen er {{driftsmargin.egen}} i {{aar}}. {{mangler.dokument}}",
+      "extraSlots": [{ "id": "mangler.dokument", "text": "Regnskapstallene for dette selskapet er ikke lastet inn i demoversjonen.", "value": null }]
     }
   ]
 }

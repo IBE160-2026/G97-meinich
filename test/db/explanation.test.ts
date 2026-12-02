@@ -15,6 +15,8 @@ import { largestCapitalGap, type CapitalChoice } from '../../src/engine/benchmar
 import { t } from '../../src/messages/index.ts';
 import { apiOnlySubject, seedInput } from '../explain/seed-analysis.ts';
 import { defaultAnalysis } from '../../src/analysis/explanation-payload.ts';
+import { checksRefusal } from '../../scripts/explain/plan.ts';
+import { MINIMAL } from '../explanation/phrase-fixture.ts';
 import { narrow } from '../narrow.ts';
 import { root, setting, supabaseDbUrl } from './db-env.ts';
 
@@ -272,6 +274,71 @@ describe('the store', () => {
       await store.write([row('explained', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
       await store.write([row('failed', { batch_id: 'msgbatch_2' }) as ExplanationRow], { batchId: 'msgbatch_2', collectedAt: COLLECTED });
       expect(await written(tx)).toEqual([{ status: 'explained', sample: false, batch_id: 'msgbatch_1', template: 'Driftsmarginen er {{driftsmargin.egen}}.' }]);
+    });
+  });
+
+  // Story 5.5a, decision 6 (R13): a refusal at the last attempt writes its failed row over an older explained row.
+  it('a final refusal replaces an explained row', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      await submitted(store, 'msgbatch_2');
+      await store.write([row('explained', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      await store.write([row('failed', { batch_id: 'msgbatch_2' }) as ExplanationRow], { batchId: 'msgbatch_2', collectedAt: COLLECTED }, new Set([AS]));
+      expect(await written(tx)).toEqual([{ status: 'failed', sample: false, batch_id: 'msgbatch_2', template: null }]);
+    });
+  });
+
+  it('a kept row is not replaced', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      await submitted(store, 'msgbatch_2');
+      await submitted(store, 'msgbatch_3');
+      await store.write([row('explained', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      const explained = await written(tx);
+      // A failure that is not a final refusal (no result, a changed analysis, another failed response): the row stands.
+      await store.write([row('failed', { batch_id: 'msgbatch_2' }) as ExplanationRow], { batchId: 'msgbatch_2', collectedAt: COLLECTED }, new Set());
+      expect(await written(tx)).toEqual(explained);
+      // A final refusal must name a failed row of its batch: anything else is refused, and the table is unchanged.
+      const again = row('explained', { batch_id: 'msgbatch_3' }) as ExplanationRow;
+      await expect(
+        tx.savepoint((sp) => postgresStore(sp, compute).write([again], { batchId: 'msgbatch_3', collectedAt: COLLECTED }, new Set([AS]))),
+      ).rejects.toThrow(/names no failed row/);
+      expect(await written(tx)).toEqual(explained);
+    });
+  });
+
+  // Story 5.5a, decision 8 (X1): stored() reads what the checks need, so a stored row is judged as it was written.
+  it('stored() reads back the columns the checks read, and a written row passes them against its analysis', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      // The figure test's hand-made analysis, which the fixture's one-slot template passes (no slot is required in it).
+      const template = 'Driftsmarginen er {{driftsmargin.egen}}.';
+      const written = row('explained', {
+        batch_id: 'msgbatch_1',
+        template,
+        slot_ids: ['driftsmargin.egen'],
+        filing_year: MINIMAL.filingYear,
+        analysis_digest: MINIMAL.digest,
+        dataset: 'demo',
+      }) as ExplanationRow;
+      await store.write([written], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      const read = (await store.stored()).filter((entry) => entry.orgnr === AS);
+      expect(read).toHaveLength(1);
+      const [stored] = read;
+      if (stored === undefined) throw new Error('stored() returned no row');
+      expect({ template: stored.template, slot_ids: stored.slot_ids, filing_year: stored.filing_year, dataset: stored.dataset }).toEqual({
+        template,
+        slot_ids: ['driftsmargin.egen'],
+        filing_year: MINIMAL.filingYear,
+        dataset: 'demo',
+      });
+      expect(checksRefusal(stored, MINIMAL, 'demo')).toBeNull();
     });
   });
 

@@ -19,7 +19,17 @@ import {
   toBatchResult,
   toBatchUnavailable,
 } from '../../scripts/classify/model-client.ts';
-import { MAX_ATTEMPTS, MODEL_ID, MAX_TOKENS, REQUEST_SETTINGS, SYSTEM_PROMPT, parseTemplate, promptHash, requestParams } from '../../scripts/explain/request.ts';
+import {
+  MAX_ATTEMPTS,
+  MODEL_ID,
+  MAX_TOKENS,
+  PROMPT_FRAGMENTS,
+  REQUEST_SETTINGS,
+  SYSTEM_PROMPT,
+  parseTemplate,
+  promptHash,
+  requestParams,
+} from '../../scripts/explain/request.ts';
 import {
   type BatchRecord,
   type BatchRequestRecord,
@@ -71,7 +81,8 @@ type BatchRow = { record: BatchRecord | { readonly batchId: string; readonly req
  * The store in memory, with the database's write rule: rows keyed (orgnr,
  * sample), `rows` the full run's and `sampleRows` the samples'; a failed row
  * never replaces an explained one of the same key (the upsert's WHERE in
- * scripts/explain.ts, tested against Postgres in test/db/explanation.test.ts).
+ * scripts/explain.ts, tested against Postgres in test/db/explanation.test.ts),
+ * except a final refusal's (Story 5.5a, decision 6).
  */
 function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo' | 'full' | null = 'demo') {
   const rows = new Map<string, ExplanationRow>();
@@ -89,13 +100,16 @@ function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo'
     },
     dataset: () => Promise.resolve(dataset),
     stored: () => Promise.resolve([...rows.values(), ...sampleRows.values()] as StoredExplanation[]),
-    write: (written, batch) => {
+    write: (written, batch, finalRefusals = new Set()) => {
       const entry = batches.get(batch.batchId);
       if (entry === undefined || entry.collectedAt !== null || entry.lostReason !== null) throw new Error(`batch ${batch.batchId} is not uncollected`);
+      for (const orgnr of finalRefusals) {
+        if (!written.some((row) => row.orgnr === orgnr && row.status === 'failed')) throw new Error('a final refusal names no failed row');
+      }
       for (const row of written) {
         if (row.batch_id !== batch.batchId) throw new Error('a row names another batch');
         const map = of(row.sample);
-        if (row.status === 'failed' && map.get(row.orgnr)?.status === 'explained') continue;
+        if (row.status === 'failed' && map.get(row.orgnr)?.status === 'explained' && !finalRefusals.has(row.orgnr)) continue;
         map.set(row.orgnr, row);
       }
       entry.collectedAt = batch.collectedAt;
@@ -173,13 +187,26 @@ function deps(store: Store, model: () => ModelClient<ExplanationPayload>, log: (
   return { store, model, now: () => AT, sleep: () => Promise.resolve(), log, writeRefused };
 }
 
+/**
+ * GOOD's stored response, which passes parseTemplate, the figure test and the phrase test on demo A's analysis: a
+ * stored explained row holds it, so the current checks pass it (X1, Story 5.5a decision 8).
+ */
+const GOOD_TEMPLATE = narrow(parseTemplate(storedText(GOOD), demoA.slots), 'template');
+
+function storedText(orgnr: string): string {
+  const entry = RESPONSES.find((candidate) => (candidate as { custom_id: string }).custom_id === orgnr);
+  const result = toBatchResult(entry as Parameters<typeof toBatchResult>[0]);
+  if (result.outcome.kind !== 'text') throw new Error(`${orgnr} has no stored text`);
+  return result.outcome.text;
+}
+
 /** A stored row as a run would have written it for demo A's analysis. */
 function storedRow(orgnr: string, status: ExplanationRow['status'], overrides: Partial<ExplanationRow> = {}): ExplanationRow {
   return {
     orgnr,
     status,
-    template: status === 'explained' ? 'Driftsmarginen er {{driftsmargin.egen}}.' : null,
-    slot_ids: status === 'explained' ? ['driftsmargin.egen'] : null,
+    template: status === 'explained' ? GOOD_TEMPLATE.template : null,
+    slot_ids: status === 'explained' ? GOOD_TEMPLATE.slotIds : null,
     filing_year: 2025,
     analysis_digest: demoA.digest,
     prompt_hash: promptHash(),
@@ -241,8 +268,8 @@ describe('a run', () => {
       'kfd.rang',
       'lgd.gap',
       'lgd.rang',
-      'vare.egen',
-      'vare.plassering',
+      'oml.egen',
+      'oml.plassering',
     ]);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -465,7 +492,7 @@ describe('a run', () => {
     rows.set(GOOD, storedRow(GOOD, 'explained'));
     expect(await runExplain(deps(store, noModel), ALL, CAP)).toBe(0);
     expect(runs[0]?.counts).toMatchObject({ sent: 0, unchanged: 1 });
-    expect(rows.get(GOOD)?.template).toBe('Driftsmarginen er {{driftsmargin.egen}}.');
+    expect(rows.get(GOOD)?.template).toBe(GOOD_TEMPLATE.template);
   });
 
   it.each([
@@ -673,8 +700,8 @@ describe('the run record', () => {
 
 describe('the plan', () => {
   it('--plan prints the count per wording', async () => {
-    // Demo A: driftsmargin and lgd over the median, kfd and vare under it, oml over it; three ranked capital gaps.
-    // Andre (under) is its third strength, past the payload's cap of two since Story 4.3b.
+    // Demo A: driftsmargin and lgd over the median, kfd under it; its strengths oml over it and andre under it
+    // (vare is never a strength since Story 5.5a); three ranked capital gaps.
     const { store } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining() });
     const lines = await planLines(store, ALL, () => AT);
     expect(lines).toContain('  direction words: «over medianen» 6, «under medianen» 4, «lik medianen» 0');
@@ -760,27 +787,58 @@ describe('the request and the template', () => {
     expect(promptHash()).toBe(digest({ system: SYSTEM_PROMPT, settings: REQUEST_SETTINGS, slot_fields: SLOT_FIELD_MEANINGS } as never));
   });
 
-  // Story 4.3b, decision 2 (R11, PR #96 P2): the worked pattern, as SYSTEM_PROMPT holds it, passes both tests.
-  it("the prompt's worked pattern passes both tests", () => {
-    const lines = SYSTEM_PROMPT.split('\n').filter((line) => line.startsWith('- A pattern that holds every rule'));
-    expect(lines).toHaveLength(1);
-    const match = /«(.+?)»/u.exec(lines[0] ?? '');
-    const pattern = match?.[1] ?? '';
-    expect(pattern).toMatch(/^Driftsmarginen er \{\{driftsmargin\.egen\}\}/u);
-    // {{antall}} and {{aar}} once each, at the first key figure; the next key figure is written without them.
-    expect(pattern.match(/\{\{antall\}\}/gu)).toHaveLength(1);
-    expect(pattern.match(/\{\{aar\}\}/gu)).toHaveLength(1);
-    expect(pattern.indexOf('{{aar}}')).toBeLessThan(pattern.indexOf('{{totalkapitalrentabilitet.egen}}'));
-    const parsed = narrow(parseTemplate(pattern, MINIMAL.slots), 'template');
-    expect(parsed.template).toBe(pattern);
-    const row = fixtureRow(parsed.template, MINIMAL);
-    expect(figureTest(row, MINIMAL, 'demo')).toEqual({ kind: 'pass' });
-    expect(phraseTest(row, MINIMAL)).toEqual({ kind: 'pass' });
+  // Story 5.5a, decision 5 (replaces Story 4.3b's "the prompt's worked pattern passes both tests"): one fragment per
+  // kind of item, each taken out of SYSTEM_PROMPT as the model reads it, passes parseTemplate, the figure test and the
+  // phrase test on the fixture analysis.
+  it('each fragment of the prompt passes both tests', () => {
+    const fragments = [...SYSTEM_PROMPT.matchAll(/^ {2}- a (profit gap|capital gap|strength): «(.+)»$/gmu)].map((match) => [match[1], match[2] ?? ''] as const);
+    expect(fragments.map(([kind]) => kind)).toEqual(['profit gap', 'capital gap', 'strength']);
+    expect(fragments.map(([, text]) => text)).toEqual([PROMPT_FRAGMENTS.profit, PROMPT_FRAGMENTS.capital, PROMPT_FRAGMENTS.strength]);
+    // The fragments show the rules; the prompt says they are not sentences to copy.
+    expect(SYSTEM_PROMPT).toContain('They are examples of the rules, not sentences to copy');
+    for (const [kind, fragment] of fragments) {
+      const parsed = narrow(parseTemplate(fragment, MINIMAL.slots), 'template', kind);
+      expect(parsed.template, kind).toBe(fragment);
+      const row = fixtureRow(parsed.template, MINIMAL);
+      expect(figureTest(row, MINIMAL, 'demo'), kind).toEqual({ kind: 'pass' });
+      expect(phraseTest(row, MINIMAL), kind).toEqual({ kind: 'pass' });
+    }
+    // {{antall}} and {{aar}} once each, in the first fragment only, as at a text's first key figure.
+    const all = fragments.map(([, text]) => text).join(' ');
+    expect(all.match(/\{\{antall\}\}/gu)).toHaveLength(1);
+    expect(all.match(/\{\{aar\}\}/gu)).toHaveLength(1);
+    expect(PROMPT_FRAGMENTS.profit).toContain('{{antall}}');
+  });
+
+  // Story 5.5a, decision 5: the fragments replace the pattern 4 227 of run 464's 4 257 templates followed, so none holds it.
+  it('no fragment holds the run-237 skeleton', () => {
+    const SKELETON = /er \{\{([a-z]+)\.egen\}\}( i \{\{aar\}\})? og ligger \{\{\1\.retning\}\}, og den er bedre enn \{\{\1\.plassering\}\}/u;
+    // The skeleton as Story 4.3b's pattern wrote it matches, so the check is not empty.
+    expect(SKELETON.test('Driftsmarginen er {{driftsmargin.egen}} og ligger {{driftsmargin.retning}}, og den er bedre enn {{driftsmargin.plassering}} av {{antall}}.')).toBe(true);
+    const fragments = Object.values(PROMPT_FRAGMENTS);
+    expect(fragments).toHaveLength(3);
+    expect(fragments.filter((fragment) => SKELETON.test(fragment))).toEqual([]);
+  });
+
+  // Story 5.5a, decision 3: the rank slot's text is the whole rank («det nest største kapitalgapet»), so nothing after it
+  // says what it ranks among; the legend's meaning of `rang` and the slot texts stay.
+  it('the prompt writes nothing after a rank slot', () => {
+    // Every rank slot the prompt writes out, with its figure's id (not the rule's «{{…rang}}»).
+    const ranks = [...SYSTEM_PROMPT.matchAll(/\{\{[a-z]+\.rang\}\}(.?)/gu)];
+    expect(ranks).not.toHaveLength(0);
+    // Each rank slot ends its clause: a full stop follows it.
+    for (const match of ranks) expect([match[0], match[1]]).toEqual([match[0], '.']);
+    expect(SYSTEM_PROMPT).not.toMatch(/blant engangsgapene/u);
   });
 
   it('the prompt sets the length per item, not for the whole text (decision 1)', () => {
     expect(SYSTEM_PROMPT).not.toMatch(/Two to four sentences/u);
-    expect(SYSTEM_PROMPT).toContain('Write one or two sentences for each item in "profit_gaps_per_year", "capital_gaps_one_off" and "strengths", and one sentence for the slot in "notes"; write nothing else.');
+    expect(SYSTEM_PROMPT).toContain('Write one or two sentences for each item in "profit_gaps_per_year", "capital_gaps_one_off" and "strengths"; write nothing else.');
+  });
+
+  // Story 5.5a, decision 1: the note is the card's own, so the prompt neither names its slot nor asks for it.
+  it('the prompt asks for no note', () => {
+    expect(SYSTEM_PROMPT).not.toMatch(/notes|mangler\.dokument/u);
   });
 
   it('a changed slot-field meaning changes the prompt hash', () => {
@@ -830,7 +888,7 @@ describe('the request and the template', () => {
     ['Selskapet er blant de {{driftsmargin.plassering}} beste.', 'placement_without_bedre_enn'],
     ['Selskapet gjør det bedre enn. {{driftsmargin.plassering}} er plasseringen.', 'placement_without_bedre_enn'],
     ['{{driftsmargin.plassering}} er plasseringen.', 'placement_without_bedre_enn'],
-    ['Bedre enn {{driftsmargin.plassering}}, men ikke {{vare.plassering}}.', 'placement_without_bedre_enn'],
+    ['Bedre enn {{driftsmargin.plassering}}, men ikke {{oml.plassering}}.', 'placement_without_bedre_enn'],
   ])('a placement slot right after «bedre enn» in its sentence: %j gives %s', (text, kind) => {
     const parsed = parseTemplate(text, demoA.slots);
     expect(parsed.kind === 'template' ? 'template' : parsed.reason).toBe(kind);
@@ -1006,9 +1064,9 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     expect(demoA.payload.capital_gaps_one_off).not.toHaveLength(0);
     const { store } = fakeStore({ [GOOD]: explaining(), [DIGIT]: explaining(plain), [UNKNOWN]: explaining(plain) });
     const lines = await planLines(store, ALL, () => AT);
-    // Measured per answer at checkpoint 1: 3 634 in and 1 244 out with a capital gap, 2 930 and 582 without.
-    const inTokens = 3634 + 2 * 2930;
-    const outTokens = 1244 + 2 * 582;
+    // Measured per answer over run 464 (Story 5.5a): 3 875 in and 868 out with a capital gap, 3 547 and 414 without.
+    const inTokens = 3875 + 2 * 3547;
+    const outTokens = 868 + 2 * 414;
     const usd = new Decimal(inTokens).mul('0.05').add(new Decimal(outTokens).mul('0.25')).div(1_000_000);
     expect(lines).toContain(
       `  central, measured per answer by payload kind (1 with a capital gap, 2 without): ${new Decimal(inTokens).div(1_000_000).toFixed(4)} M in, ${new Decimal(outTokens).div(1_000_000).toFixed(4)} M out, ${dollars(usd)}`,
@@ -1573,5 +1631,135 @@ describe('batch recovery (Story 4.3b: R16, R17, decision 5)', () => {
     expect(toBatchUnavailable('b', deleted)?.reason).toBe('gone');
     expect(toBatchUnavailable('b', overloaded)).toBeNull();
     expect(toBatchUnavailable('b', new Error('x'))).toBeNull();
+  });
+});
+
+describe('R13 and X1 (Story 5.5a, decisions 6 and 8)', () => {
+  /** An explained row written under an older prompt: a run sends its company again. */
+  const older = (orgnr: string) => storedRow(orgnr, 'explained', { prompt_hash: '0'.repeat(64), batch_id: 'older-batch' });
+  const LAST = `stored-batch-${MAX_ATTEMPTS}`;
+
+  it.each([
+    ['parseTemplate', DIGIT, 'digit_outside_slot'],
+    ['the figure test', WORD, 'number_word'],
+    ['the phrase test', ALWAYS_PHRASED, 'recommending_phrase'],
+    ['a text cut at max_tokens', TRUNCATED, 'stop_max_tokens'],
+  ] as const)('a refusal at the last attempt replaces an older explained row: %s', async (_label, orgnr, reason) => {
+    const { store, rows, runs } = fakeStore({ [orgnr]: explaining() });
+    rows.set(orgnr, older(orgnr));
+    expect(await runExplain(deps(store, () => storedResponses(RESPONSES)), ALL, CAP)).toBe(1);
+    expect(runs[0]?.counts?.attempts).toEqual([1, 1, 1]);
+    // The failed row of the last attempt stands in its place: the older text is gone, not kept beside it.
+    expect(rows.get(orgnr)).toMatchObject({ status: 'failed', template: null, slot_ids: null, batch_id: LAST, prompt_hash: promptHash() });
+    expect(runs[0]?.failures).toEqual([{ orgnr, reason }]);
+    expect(runs[0]?.counts).toMatchObject({ failed: 1, failure_reasons: { [reason]: 1 }, stale_kept: {} });
+  });
+
+  const ERRORED = '100000015';
+  const EXPIRED = '100000016';
+  const expired = { custom_id: EXPIRED, result: { type: 'expired' } };
+  const errored = { custom_id: ERRORED, result: { type: 'errored', error: { type: 'error', error: { type: 'api_error', message: 'stored' } } } };
+  const MISSING = '100000011';
+
+  it.each([
+    [
+      'no_result_in_batch',
+      () => {
+        const fake = fakeStore({ [MISSING]: explaining() });
+        fake.rows.set(MISSING, older(MISSING));
+        return { fake, orgnr: MISSING, model: storedResponses(RESPONSES) };
+      },
+    ],
+    [
+      'analysis_changed',
+      () => {
+        const fake = fakeStore({ [GOOD]: explaining() });
+        fake.rows.set(GOOD, older(GOOD));
+        leftBatch(fake.batches, [request(GOOD, { analysis_digest: '0'.repeat(64) })]);
+        return { fake, orgnr: GOOD, model: resuming([GOOD]) };
+      },
+    ],
+    [
+      'batch_errored',
+      () => {
+        const fake = fakeStore({ [ERRORED]: explaining() });
+        fake.rows.set(ERRORED, older(ERRORED));
+        return { fake, orgnr: ERRORED, model: storedResponses([...RESPONSES, errored]) };
+      },
+    ],
+    // Through recordFailure, which writes no row: an expired request at its last attempt (never billed).
+    [
+      'batch_expired',
+      () => {
+        const fake = fakeStore({ [EXPIRED]: explaining() });
+        fake.rows.set(EXPIRED, older(EXPIRED));
+        return { fake, orgnr: EXPIRED, model: storedResponses([...RESPONSES, expired]) };
+      },
+    ],
+    // And a batch lost at the company's last attempt: DIGIT is refused at attempts 1 and 2, and the third batch is gone.
+    [
+      'batch_lost_not_found',
+      () => {
+        const fake = fakeStore({ [DIGIT]: explaining() });
+        fake.rows.set(DIGIT, older(DIGIT));
+        return { fake, orgnr: DIGIT, model: storedResponses(RESPONSES, { [LAST]: { reason: 'not_found', at: 'ended' } }) };
+      },
+    ],
+  ] as const)('%s keeps an older explained row and is counted', async (reason, setUp) => {
+    const { fake, orgnr, model } = setUp();
+    expect(await runExplain(deps(fake.store, () => model), ALL, CAP)).toBe(1);
+    expect(fake.rows.get(orgnr)).toEqual(older(orgnr));
+    // A lost batch is also recorded with no orgnr (R16).
+    const lost = reason === 'batch_lost_not_found' ? [{ orgnr: null, reason }] : [];
+    expect(fake.runs[0]?.failures).toEqual([...lost, { orgnr, reason }]);
+    expect(fake.runs[0]?.counts).toMatchObject({ failed: 1, failure_reasons: { [reason]: 1 }, stale_kept: { [reason]: 1 } });
+  });
+
+  it('a failure with no explained row to keep counts nothing as kept', async () => {
+    const { store, rows, runs } = fakeStore({ [MISSING]: explaining() });
+    expect(await runExplain(deps(store, () => storedResponses(RESPONSES)), ALL, CAP)).toBe(1);
+    expect(rows.get(MISSING)).toMatchObject({ status: 'failed' });
+    expect(runs[0]?.counts).toMatchObject({ failure_reasons: { no_result_in_batch: 1 }, stale_kept: {} });
+  });
+
+  /** GOOD's stored row under the current digest, model and prompt, but with a «bør» the phrase test now refuses. */
+  const withheld = () => storedRow(GOOD, 'explained', { template: `${GOOD_TEMPLATE.template} Selskapet bør se på kostnadene.` });
+
+  it('a stored row the checks refuse is sent and counted by reason', async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
+    rows.set(GOOD, withheld());
+    const model = storedResponses(RESPONSES);
+    expect(await runExplain(deps(store, () => model), ALL, CAP)).toBe(0);
+    expect(model.submitted.flat().map((entry) => entry.orgnr)).toEqual([GOOD]);
+    expect(runs[0]?.counts).toMatchObject({ unchanged: 0, sent: 1, explained: 1, withheld_by_checks: { recommending_phrase: 1 } });
+    expect(rows.get(GOOD)).toMatchObject({ status: 'explained', template: GOOD_TEMPLATE.template, batch_id: 'stored-batch-1' });
+  });
+
+  it('--plan puts withheld rows in the ceiling', async () => {
+    const passing = fakeStore({ [GOOD]: explaining() });
+    passing.rows.set(GOOD, storedRow(GOOD, 'explained'));
+    const before = await planLines(passing.store, ALL, () => AT);
+    expect(before).toContain('  would send 0; unchanged 1; pending 0');
+    expect(before).toContain('  explained under the same digest, model and prompt, refused by the checks now, sent again: none');
+
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() });
+    rows.set(GOOD, withheld());
+    const lines = await planLines(store, ALL, () => AT);
+    expect(lines).toContain('  would send 1; unchanged 0; pending 0');
+    expect(lines).toContain('  explained under the same digest, model and prompt, refused by the checks now, sent again: recommending_phrase 1');
+    expect(lines).toContain(
+      `  ceiling over all 3 attempts, checked against --max-usd: $${costPlan([demoA]).ceiling.usd.mul(MAX_ATTEMPTS).toFixed(4)}; measured central of one send beside it: $${costPlan([demoA]).central.usd.toFixed(4)}`,
+    );
+    expect(runs[0]?.counts).toMatchObject({ plan: true, withheld_by_checks: { recommending_phrase: 1 } });
+    // --plan writes nothing: the row stands.
+    expect(rows.get(GOOD)).toEqual(withheld());
+  });
+
+  it('with no dataset loaded, --plan withholds a stored row as dataset_mismatch', async () => {
+    const { store, rows } = fakeStore({ [GOOD]: explaining() }, null);
+    rows.set(GOOD, storedRow(GOOD, 'explained'));
+    expect(await planLines(store, ALL, () => AT)).toContain(
+      '  explained under the same digest, model and prompt, refused by the checks now, sent again: dataset_mismatch 1',
+    );
   });
 });

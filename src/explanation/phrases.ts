@@ -332,7 +332,7 @@ export const OTHER_YEARS: readonly string[] = [
   'over tid',
 ];
 
-/** note_paraphrase: the missing-document note is its slot, never the model's words. */
+/** note_paraphrase: the missing-document note is the card's own (Story 5.5a, decision 1), never the model's words. */
 export const NOTE_PARAPHRASES: readonly string[] = [
   'demoversjon',
   'demoversjonen',

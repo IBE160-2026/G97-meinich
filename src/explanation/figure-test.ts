@@ -108,7 +108,6 @@ export type StoredTemplate = {
 /** What a slot holds: a number of one kind, a word (no number), or unknown (an id the test cannot place). */
 function slotKind(id: string): SlotNumberKind | 'word' | null {
   if (id === YEAR_SLOT || id === COUNT_SLOT) return 'integer';
-  if (id === MISSING_DOCUMENT_SLOT) return 'word';
   const parts = id.split('.');
   if (parts.length !== 2) return null;
   const [figure = '', field = ''] = parts;
@@ -174,7 +173,10 @@ export function figureTest(
   const parts = templateParts(template);
   const references: string[] = [];
   for (const part of parts) if (part.kind === 'slot' && !references.includes(part.id)) references.push(part.id);
-  if ([...references, ...(row.slot_ids ?? [])].some((id) => !byId.has(id))) return fail('slot_not_in_analysis');
+  // The note's former slot is never in the analysis (Story 5.5a, decision 1): the card places the note, so a text
+  // that writes it would show it twice. Refused whatever the analysis holds.
+  const ids = [...references, ...(row.slot_ids ?? [])];
+  if (ids.some((id) => id === MISSING_DOCUMENT_SLOT || !byId.has(id))) return fail('slot_not_in_analysis');
   if (row.slot_ids === null || !sameList(row.slot_ids, references)) return fail('slot_ids_mismatch');
 
   const used = references.map((id) => byId.get(id)).filter((slot): slot is Slot => slot !== undefined);

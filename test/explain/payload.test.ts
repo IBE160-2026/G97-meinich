@@ -70,11 +70,14 @@ describe('the payload', () => {
       'det nest største kapitalgapet',
       'det tredje største kapitalgapet',
     ]);
-    // Største styrke "Varekostnadsandel", then the next; the third, «Andel andre driftskostnader», is past the cap (Story 4.3b).
-    expect(names(payload.strengths)).toEqual(['Varekostnadsandel', 'Omløpshastighet driftseiendeler']);
+    // Største styrke "Omløpshastighet driftseiendeler", then the next. Varekostnadsandel, at or beyond beste
+    // fjerdedel, is never a strength (Story 5.5a, decision 2): it has no slot.
+    expect(names(payload.strengths)).toEqual(['Omløpshastighet driftseiendeler', 'Andel andre driftskostnader']);
+    expect(analysis.slots.filter((entry) => entry.id.startsWith('vare.'))).toEqual([]);
     expect(slot(analysis, 'driftsmargin.retning')?.text).toBe('over medianen');
-    expect(slot(analysis, 'vare.retning')?.text).toBe('under medianen');
-    expect(payload.notes).toEqual([]);
+    expect(slot(analysis, 'andre.retning')?.text).toBe('under medianen');
+    // Demo A's document was read: no note.
+    expect(analysis.note).toBeNull();
     expect(payload.year).toEqual({ id: 'aar', text: '2025' });
   });
 
@@ -85,7 +88,6 @@ describe('the payload', () => {
       payload.year,
       payload.peer_count,
       ...[...payload.profit_gaps_per_year, ...payload.capital_gaps_one_off, ...payload.strengths].flatMap((item) => item.slots),
-      ...payload.notes,
     ];
     expect(named.map((entry) => entry.id).sort()).toEqual(analysis.slots.map((entry) => entry.id).sort());
     expect(named).not.toHaveLength(0);
@@ -100,9 +102,27 @@ describe('the payload', () => {
     const documentIds = new Set<string>([...DOCUMENT_KEY_FIGURE_KEYS, 'arbeidskapital']);
     expect(analysis.slots.filter((entry) => documentIds.has(entry.id.split('.')[0] ?? ''))).toEqual([]);
     expect(analysis.payload.capital_gaps_one_off).toEqual([]);
-    expect(analysis.payload.notes).toEqual([
-      { id: 'mangler.dokument', text: 'Regnskapstallene for dette selskapet er ikke lastet inn i demoversjonen.' },
-    ]);
+    expect(analysis.note).toBe('Regnskapstallene for dette selskapet er ikke lastet inn i demoversjonen.');
+  });
+
+  // Story 5.5a, decision 1: the note is the card's own, outside the payload and the digest.
+  it('the note is not in what the model is sent', () => {
+    const { shown } = narrow(analysisOf(seedInput(A.orgnr)), 'analysis');
+    const read = explanationAnalysis(A.orgnr, shown, 'read');
+    const bases = ['not_in_dataset', 'failed_reconciliation', 'not_reconciled', 'refused', 'document_missing', 'not_read_in_v1'] as const;
+    expect(bases).toHaveLength(6);
+    for (const basis of bases) {
+      const analysis = explanationAnalysis(A.orgnr, shown, basis);
+      expect(analysis.note, basis).not.toBeNull();
+      // No notes in the payload, no mangler.dokument in the legend or the slot table, and nothing of the note's text.
+      expect(Object.keys(analysis.payload), basis).not.toContain('notes');
+      expect(analysis.payload.slot_fields.map((entry) => entry.field), basis).not.toContain(MISSING_DOCUMENT_SLOT);
+      expect(slot(analysis, MISSING_DOCUMENT_SLOT), basis).toBeUndefined();
+      expect(JSON.stringify(analysis.payload), basis).not.toContain(analysis.note ?? '');
+      // The payload and the digest are those of a read document: the note changes neither.
+      expect(analysis.payload, basis).toEqual(read.payload);
+      expect(analysis.digest, basis).toBe(read.digest);
+    }
   });
 
   // Story 4.3a, P1: each rank word reads as a whole noun phrase, so the model never supplies «det».
@@ -114,7 +134,8 @@ describe('the payload', () => {
   });
 
   // Story 4.3a, R15: every basis but read names the absent document figures, in its state's words, with no digit and
-  // no year. A Record over every basis kind: a new kind without an expected note fails to compile here.
+  // no year. A Record over every basis kind: a new kind without an expected note fails to compile here. Since Story
+  // 5.5a the note is the analysis's own, for the card, and no slot.
   it('every document state but read has its note', () => {
     const FAILED = 'Selskapets årsregnskap kunne ikke leses sikkert, og nøkkeltallene fra årsregnskapet er ikke med i analysen.';
     const EXPECTED: Readonly<Record<DocumentBasis['kind'], string | null>> = {
@@ -127,19 +148,10 @@ describe('the payload', () => {
       not_read_in_v1: 'Selskapets årsregnskap er ikke lest i denne versjonen, og nøkkeltallene fra årsregnskapet er ikke med i analysen.',
     };
     const { shown } = narrow(analysisOf(seedInput(A.orgnr)), 'analysis');
-    const notes = (Object.keys(EXPECTED) as DocumentBasis['kind'][]).map((kind) => {
-      const analysis = explanationAnalysis(A.orgnr, shown, kind);
-      return [kind, analysis.payload.notes, slot(analysis, MISSING_DOCUMENT_SLOT)] as const;
-    });
-    expect(notes).toEqual(
-      Object.entries(EXPECTED).map(([kind, text]) =>
-        text === null
-          ? [kind, [], undefined]
-          : [kind, [{ id: MISSING_DOCUMENT_SLOT, text }], { id: MISSING_DOCUMENT_SLOT, text, value: null }],
-      ),
-    );
-    // No digit and no year in any note: the slot is a word, and the figure test reads it as one.
-    const texts = notes.flatMap(([, payloadNotes]) => payloadNotes.map((note) => note.text));
+    const notes = (Object.keys(EXPECTED) as DocumentBasis['kind'][]).map((kind) => [kind, explanationAnalysis(A.orgnr, shown, kind).note] as const);
+    expect(notes).toEqual(Object.entries(EXPECTED));
+    // No digit and no year in any note.
+    const texts = notes.flatMap(([, note]) => (note === null ? [] : [note]));
     expect(texts).toHaveLength(6);
     expect(texts.filter((text) => /\p{N}/u.test(text))).toEqual([]);
   });
@@ -154,7 +166,6 @@ describe('the payload', () => {
       'profit_gaps_per_year',
       'capital_gaps_one_off',
       'strengths',
-      'notes',
       'name',
       'better',
       'slots',
@@ -213,7 +224,8 @@ describe('the payload', () => {
 describe('the meaning of the slot fields', () => {
   // Meinich, 2026-11-27, after sample run 181: what each field means is in
   // the payload, once, and holds no digit.
-  const FIELDS = [...SLOT_FIELDS, YEAR_SLOT, COUNT_SLOT, MISSING_DOCUMENT_SLOT];
+  // Not mangler.dokument since Story 5.5a: the note is no slot.
+  const FIELDS = [...SLOT_FIELDS, YEAR_SLOT, COUNT_SLOT];
 
   it.each([
     ['demo A', A.orgnr],
@@ -302,22 +314,22 @@ describe('the meaning of the slot fields', () => {
       ['Leverandørgjeldsdager', 'higher'],
     ]);
     expect(payload.strengths.map((item) => [item.name, item.better])).toEqual([
-      ['Varekostnadsandel', 'lower'],
       ['Omløpshastighet driftseiendeler', 'higher'],
+      ['Andel andre driftskostnader', 'lower'],
     ]);
   });
 
-  // Story 4.3b, decision 1: the length of the text. The subject is the first covered AS in the seed with five
-  // strengths or more by Største styrke's rule; the expected names are strengthOrder's, read through the page's labels.
+  // Story 4.3b, decision 1: the length of the text. The subject is the first covered AS in the seed with three
+  // strengths or more by Største styrke's rule (five before Story 5.5a took vare out); the expected names are strengthOrder's, read through the page's labels.
   it('the payload holds at most two strengths', () => {
     expect(MAX_STRENGTHS).toBe(2);
     const orderOf = (orgnr: string) => {
       const computed = analysisOf(seedInput(orgnr));
       return computed.kind === 'analysis' ? strengthOrder(computed.shown.benchmark, computed.shown.documentBenchmark) : [];
     };
-    const subject = firstCoveredAs((orgnr) => orderOf(orgnr).length >= 5);
+    const subject = firstCoveredAs((orgnr) => orderOf(orgnr).length >= 3);
     const order = orderOf(subject);
-    expect(order.length).toBeGreaterThanOrEqual(5);
+    expect(order.length).toBeGreaterThanOrEqual(3);
     const { payload, slots } = explained(subject);
     expect(names(payload.strengths)).toEqual(order.slice(0, 2).map((key) => t(KEY_FIGURE_ROWS[key].label)));
     // A strength past the cap has no slot: neither in the payload nor in the digest's slot table.

@@ -5,6 +5,11 @@
 // requests, as classify's do; the central estimate, since Story 4.3b, on
 // the tokens sample runs were billed per answer, by payload kind.
 import type { ExplanationAnalysis } from '../../src/analysis/explanation-payload.ts';
+import { figureTest, type FigureTestReason } from '../../src/explanation/figure-test.ts';
+import { phraseTest, type PhraseTestReason } from '../../src/explanation/phrase-test.ts';
+
+/** Why the current checks refuse a stored row: the figure test's reason or the phrase test's. */
+export type ChecksReason = FigureTestReason | PhraseTestReason;
 import { Decimal } from '../../src/engine/decimal.ts';
 import { digest } from '../../src/engine/digest.ts';
 import type { EmptyReason } from '../../src/engine/peers.ts';
@@ -15,14 +20,18 @@ import { MAX_TOKENS, SYSTEM_PROMPT } from './request.ts';
 export { PRICE_DATE, PRICE_PER_MTOK } from '../classify/plan.ts';
 
 /**
- * The central estimate per answer, measured (Story 4.3b, checkpoint 1,
- * 2026-11-29; run.step2's token counts over the answers of each run): the
- * same 20, runs 234 and 237, 2 930 in and 582 out; the capital sample,
- * runs 247 to 252, 3 634 in and 1 244 out. Thinking is in the output.
+ * The central estimate per answer, measured (Story 5.5a, 2026-12-02) over
+ * every answer of Story 4.3b's full run, run.step2 id 464: its three
+ * batches' results read back with no model call, 5 678 answers, each
+ * request's payload kind from its analysis (the digest checked); the totals
+ * equal run 464's own, 20 247 945 in and 2 503 766 out. Without a capital
+ * gap, 5 342 answers: 3 547 in and 414 out on average; with one, 336
+ * answers: 3 875 in and 868 out. Thinking is in the output. Measured under
+ * 4.3b's prompt and payload, which still held the note.
  */
 export const CENTRAL = {
-  plain: { input: 2930, output: 582 },
-  capital: { input: 3634, output: 1244 },
+  plain: { input: 3547, output: 414 },
+  capital: { input: 3875, output: 868 },
 } as const;
 // Norwegian text and JSON keys run fewer characters per token than
 // classify's register text.
@@ -114,9 +123,13 @@ export function wordingCounts(analyses: readonly ExplanationAnalysis[]): Wording
 export type StoredRow = {
   readonly orgnr: string;
   readonly status: 'explained' | 'failed';
+  readonly template: string | null;
+  readonly slot_ids: readonly string[] | null;
+  readonly filing_year: number;
   readonly analysis_digest: string;
   readonly model_id: string;
   readonly prompt_hash: string;
+  readonly dataset: 'demo' | 'full';
   readonly sample: boolean;
   readonly batch_id: string | null;
 };
@@ -126,28 +139,60 @@ export type WorkItem = { readonly orgnr: string; readonly analysis: ExplanationA
 export type Work = {
   readonly send: readonly WorkItem[];
   readonly unchanged: number;
+  /**
+   * Explained under the same digest, model and prompt, but refused now by the figure test or the phrase test, by
+   * reason: sent again, so in the ceiling (Story 5.5a, decision 8, X1).
+   */
+  readonly withheldByChecks: Partial<Record<ChecksReason, number>>;
   /** Failed under the same digest, model and prompt: not sent again unless asked (`--retry-failed`). */
   readonly failedUnchanged: number;
   readonly pending: number;
 };
 
 /**
+ * The first check that refuses a stored explained row against `analysis` now, or null: the figure test, then the
+ * phrase test, as the card and the seed loader run them. With no dataset loaded, the row is checked against the
+ * tag it does not carry, so it is refused as `dataset_mismatch`, as the card refuses it.
+ */
+export function checksRefusal(row: StoredRow, analysis: ExplanationAnalysis, dataset: 'demo' | 'full' | null): ChecksReason | null {
+  const loaded = dataset ?? (row.dataset === 'demo' ? 'full' : 'demo');
+  const figures = figureTest(row, analysis, loaded);
+  if (figures.kind === 'fail') return figures.reason;
+  const phrases = phraseTest(row, analysis);
+  return phrases.kind === 'fail' ? phrases.reason : null;
+}
+
+/**
  * Which analyses need the model: every one without an explained row under
- * the same digest, model and prompt. `stored` is the run's own rows, of its
- * own `sample` value (R12): a sample's row never stands in a full run, nor a
- * full run's in a sample. A failed row under the same digest, model and
- * prompt is not sent again either, unless `retryFailed` (Story 4.3b,
- * decision 5: P3). A company in an uncollected batch (`resumed`) is left to
- * its batch and never also sent new (decision 5).
+ * the same digest, model and prompt that the current checks pass. `stored`
+ * is the run's own rows, of its own `sample` value (R12): a sample's row
+ * never stands in a full run, nor a full run's in a sample. A failed row
+ * under the same digest, model and prompt is not sent again either, unless
+ * `retryFailed` (Story 4.3b, decision 5: P3). A company in an uncollected
+ * batch (`resumed`) is left to its batch and never also sent new (decision
+ * 5).
+ *
+ * X1 (Story 5.5a, decision 8): `promptHash` covers no check module, so a
+ * tightened figure or phrase test would leave a row `unchanged` that the
+ * card withholds. Every run, --plan included, runs both checks on each such
+ * row against the analysis now (`dataset` is the loaded dataset's tag); a row
+ * they refuse is counted in `withheldByChecks` by reason and sent, so it is in
+ * the ceiling.
  */
 export function decideWork(
   items: readonly WorkItem[],
   stored: readonly StoredRow[],
   resumed: ReadonlySet<string>,
-  options: { readonly modelId: string; readonly promptHash: string; readonly retryFailed: boolean },
+  options: {
+    readonly modelId: string;
+    readonly promptHash: string;
+    readonly retryFailed: boolean;
+    readonly dataset: 'demo' | 'full' | null;
+  },
 ): Work {
   const byOrgnr = new Map(stored.map((row) => [row.orgnr, row]));
   const send: WorkItem[] = [];
+  const withheldByChecks: Partial<Record<ChecksReason, number>> = {};
   let unchanged = 0;
   let failedUnchanged = 0;
   let pending = 0;
@@ -159,9 +204,15 @@ export function decideWork(
       row.model_id === options.modelId &&
       row.prompt_hash === options.promptHash;
     if (resumed.has(item.orgnr)) pending += 1;
-    else if (same && row.status === 'explained') unchanged += 1;
-    else if (same && row.status === 'failed' && !options.retryFailed) failedUnchanged += 1;
+    else if (same && row.status === 'explained') {
+      const refused = checksRefusal(row, item.analysis, options.dataset);
+      if (refused === null) unchanged += 1;
+      else {
+        withheldByChecks[refused] = (withheldByChecks[refused] ?? 0) + 1;
+        send.push(item);
+      }
+    } else if (same && row.status === 'failed' && !options.retryFailed) failedUnchanged += 1;
     else send.push(item);
   }
-  return { send, unchanged, failedUnchanged, pending };
+  return { send, unchanged, withheldByChecks, failedUnchanged, pending };
 }

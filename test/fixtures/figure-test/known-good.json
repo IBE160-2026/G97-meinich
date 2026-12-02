@@ -11,15 +11,15 @@
     },
     {
       "name": "run 199's first printed example, as slots",
-      "template": "Driftsmarginen til selskapet ligger på {{driftsmargin.egen}} i {{aar}}, og det er {{driftsmargin.retning}}. Grensen for beste fjerdedel blant {{antall}} er {{driftsmargin.beste}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av gruppen. Et gap til denne grensen tilsvarer {{driftsmargin.gap}} i driftsresultat per år. {{mangler.dokument}}"
+      "template": "Driftsmarginen til selskapet ligger på {{driftsmargin.egen}} i {{aar}}, og det er {{driftsmargin.retning}}. Grensen for beste fjerdedel blant {{antall}} er {{driftsmargin.beste}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av gruppen. Et gap til denne grensen tilsvarer {{driftsmargin.gap}} i driftsresultat per år."
     },
     {
       "name": "run 199's second printed example, as slots (its strength set on the fixture's totalkapitalrentabilitet)",
-      "template": "Ingen gap er beregnet for {{aar}}, så det er ingen gap å nevne mot beste fjerdedel. Totalkapitalrentabiliteten ligger {{totalkapitalrentabilitet.retning}} og er høyere enn grensen for beste fjerdedel, med egen verdi {{totalkapitalrentabilitet.egen}} mot {{totalkapitalrentabilitet.median}} for medianen og {{totalkapitalrentabilitet.beste}} for beste fjerdedel; selskapet gjør det bedre enn {{totalkapitalrentabilitet.plassering}} av de {{antall}} selskapene. {{mangler.dokument}}"
+      "template": "Ingen gap er beregnet for {{aar}}, så det er ingen gap å nevne mot beste fjerdedel. Totalkapitalrentabiliteten ligger {{totalkapitalrentabilitet.retning}} og er høyere enn grensen for beste fjerdedel, med egen verdi {{totalkapitalrentabilitet.egen}} mot {{totalkapitalrentabilitet.median}} for medianen og {{totalkapitalrentabilitet.beste}} for beste fjerdedel; selskapet gjør det bedre enn {{totalkapitalrentabilitet.plassering}} av de {{antall}} selskapene."
     },
     {
       "name": "run 199's third printed example, as slots",
-      "template": "{{driftsmargin.egen}} driftsmargin i {{aar}} ligger {{driftsmargin.retning}}, og selskapet er bedre enn {{driftsmargin.plassering}} av {{antall}}. For å nå grensen for beste fjerdedel, som er {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år. {{mangler.dokument}}"
+      "template": "{{driftsmargin.egen}} driftsmargin i {{aar}} ligger {{driftsmargin.retning}}, og selskapet er bedre enn {{driftsmargin.plassering}} av {{antall}}. For å nå grensen for beste fjerdedel, som er {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år."
     },
     {
       "name": "«totalkapitalrentabilitet» and «beste fjerdedel»",
@@ -34,8 +34,8 @@
       "template": "Driftsmarginen i prosent er {{driftsmargin.egen}}, og medianen er {{driftsmargin.median}}."
     },
     {
-      "name": "«én», a missing-document note and a direction slot",
-      "template": "Kapitalen frigjøres én gang, og leverandørgjeldsdagene ligger {{lgd.retning}}. {{mangler.dokument}}"
+      "name": "«én» and a direction slot (the note is the card's own since Story 5.5a)",
+      "template": "Kapitalen frigjøres én gang, og leverandørgjeldsdagene ligger {{lgd.retning}}."
     },
     {
       "name": "a text with no slot and no number",

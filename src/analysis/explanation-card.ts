@@ -19,12 +19,17 @@
 //   that opens a sentence), each number with where the page shows it
 //   (decision 5's table, `slotLink`). Only the parts' text and links leave
 //   this module: no slot id, template, digest or analysis.
+// - The note about the subject's absent document figures is the card's own
+//   (Story 5.5a, decision 1): every state carries the default analysis's
+//   note (`ExplanationAnalysis.note`), or null with none or no analysis. It
+//   is a fact about the subject's own filing, the same for every group, so it
+//   stands in an adjusted group's card too. No model writes it, and the
+//   figure test refuses a template that does, so it is shown once.
 import { fillParts } from '../explanation/template.ts';
 import { figureTest, type FigureTestReason, type StoredTemplate } from '../explanation/figure-test.ts';
 import { phraseTest, type PhraseTestReason } from '../explanation/phrase-test.ts';
 import {
   COUNT_SLOT,
-  MISSING_DOCUMENT_SLOT,
   WORKING_CAPITAL,
   YEAR_SLOT,
   namesSomething,
@@ -57,7 +62,7 @@ export type FigureLink =
 /** One piece of the shown text: words, or a slot's text, with its link or none. */
 export type CardPart = { readonly text: string; readonly link: FigureLink | null };
 
-export type ExplanationCardView =
+export type ExplanationCardView = (
   | { readonly kind: 'shown'; readonly parts: readonly CardPart[] }
   /** The group is adjusted, and the standard group has a text that would be shown. */
   | { readonly kind: 'adjusted' }
@@ -66,7 +71,11 @@ export type ExplanationCardView =
   /** The default analysis names no gap and no strength. */
   | { readonly kind: 'nothing' }
   /** A stored row a check refused: the no-text sentence, and the reason logged. */
-  | { readonly kind: 'withheld'; readonly reason: WithheldReason };
+  | { readonly kind: 'withheld'; readonly reason: WithheldReason }
+) & {
+  /** The default analysis's note, shown by the card itself in every state; null without one or with no analysis. */
+  readonly note: string | null;
+};
 
 const isFigureKey = (key: string): key is FigureKey => Object.hasOwn(KEY_FIGURE_ROWS, key);
 
@@ -78,12 +87,12 @@ const isFigureKey = (key: string): key is FigureKey => Object.hasOwn(KEY_FIGURE_
  *   which no row shows at full convergence;
  * - `egen`, `median`, `beste`, `plassering`: the figure's Nøkkeltall row;
  * - `antall`: the Peers tab;
- * - `aar`, `retning`, `rang`, `mangler.dokument`: none (a year, words, the note).
+ * - `aar`, `retning`, `rang`: none (a year, words). The note is no slot (Story 5.5a).
  * Throws on an id the analysis's payload does not name: the figure test has
  * already refused a template with one.
  */
 export function slotLink(id: string, analysis: ExplanationAnalysis): FigureLink | null {
-  if (id === YEAR_SLOT || id === MISSING_DOCUMENT_SLOT) return null;
+  if (id === YEAR_SLOT) return null;
   if (id === COUNT_SLOT) return { kind: 'peers' };
   const [figure = '', field = ''] = id.split('.');
   switch (field) {
@@ -148,15 +157,16 @@ export function explanationCard({
   readonly analysis: ExplanationAnalysis | null;
   readonly adjusted: boolean;
 }): ExplanationCardView {
-  if (analysis !== null && !namesSomething(analysis.payload)) return { kind: 'nothing' };
+  const note = analysis?.note ?? null;
+  if (analysis !== null && !namesSomething(analysis.payload)) return { kind: 'nothing', note };
   const result = checked(stored, analysis);
   switch (result.kind) {
     case 'none':
-      return { kind: 'none' };
+      return { kind: 'none', note };
     case 'withheld':
-      return { kind: 'withheld', reason: result.reason };
+      return { kind: 'withheld', reason: result.reason, note };
     case 'pass':
-      return adjusted ? { kind: 'adjusted' } : { kind: 'shown', parts: result.parts };
+      return adjusted ? { kind: 'adjusted', note } : { kind: 'shown', parts: result.parts, note };
   }
 }
 

@@ -325,16 +325,30 @@ describe('Største styrke', () => {
     expect(card).toMatchObject({ name: nb['fig.lonn'], value: 'bedre enn 60 %' });
   });
 
-  it('strength: 6, 8, 13, 14 and kontant never chosen, even with a direction', () => {
-    // Fixture: the five given a direction and a strength at 99 %; Totalkapitalrentabilitet (12) a strength at 60 %.
+  it('strength: 3, 6, 8, 13, 14 and kontant never chosen, even with a direction', () => {
+    // Fixture: the six given a direction and a strength at 99 %; Totalkapitalrentabilitet (12) a strength at 60 %.
     const overrides: Partial<Record<FigureKey, Override>> = { totalkapitalrentabilitet: strong('higher_is_better', '60') };
     for (const key of NEVER_STRENGTH) overrides[key] = { direction: 'higher_is_better', ...strong('higher_is_better', '99') };
-    expect([...NEVER_STRENGTH].sort()).toEqual(['egenkapitalandel', 'kontant', 'lonnArsverk', 'total', 'vekst']);
+    expect([...NEVER_STRENGTH].sort()).toEqual(['egenkapitalandel', 'kontant', 'lonnArsverk', 'total', 'vare', 'vekst']);
     const b = benchmarks(overrides);
     // The table has no words for a compared 8, so its rows are the v1 rows (8 not read); the choice reads `b`.
     const v1 = benchmarks({ ...overrides, lonnArsverk: {} });
     const rows = keyFigureRows(v1.api, v1.document, 2025);
     expect(strengthCard(b.api, b.document, rows)).toMatchObject({ name: nb['fig.tkr'], value: 'bedre enn 60 %' });
+  });
+
+  it('vare is never Største styrke', () => {
+    // Fixture: Varekostnadsandel (3) at 0 %, beyond beste fjerdedel (0,4) with its own ↓ direction, at Plassering 100 %;
+    // Omløpshastighet driftseiendeler (11) a strength at 91 % (Story 5.5a, decision 2: demo A's case).
+    const vare = { comparison: compared('lower_is_better', '0', '100') };
+    expect(strengthOf(benchmarks({ vare, oml: strong('higher_is_better', '91') }))).toMatchObject({
+      name: nb['fig.oml'],
+      value: 'bedre enn 91 %',
+    });
+    // Alone, at 0 % and at beste fjerdedel exactly, it gives no strength at all.
+    expect(strengthOf(benchmarks({ vare }))).toEqual({ kind: 'empty', text: nb['oversikt.strength.none'], detail: null });
+    const atBest = { comparison: compared('lower_is_better', '0.4', '75') };
+    expect(strengthOf(benchmarks({ vare: atBest }))).toEqual({ kind: 'empty', text: nb['oversikt.strength.none'], detail: null });
   });
 
   it('strength: none at or beyond beste fjerdedel', () => {

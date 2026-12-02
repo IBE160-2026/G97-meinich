@@ -106,8 +106,9 @@ export function postgresStore(
       }
     },
     dataset: () => compute.datasetTag(),
-    // As `reader`, through the compute module: derive holds no SELECT on register.dataset (Story 5.5b, decision 3).
-    documentCompaniesOutsideSeed: () => compute.documentCompaniesOutsideManifest(),
+    // As `reader`, through the compute module, on the reader's own connection and so in its own snapshot, not this
+    // store's `sql` (derive holds no SELECT on register.dataset; Story 5.5b, decision 3).
+    documentCompaniesOutsideManifest: () => compute.documentCompaniesOutsideManifest(),
     stored: () =>
       sql<Awaited<ReturnType<Store['stored']>>>`
         select orgnr, status, template, slot_ids, filing_year, analysis_digest, model_id, prompt_hash, dataset, sample, batch_id

@@ -315,10 +315,16 @@ describe('direction (decision 5)', () => {
   it.each([
     ['«og ligger {{x.retning}}» and the value before it', 'Driftsmarginen er {{driftsmargin.egen}} og ligger {{driftsmargin.retning}}.'],
     ['«med» and words before the slot', 'Driftsmarginen ligger {{driftsmargin.retning}}, med en grense for beste fjerdedel på {{driftsmargin.beste}}.'],
-    ['«med» and a placement slot', 'Driftsmarginen ligger {{driftsmargin.retning}} med {{driftsmargin.gap}} per år.'],
+    ['«med» and a gap slot', 'Driftsmarginen ligger {{driftsmargin.retning}} med {{driftsmargin.gap}} per år.'],
     ['another word than «med»', 'Driftsmarginen ligger {{driftsmargin.retning}} mot {{driftsmargin.median}}.'],
   ])('no value right after a direction slot and «med»: %s passes (Story 5.5b)', (_label, template) => {
     expect(check(template)).toEqual(PASS);
+  });
+
+  // A placement slot is not in the rule's slots (egen, median, beste): «{{x.retning}} med {{x.plassering}}» is not
+  // value_after_direction. It is refused by the next check instead: the placement's clause («med») has no verb.
+  it('«med» and a placement slot is not value_after_direction: placement_without_verb refuses it (Story 5.5b)', () => {
+    expect(check('Driftsmarginen ligger {{driftsmargin.retning}} med {{driftsmargin.plassering}}.')).toEqual(fails('placement_without_verb'));
   });
 
   it('only the model’s words are read: a direction slot’s own «under medianen» passes', () => {

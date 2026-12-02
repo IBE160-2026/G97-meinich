@@ -164,7 +164,12 @@ export type Withheld = { readonly orgnr: string; readonly reason: FigureTestReas
 /** The stderr line for a withheld explanation: orgnr and reason only, never its text (decision 8). */
 export const withheldLine = (entry: Withheld): string => `seed: explanation withheld, not loaded: ${entry.orgnr} (${entry.reason})`;
 
-export type LoadResult = { readonly explanationsLoaded: number; readonly withheld: readonly Withheld[] };
+/** The explanation rows loaded, explained and failed apart, and those withheld (Story 5.5b). */
+export type LoadResult = { readonly explainedLoaded: number; readonly failedLoaded: number; readonly withheld: readonly Withheld[] };
+
+/** The stdout line for the explanation rows: explained and failed loaded, and withheld, apart. */
+export const explanationsLine = (result: LoadResult): string =>
+  `seed: explanations: ${result.explainedLoaded} explained loaded, ${result.failedLoaded} failed loaded, ${result.withheld.length} withheld`;
 
 const EXPLANATION_TABLE = 'explanation';
 const EXPLANATION_FILE = `${EXPLANATION_TABLE}.csv`;
@@ -186,8 +191,9 @@ async function insertExplanation(tx: postgres.TransactionSql, record: Record<str
  * anything is checked, by a `sample` row (the seed holds full-run rows only),
  * by a quoted empty field (`""`, an empty text, which COPY would load as
  * such but this loader cannot tell from NULL without refusing), by an
- * unknown status, and by a failed row that holds a text or slot ids. A
- * failed row with neither is inserted unchecked: it holds nothing to check.
+ * unknown status, by a failed row that holds a text or slot ids, and by a
+ * failed row of another dataset than the manifest's. A failed row with
+ * neither text nor slot ids is inserted unchecked: it holds nothing to check.
  * An explained row whose analysis names no gap and no strength is withheld as
  * `nothing_to_explain`, as pnpm explain gives such a company no text.
  */
@@ -200,13 +206,14 @@ async function loadExplanations(
 ): Promise<LoadResult> {
   const file = EXPLANATION_FILE;
   const rows = parseCsvCells(bytes.toString('utf8')).slice(1);
-  if (rows.length === 0) return { explanationsLoaded: 0, withheld: [] };
+  if (rows.length === 0) return { explainedLoaded: 0, failedLoaded: 0, withheld: [] };
   if (check === undefined) throw new SeedRefusal(`${file}: ${rows.length} rows and no figure test to check them; load through pnpm seed`);
   const { subjectAnalysis, figureTest, phraseTest, namesSomething } = await check();
   const dataset = plan.manifest.dataset;
   if (dataset !== 'demo' && dataset !== 'full') throw new SeedRefusal(`${MANIFEST_FILE}: dataset ${JSON.stringify(dataset)} is not demo or full`);
   const withheld: Withheld[] = [];
-  let loaded = 0;
+  let explainedLoaded = 0;
+  let failedLoaded = 0;
   for (const [at, cells] of rows.entries()) {
     if (cells.length !== header.length) throw new SeedRefusal(`${file} row ${at + 1}: ${cells.length} fields, the header has ${header.length}`);
     const quotedEmpty = cells.findIndex((cell) => cell.quoted && cell.value === '');
@@ -231,8 +238,12 @@ async function loadExplanations(
       if (record.template !== null || record.slot_ids !== null) {
         throw new SeedRefusal(`${file} row ${at + 1}: a failed row holds a template or slot ids`);
       }
+      // Unchecked, but of the loaded dataset: an explained row of another is withheld as dataset_mismatch.
+      if (record.dataset !== dataset) {
+        throw new SeedRefusal(`${file} row ${at + 1}: a failed row of dataset ${JSON.stringify(record.dataset)}; the manifest's is ${dataset}`);
+      }
       await insertExplanation(tx, record);
-      loaded += 1;
+      failedLoaded += 1;
       continue;
     }
     // slot_ids as Postgres reads a text[] (`{a,b}`), so the loader parses no array syntax itself.
@@ -272,9 +283,9 @@ async function loadExplanations(
       continue;
     }
     await insertExplanation(tx, record);
-    loaded += 1;
+    explainedLoaded += 1;
   }
-  return { explanationsLoaded: loaded, withheld };
+  return { explainedLoaded, failedLoaded, withheld };
 }
 
 // Writes a checked plan in the caller's transaction. The CLI wraps it in
@@ -387,6 +398,7 @@ export async function main(root: string): Promise<number> {
     const result = await sql.begin((tx) => loadSeed(tx, plan, moduleRunnerCheck(root)));
     // Orgnr and reason only, never a template's text (decision 8).
     for (const entry of result.withheld) process.stderr.write(`${withheldLine(entry)}\n`);
+    process.stdout.write(`${explanationsLine(result)}\n`);
     const counts = await sql<{ name: string; n: string }[]>`
       select 'company' as name, count(*)::text as n from register.company
       union all select 'filing', count(*)::text from register.filing

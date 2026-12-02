@@ -258,7 +258,9 @@ export const AVERAGE_ALONE: readonly string[] = ['snitt', 'snittet', 'gjennomsni
  * one of these words, with or without a comma before it, then directly an
  * `egen`, `median` or `beste` slot. «ligger {{x.retning}} med {{x.egen}}»
  * reads as the distance from the median («ligger under medianen med 4,1 %»),
- * not as the company's own value (run 770: 3 112 stored templates).
+ * not as the company's own value. Of run 770's 4 367 stored templates, 3 056
+ * write «{{x.retning}} med {{x.egen|median|beste}}», and 3 112 with the comma
+ * form «{{x.retning}}, med …» added.
  * «{{x.retning}}, med en grense … {{x.beste}}», where words stand between
  * «med» and the slot, passes.
  */

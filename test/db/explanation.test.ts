@@ -199,7 +199,7 @@ describe('the local-documents guard (Story 5.5b, decision 3)', () => {
       const [truth] = await tx<{ n: number }[]>`
         select count(distinct orgnr)::int as n from register.document
          where orgnr::text not in (select jsonb_array_elements_text(manifest -> 'document_figure_orgnrs') from register.dataset)`;
-      const before = await store.documentCompaniesOutsideSeed();
+      const before = await store.documentCompaniesOutsideManifest();
       expect(before).toBe(truth?.n);
       await company(tx, AS);
       for (const year of [2024, 2025]) {
@@ -208,9 +208,9 @@ describe('the local-documents guard (Story 5.5b, decision 3)', () => {
           values (${AS}, ${year}, 'paper', 'paper', now(), ${'a'.repeat(40)}, 'full')`;
       }
       // One company, two documents: counted once.
-      expect(await store.documentCompaniesOutsideSeed()).toBe(before + 1);
+      expect(await store.documentCompaniesOutsideManifest()).toBe(before + 1);
       await tx`update register.dataset set manifest = jsonb_set(manifest, '{document_figure_orgnrs}', (manifest -> 'document_figure_orgnrs') || to_jsonb(${AS}::text))`;
-      expect(await store.documentCompaniesOutsideSeed()).toBe(before);
+      expect(await store.documentCompaniesOutsideManifest()).toBe(before);
     });
   });
 });

@@ -99,7 +99,7 @@ function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo'
       return Promise.resolve(found);
     },
     dataset: () => Promise.resolve(dataset),
-    documentCompaniesOutsideSeed: () => Promise.resolve(outsideSeed),
+    documentCompaniesOutsideManifest: () => Promise.resolve(outsideSeed),
     stored: () => Promise.resolve([...rows.values(), ...sampleRows.values()] as StoredExplanation[]),
     write: (written, batch, finalRefusals = new Set()) => {
       const entry = batches.get(batch.batchId);
@@ -722,7 +722,7 @@ describe('the local-documents guard (Story 5.5b, decision 3)', () => {
     expect(rows.size).toBe(1);
     expect([...batches.values()].map((entry) => [entry.collectedAt, entry.lostReason])).toEqual([[null, null]]);
     expect(runs).toHaveLength(1);
-    expect(runs[0]?.counts).toMatchObject({ document_companies_outside_seed: 837, subjects: 0, sent: 0, stale_failed: {} });
+    expect(runs[0]?.counts).toMatchObject({ document_companies_outside_manifest: 837, subjects: 0, sent: 0, stale_failed: {} });
     expect(runs[0]?.failures).toEqual([]);
     expect(runs[0]?.error).toContain('837 companies');
     expect(runs[0]?.error).not.toContain(GOOD);
@@ -733,7 +733,7 @@ describe('the local-documents guard (Story 5.5b, decision 3)', () => {
     const sample: Options = { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() };
     await expect(runExplain(deps(store, noModel), sample, CAP)).rejects.toBeInstanceOf(Refusal);
     expect(sampleRows.size).toBe(0);
-    expect(runs[0]?.counts?.document_companies_outside_seed).toBe(1);
+    expect(runs[0]?.counts?.document_companies_outside_manifest).toBe(1);
   });
 
   it('--plan prints the local document companies and runs', async () => {
@@ -741,7 +741,7 @@ describe('the local-documents guard (Story 5.5b, decision 3)', () => {
     const lines = await planLines(store, ALL, () => AT);
     expect(lines).toContain("  companies in register.document outside the seed's manifest (a real run refuses above 0; run `pnpm seed` first): 837");
     expect(lines).toContain('  would send 1; unchanged 0; pending 0');
-    expect(runs[0]?.counts).toMatchObject({ plan: true, document_companies_outside_seed: 837, with_peer_group: 1 });
+    expect(runs[0]?.counts).toMatchObject({ plan: true, document_companies_outside_manifest: 837, with_peer_group: 1 });
     expect(runs[0]?.error).toBeNull();
     expect(rows.size).toBe(0);
   });
@@ -749,7 +749,7 @@ describe('the local-documents guard (Story 5.5b, decision 3)', () => {
   it('a seeded database (no company outside the manifest) runs', async () => {
     const { store, runs } = fakeStore({ [GOOD]: explaining() });
     expect(await runExplain(deps(store, () => storedResponses(RESPONSES)), ALL, CAP)).toBe(0);
-    expect(runs[0]?.counts).toMatchObject({ document_companies_outside_seed: 0, explained: 1 });
+    expect(runs[0]?.counts).toMatchObject({ document_companies_outside_manifest: 0, explained: 1 });
   });
 });
 
@@ -779,6 +779,13 @@ describe('the reading draw (Story 5.5b, decision 9)', () => {
     expect(new Set(drawn).size).toBe(30);
     // Its own order, not the sample order.
     expect(readingOrder(eligible, labelled)).not.toEqual(sampleOrder(eligible, labelled));
+  });
+
+  it('the reading draw refuses when fewer rows than asked are eligible', () => {
+    const rows = Array.from({ length: 5 }, (_, at) => ({ orgnr: String(200000000 + at), status: 'explained' as const, sample: false }));
+    expect(readingDraw(rows, new Set(), 5)).toHaveLength(5);
+    expect(() => readingDraw(rows, new Set(), 6)).toThrow('the reading draw needs 6 explained full-run rows outside the labelled set; there are 5');
+    expect(() => readingDraw(rows, new Set(['200000000']), 5)).toThrow('there are 4');
   });
 });
 

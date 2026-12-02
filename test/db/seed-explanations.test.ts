@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NO_SUBJECT, subjectAnalysis } from '../../scripts/explain-compute.ts';
 import { copyTable } from '../../scripts/seed-export.ts';
 import { SEED_TABLES, type SeedPlan, defaultSeedPaths, parseCsv, prepareSeed } from '../../scripts/seed-format.ts';
-import { type ExplanationCheck, loadSeed, withheldLine } from '../../scripts/seed-load.ts';
+import { type ExplanationCheck, explanationsLine, loadSeed, withheldLine } from '../../scripts/seed-load.ts';
 import { namesSomething, type ExplanationAnalysis } from '../../src/analysis/explanation-payload.ts';
 import { DEMO_COMPANIES } from '../../src/demo-companies.ts';
 import { figureTest } from '../../src/explanation/figure-test.ts';
@@ -72,7 +72,8 @@ type Row = {
   digest: string;
   filingYear: number;
   dataset?: string;
-  status?: 'explained' | 'failed';
+  /** Any text: the loader refuses a status other than explained or failed. */
+  status?: string;
   sample?: boolean;
   /** The slot ids as written; by default the template's distinct slots, or NULL with no template. */
   slotIds?: string | null;
@@ -149,7 +150,7 @@ describe('the loader checks every explanation against the loaded dataset (decisi
         { orgnr: NO_SUBJECT, template: GOOD, digest: a.digest, filingYear: a.filingYear },
       ];
       const result = await loadSeed(tx, withRows(rows), CHECK);
-      expect(result.explanationsLoaded).toBe(1);
+      expect([result.explainedLoaded, result.failedLoaded]).toEqual([1, 0]);
       expect(result.withheld).toEqual([
         { orgnr: A.orgnr, reason: 'number_word' },
         { orgnr: B.orgnr, reason: 'digest_mismatch' },
@@ -173,7 +174,7 @@ describe('the loader checks every explanation against the loaded dataset (decisi
       const a = await analysisOf(tx, A.orgnr);
       // GOOD, loaded in the first test, is the control: only the added «bør» withholds this row.
       const result = await loadSeed(tx, withRows([{ orgnr: A.orgnr, template: ADVISING, digest: a.digest, filingYear: a.filingYear }]), CHECK);
-      expect(result).toEqual({ explanationsLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'recommending_phrase' }] });
+      expect(result).toEqual({ explainedLoaded: 0, failedLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'recommending_phrase' }] });
       expect(await stored(tx)).toEqual([]);
       // The report names orgnr and reason, never the text.
       const lines = result.withheld.map(withheldLine);
@@ -191,7 +192,7 @@ describe('the loader checks every explanation against the loaded dataset (decisi
       expect(figureTest(row, a, 'demo')).toEqual({ kind: 'fail', reason: 'number_word' });
       expect(phraseTest(row, a)).toEqual({ kind: 'fail', reason: 'recommending_phrase' });
       const result = await loadSeed(tx, withRows([{ orgnr: A.orgnr, template: BOTH, digest: a.digest, filingYear: a.filingYear }]), CHECK);
-      expect(result).toEqual({ explanationsLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'number_word' }] });
+      expect(result).toEqual({ explainedLoaded: 0, failedLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'number_word' }] });
       expect(await stored(tx)).toEqual([]);
     });
   });
@@ -200,7 +201,7 @@ describe('the loader checks every explanation against the loaded dataset (decisi
     await rolledBack(async (tx) => {
       const a = await analysisOf(tx, A.orgnr);
       const result = await loadSeed(tx, withRows([{ orgnr: A.orgnr, template: GOOD, digest: 'f'.repeat(64), filingYear: a.filingYear }]), CHECK);
-      expect(result).toEqual({ explanationsLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'digest_mismatch' }] });
+      expect(result).toEqual({ explainedLoaded: 0, failedLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'digest_mismatch' }] });
       expect(await stored(tx)).toEqual([]);
     });
   });
@@ -210,7 +211,7 @@ describe('the loader checks every explanation against the loaded dataset (decisi
       const a = await analysisOf(tx, A.orgnr);
       // NO_SUBJECT is no company: not in the dataset, so it has no analysis.
       const result = await loadSeed(tx, withRows([{ orgnr: NO_SUBJECT, template: GOOD, digest: a.digest, filingYear: a.filingYear }]), CHECK);
-      expect(result).toEqual({ explanationsLoaded: 0, withheld: [{ orgnr: NO_SUBJECT, reason: 'no_analysis' }] });
+      expect(result).toEqual({ explainedLoaded: 0, failedLoaded: 0, withheld: [{ orgnr: NO_SUBJECT, reason: 'no_analysis' }] });
       expect(await stored(tx)).toEqual([]);
     });
   });
@@ -222,7 +223,7 @@ describe('the loader checks every explanation against the loaded dataset (decisi
       expect(committed.manifest.dataset).toBe('demo');
       const plan = withRows([{ orgnr: A.orgnr, template: GOOD, digest: a.digest, filingYear: a.filingYear, dataset: 'full' }]);
       const result = await loadSeed(tx, plan, CHECK);
-      expect(result).toEqual({ explanationsLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'dataset_mismatch' }] });
+      expect(result).toEqual({ explainedLoaded: 0, failedLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'dataset_mismatch' }] });
       expect(await stored(tx)).toEqual([]);
     });
   });
@@ -239,7 +240,7 @@ describe('the loader checks every explanation against the loaded dataset (decisi
     await rolledBack(async (tx) => {
       const [grant] = await tx<{ ok: boolean }[]>`select has_table_privilege(current_user, 'register.explanation', 'DELETE') as ok`;
       expect(grant?.ok).toBe(false);
-      expect(await loadSeed(tx, committed)).toEqual({ explanationsLoaded: 0, withheld: [] });
+      expect(await loadSeed(tx, committed)).toEqual({ explainedLoaded: 0, failedLoaded: 0, withheld: [] });
       expect(await stored(tx)).toEqual([]);
     });
   });
@@ -261,7 +262,7 @@ describe('the loader’s guards for the seeded explanations (Story 5.5b, decisio
       await analysisOf(tx, A.orgnr);
       // Its digest matches no analysis and its year is not B's: a failed row holds nothing to check.
       const plan = withRows([{ orgnr: B.orgnr, status: 'failed', template: null, digest: '0'.repeat(64), filingYear: 2020 }]);
-      expect(await loadSeed(tx, plan, CHECK)).toEqual({ explanationsLoaded: 1, withheld: [] });
+      expect(await loadSeed(tx, plan, CHECK)).toEqual({ explainedLoaded: 0, failedLoaded: 1, withheld: [] });
       expect(await tx`select orgnr, status, template, slot_ids, batch_id from register.explanation`).toEqual([
         { orgnr: B.orgnr, status: 'failed', template: null, slot_ids: null, batch_id: 'msgbatch_seed' },
       ]);
@@ -281,17 +282,49 @@ describe('the loader’s guards for the seeded explanations (Story 5.5b, decisio
     });
   });
 
+  // Review fix: a failed row is inserted unchecked, so a status that is neither must refuse, never pass as one.
+  it.each([
+    ['pending', 'pending'],
+    ['an arbitrary status', 'skrevet'],
+  ])('%s refuses the load with the loader’s own message', async (_label, status) => {
+    await rolledBack(async (tx) => {
+      const a = await analysisOf(tx, A.orgnr);
+      const plan = withRows([{ orgnr: B.orgnr, status, template: null, digest: a.digest, filingYear: a.filingYear }]);
+      await expect(tx.savepoint((sp) => loadSeed(sp, plan, CHECK))).rejects.toThrow(
+        `explanation.csv row 1: status ${JSON.stringify(status)} is not explained or failed`,
+      );
+    });
+  });
+
+  // Review fix: a failed row is checked against nothing else, so its dataset must be the manifest's.
+  it('a failed row of another dataset refuses the load', async () => {
+    await rolledBack(async (tx) => {
+      const a = await analysisOf(tx, A.orgnr);
+      expect(committed.manifest.dataset).toBe('demo');
+      const plan = withRows([{ orgnr: B.orgnr, status: 'failed', template: null, digest: a.digest, filingYear: a.filingYear, dataset: 'full' }]);
+      const refusal = tx.savepoint((sp) => loadSeed(sp, plan, CHECK));
+      await expect(refusal).rejects.toThrow('explanation.csv row 1: a failed row of dataset "full"; the manifest\'s is demo');
+      await expect(refusal).rejects.not.toThrow(B.orgnr);
+    });
+  });
+
+  it('reports explained and failed rows loaded and the withheld apart', () => {
+    expect(explanationsLine({ explainedLoaded: 3, failedLoaded: 2, withheld: [{ orgnr: A.orgnr, reason: 'digest_mismatch' }] })).toBe(
+      'seed: explanations: 3 explained loaded, 2 failed loaded, 1 withheld',
+    );
+  });
+
   it('a row whose analysis names nothing is withheld', async () => {
     await rolledBack(async (tx) => {
       const a = await analysisOf(tx, A.orgnr);
       const plan = withRows([{ orgnr: A.orgnr, template: GOOD, digest: a.digest, filingYear: a.filingYear }]);
       // The control: with the real namesSomething, demo A's analysis names its gaps, and GOOD loads.
       expect(namesSomething(a.payload)).toBe(true);
-      expect(await tx.savepoint((sp) => loadSeed(sp, plan, CHECK))).toEqual({ explanationsLoaded: 1, withheld: [] });
+      expect(await tx.savepoint((sp) => loadSeed(sp, plan, CHECK))).toEqual({ explainedLoaded: 1, failedLoaded: 0, withheld: [] });
       // An analysis that names no gap and no strength: the same row, which passes both tests, is withheld.
       const nothing: ExplanationCheck = () => Promise.resolve({ subjectAnalysis, figureTest, phraseTest, namesSomething: () => false });
       const result = await loadSeed(tx, plan, nothing);
-      expect(result).toEqual({ explanationsLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'nothing_to_explain' }] });
+      expect(result).toEqual({ explainedLoaded: 0, failedLoaded: 0, withheld: [{ orgnr: A.orgnr, reason: 'nothing_to_explain' }] });
       expect(await stored(tx)).toEqual([]);
       expect(result.withheld.map(withheldLine)).toEqual([`seed: explanation withheld, not loaded: ${A.orgnr} (nothing_to_explain)`]);
     });
@@ -305,7 +338,7 @@ describe('the loader’s guards for the seeded explanations (Story 5.5b, decisio
       await expect(tx.savepoint((sp) => loadSeed(sp, quoted, CHECK))).rejects.toThrow('explanation.csv row 1: batch_id is a quoted empty text ("")');
       // The same row with the field unquoted is NULL, and loads.
       const unquoted = withRows([{ orgnr: B.orgnr, status: 'failed', template: null, digest: a.digest, filingYear: a.filingYear, batchField: '' }]);
-      expect(await loadSeed(tx, unquoted, CHECK)).toEqual({ explanationsLoaded: 1, withheld: [] });
+      expect(await loadSeed(tx, unquoted, CHECK)).toEqual({ explainedLoaded: 0, failedLoaded: 1, withheld: [] });
     });
   });
 
@@ -322,7 +355,7 @@ describe('the loader’s guards for the seeded explanations (Story 5.5b, decisio
         { orgnr: NO_SUBJECT, template: GOOD, digest: a.digest, filingYear: a.filingYear },
       ];
       const first = await loadSeed(tx, withRows(rows), CHECK);
-      expect(first).toEqual({ explanationsLoaded: 2, withheld: [{ orgnr: NO_SUBJECT, reason: 'no_analysis' }] });
+      expect(first).toEqual({ explainedLoaded: 1, failedLoaded: 1, withheld: [{ orgnr: NO_SUBJECT, reason: 'no_analysis' }] });
       // The export, as it runs once EXPLANATIONS_IN_SEED is true.
       const exported = await copyTable(tx, EXPLANATION_TABLE, { open: false }, [], [], true);
       const [header, ...exportedRows] = parseCsv(exported.toString('utf8'));
@@ -334,7 +367,7 @@ describe('the loader’s guards for the seeded explanations (Story 5.5b, decisio
       // And the exported file loads again with nothing withheld, and exports byte for byte the same.
       const files = new Map(committed.files);
       files.set('explanation.csv', exported);
-      expect(await loadSeed(tx, { ...committed, files }, CHECK)).toEqual({ explanationsLoaded: 2, withheld: [] });
+      expect(await loadSeed(tx, { ...committed, files }, CHECK)).toEqual({ explainedLoaded: 1, failedLoaded: 1, withheld: [] });
       expect((await copyTable(tx, EXPLANATION_TABLE, { open: false }, [], [], true)).equals(exported)).toBe(true);
     });
   });

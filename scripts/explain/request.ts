@@ -46,8 +46,9 @@ export const MAX_ATTEMPTS = 3;
  * None holds the run-237 skeleton «er {{x.egen}} og ligger {{x.retning}}, og den er bedre enn {{x.plassering}}» (test
  * "no fragment holds the run-237 skeleton").
  * Story 5.5b, decision 1: the profit fragment no longer writes «ligger {{driftsmargin.retning}} med
- * {{driftsmargin.egen}}», which reads as the distance from the median; 3 056 of run 770's 4 367 stored templates
- * copied it. The phrase test now refuses it (`value_after_direction`), and this fragment's words may change only to
+ * {{driftsmargin.egen}}», which reads as the distance from the median. Of run 770's 4 367 stored templates, 3 056
+ * write «{{x.retning}} med {{x.egen|median|beste}}», and 3 112 with the comma form «{{x.retning}}, med …» added. The
+ * phrase test now refuses both (`value_after_direction`), and this fragment's words may change only to
  * pass parseTemplate, both tests and the skeleton test.
  */
 export const PROMPT_FRAGMENTS = {

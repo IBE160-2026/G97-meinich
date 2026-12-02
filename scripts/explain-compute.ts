@@ -70,11 +70,14 @@ export async function datasetTag(): Promise<'demo' | 'full' | null> {
  * How many companies `register.document` holds that the loaded seed's
  * manifest does not list (`register.dataset.manifest`'s
  * `document_figure_orgnrs`, the loaded copy of seed/demo/manifest.json, which
- * the synthetic e2e keeps current while it runs). Above 0, the database is
- * not as `pnpm seed` left it (a `pnpm restore:documents`), so the analyses,
- * and their digests, are not the seed's: a real `pnpm explain` run refuses
- * (Story 5.5b, decision 3). With no dataset loaded, every document company
- * counts. A count only, never an orgnr.
+ * the synthetic e2e keeps current while it runs). It counts
+ * `register.document` companies only: it does not compare key figures,
+ * document columns or any other table with the seed, so it is not a check of
+ * the whole seed state. Above 0, local document rows are loaded (a
+ * `pnpm restore:documents`), so the analyses, and their digests, are not the
+ * seed's: a real `pnpm explain` run refuses (Story 5.5b, decision 3). With no
+ * dataset loaded, every document company counts. A count only, never an
+ * orgnr.
  */
 export async function documentCompaniesOutsideManifest(sql: AnalysisSql = readerSql()): Promise<number> {
   const [row] = await sql<{ n: number }[]>`

@@ -124,7 +124,10 @@ export function readingDraw(
   size: number = READING_SIZE,
 ): string[] {
   const explained = rows.filter((row) => !row.sample && row.status === 'explained').map((row) => row.orgnr);
-  return readingOrder(explained, labelled).slice(0, size);
+  const eligible = readingOrder(explained, labelled);
+  // Never a shorter draw than asked without saying so (review fix).
+  if (eligible.length < size) throw new Error(`the reading draw needs ${size} explained full-run rows outside the labelled set; there are ${eligible.length}`);
+  return eligible.slice(0, size);
 }
 
 /** The key under which an empty group is counted: its EmptyReason, or `no_reason` when no stage gave one. */

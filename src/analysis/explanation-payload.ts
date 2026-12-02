@@ -50,7 +50,15 @@ import { Decimal } from '../engine/decimal.ts';
 import { digest } from '../engine/digest.ts';
 import type { DocumentBasis } from '../engine/document-inputs.ts';
 import { formatCount, formatKronerExact, formatWholePercent, wholePercent } from '../engine/format.ts';
-import { assemblePeerGroup, V1_FUNNEL, type CandidateFiling, type EmptyReason, type FunnelSubject, type SizeBand } from '../engine/peers.ts';
+import {
+  assemblePeerGroup,
+  V1_FUNNEL,
+  type CandidateFiling,
+  type EmptyReason,
+  type FunnelSubject,
+  type PeerGroup,
+  type SizeBand,
+} from '../engine/peers.ts';
 import type { Comparison } from '../engine/types.ts';
 import { toWire, type WireDecimal } from '../engine/wire.ts';
 import { t, type MessageId } from '../messages/index.ts';
@@ -345,8 +353,8 @@ type Peer = { readonly orgnr: string };
 
 /**
  * The payload of a shown group with at least one peer in the analysis. The
- * caller has the default group (`defaultAnalysis`); this reads only what
- * the engine computed over it.
+ * caller is `standardAnalysis`, which has the default group; this reads only
+ * what the engine computed over it. Exported for its tests only.
  */
 export function explanationAnalysis<P extends Peer>(
   subject: string,
@@ -449,17 +457,36 @@ export type DefaultAnalysis<P extends DefaultCandidate> =
   | { readonly kind: 'analysis'; readonly analysis: ExplanationAnalysis; readonly shown: ShownGroup<P> };
 
 /**
+ * The default analysis of the standard group, already assembled (stages
+ * 1–5 at the standard band under `V1_FUNNEL`): the shown group with no
+ * `ekskl`, empty with the funnel's reason when no peer is in the analysis,
+ * otherwise its explanation input. The one way to the default analysis
+ * (Story 5.5a, decision 7): `defaultAnalysis` (pnpm explain, the seed
+ * loader) and the analysis page's card (src/components/analysis/
+ * analysis-page.tsx, which has the group from its own candidate read) both
+ * call it, so the page's digest is the stored one's
+ * (test/db/explanation-default.test.ts). Nothing else calls
+ * `explanationAnalysis` (test/explanation-boundary.test.ts).
+ */
+export function standardAnalysis<P extends DefaultCandidate>(
+  orgnr: string,
+  standard: PeerGroup<P>,
+  filing: DefaultFiling,
+): DefaultAnalysis<P> {
+  const shown = shownGroup(standard, [], filing);
+  if (shown.analysisCount === 0) return { kind: 'empty', reason: shown.emptyReason, shown };
+  return { kind: 'analysis', analysis: explanationAnalysis(orgnr, shown, filing.documentBasis.kind), shown };
+}
+
+/**
  * The default analysis of a subject with a peer group: stages 1–5 at the
  * standard band under `V1_FUNNEL`, no `ekskl`, as the analysis page
- * assembles it (src/components/analysis/analysis-page.tsx).
+ * assembles it, through `standardAnalysis`.
  */
 export function defaultAnalysis<P extends DefaultCandidate>(
   funnel: FunnelSubject,
   filing: DefaultFiling,
   candidates: readonly P[],
 ): DefaultAnalysis<P> {
-  const group = assemblePeerGroup(funnel, candidates, DEFAULT_BAND, V1_FUNNEL);
-  const shown = shownGroup(group, [], filing);
-  if (shown.analysisCount === 0) return { kind: 'empty', reason: shown.emptyReason, shown };
-  return { kind: 'analysis', analysis: explanationAnalysis(funnel.orgnr, shown, filing.documentBasis.kind), shown };
+  return standardAnalysis(funnel.orgnr, assemblePeerGroup(funnel, candidates, DEFAULT_BAND, V1_FUNNEL), filing);
 }

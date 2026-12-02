@@ -66,7 +66,7 @@ import {
   type ProvenanceSubject,
 } from '@/analysis/provenance';
 import { explanationCardView, type ExplanationCardView } from '@/analysis/explanation-card';
-import { explanationAnalysis } from '@/analysis/explanation-payload';
+import { standardAnalysis } from '@/analysis/explanation-payload';
 import { isStandardGroup } from '@/analysis/peer-change';
 import { driftsmarginComparison, shownGroup, type ShownGroup as ShownGroupOf } from '@/analysis/shown-group';
 import { bandFactors, bandSteps } from '@/analysis/size-band';
@@ -172,18 +172,19 @@ async function resolve(segments: Segments, searchParams: SearchParams) {
 
 /**
  * The explanation card's view (Story 4.4): the stored full-run row, checked
- * against the default analysis, the standard group's, as `defaultAnalysis`
- * computes it (`shownGroup` with no `ekskl`, then `explanationAnalysis`); an
- * empty standard group has none. A covered subject always has a filing and a
- * group; one without would be a bug, so it throws. A failed read throws
- * before the Suspense boundary (lookupExplanation), so it answers 500.
+ * against the default analysis, the standard group's, through
+ * `standardAnalysis`, the one way `pnpm explain` goes too (Story 5.5a,
+ * decision 7); an empty standard group has none. A covered subject always
+ * has a filing and a group; one without would be a bug, so it throws. A
+ * failed read throws before the Suspense boundary (lookupExplanation), so it
+ * answers 500.
  */
 async function explanationShown(subject: Subject, state: AnalysisState, standard: PeerGroup<Candidate> | null): Promise<ExplanationCardView> {
   const filing = subject.filing;
   if (filing === null || standard === null) throw new TypeError('explanationShown: a covered subject without a filing or a group');
   const stored = await lookupExplanation(subject.orgnr);
-  const shown = shownGroup(standard, [], filing);
-  const analysis = shown.analysisCount === 0 ? null : explanationAnalysis(subject.orgnr, shown, filing.documentBasis.kind);
+  const computed = standardAnalysis(subject.orgnr, standard, filing);
+  const analysis = computed.kind === 'analysis' ? computed.analysis : null;
   return explanationCardView({ stored, analysis, adjusted: !isStandardGroup(state) });
 }
 

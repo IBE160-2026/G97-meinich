@@ -19,7 +19,17 @@ import {
   toBatchResult,
   toBatchUnavailable,
 } from '../../scripts/classify/model-client.ts';
-import { MAX_ATTEMPTS, MODEL_ID, MAX_TOKENS, REQUEST_SETTINGS, SYSTEM_PROMPT, parseTemplate, promptHash, requestParams } from '../../scripts/explain/request.ts';
+import {
+  MAX_ATTEMPTS,
+  MODEL_ID,
+  MAX_TOKENS,
+  PROMPT_FRAGMENTS,
+  REQUEST_SETTINGS,
+  SYSTEM_PROMPT,
+  parseTemplate,
+  promptHash,
+  requestParams,
+} from '../../scripts/explain/request.ts';
 import {
   type BatchRecord,
   type BatchRequestRecord,
@@ -760,27 +770,48 @@ describe('the request and the template', () => {
     expect(promptHash()).toBe(digest({ system: SYSTEM_PROMPT, settings: REQUEST_SETTINGS, slot_fields: SLOT_FIELD_MEANINGS } as never));
   });
 
-  // Story 4.3b, decision 2 (R11, PR #96 P2): the worked pattern, as SYSTEM_PROMPT holds it, passes both tests.
-  it("the prompt's worked pattern passes both tests", () => {
-    const lines = SYSTEM_PROMPT.split('\n').filter((line) => line.startsWith('- A pattern that holds every rule'));
-    expect(lines).toHaveLength(1);
-    const match = /«(.+?)»/u.exec(lines[0] ?? '');
-    const pattern = match?.[1] ?? '';
-    expect(pattern).toMatch(/^Driftsmarginen er \{\{driftsmargin\.egen\}\}/u);
-    // {{antall}} and {{aar}} once each, at the first key figure; the next key figure is written without them.
-    expect(pattern.match(/\{\{antall\}\}/gu)).toHaveLength(1);
-    expect(pattern.match(/\{\{aar\}\}/gu)).toHaveLength(1);
-    expect(pattern.indexOf('{{aar}}')).toBeLessThan(pattern.indexOf('{{totalkapitalrentabilitet.egen}}'));
-    const parsed = narrow(parseTemplate(pattern, MINIMAL.slots), 'template');
-    expect(parsed.template).toBe(pattern);
-    const row = fixtureRow(parsed.template, MINIMAL);
-    expect(figureTest(row, MINIMAL, 'demo')).toEqual({ kind: 'pass' });
-    expect(phraseTest(row, MINIMAL)).toEqual({ kind: 'pass' });
+  // Story 5.5a, decision 5 (replaces Story 4.3b's "the prompt's worked pattern passes both tests"): one fragment per
+  // kind of item, each taken out of SYSTEM_PROMPT as the model reads it, passes parseTemplate, the figure test and the
+  // phrase test on the fixture analysis.
+  it('each fragment of the prompt passes both tests', () => {
+    const fragments = [...SYSTEM_PROMPT.matchAll(/^ {2}- a (profit gap|capital gap|strength): «(.+)»$/gmu)].map((match) => [match[1], match[2] ?? ''] as const);
+    expect(fragments.map(([kind]) => kind)).toEqual(['profit gap', 'capital gap', 'strength']);
+    expect(fragments.map(([, text]) => text)).toEqual([PROMPT_FRAGMENTS.profit, PROMPT_FRAGMENTS.capital, PROMPT_FRAGMENTS.strength]);
+    // The fragments show the rules; the prompt says they are not sentences to copy.
+    expect(SYSTEM_PROMPT).toContain('They are examples of the rules, not sentences to copy');
+    for (const [kind, fragment] of fragments) {
+      const parsed = narrow(parseTemplate(fragment, MINIMAL.slots), 'template', kind);
+      expect(parsed.template, kind).toBe(fragment);
+      const row = fixtureRow(parsed.template, MINIMAL);
+      expect(figureTest(row, MINIMAL, 'demo'), kind).toEqual({ kind: 'pass' });
+      expect(phraseTest(row, MINIMAL), kind).toEqual({ kind: 'pass' });
+    }
+    // {{antall}} and {{aar}} once each, in the first fragment only, as at a text's first key figure.
+    const all = fragments.map(([, text]) => text).join(' ');
+    expect(all.match(/\{\{antall\}\}/gu)).toHaveLength(1);
+    expect(all.match(/\{\{aar\}\}/gu)).toHaveLength(1);
+    expect(PROMPT_FRAGMENTS.profit).toContain('{{antall}}');
+  });
+
+  // Story 5.5a, decision 3: the rank slot's text is the whole rank («det nest største kapitalgapet»), so nothing after it
+  // says what it ranks among; the legend's meaning of `rang` and the slot texts stay.
+  it('the prompt writes nothing after a rank slot', () => {
+    // Every rank slot the prompt writes out, with its figure's id (not the rule's «{{…rang}}»).
+    const ranks = [...SYSTEM_PROMPT.matchAll(/\{\{[a-z]+\.rang\}\}(.?)/gu)];
+    expect(ranks).not.toHaveLength(0);
+    // Each rank slot ends its clause: a full stop follows it.
+    for (const match of ranks) expect([match[0], match[1]]).toEqual([match[0], '.']);
+    expect(SYSTEM_PROMPT).not.toMatch(/blant engangsgapene/u);
   });
 
   it('the prompt sets the length per item, not for the whole text (decision 1)', () => {
     expect(SYSTEM_PROMPT).not.toMatch(/Two to four sentences/u);
-    expect(SYSTEM_PROMPT).toContain('Write one or two sentences for each item in "profit_gaps_per_year", "capital_gaps_one_off" and "strengths", and one sentence for the slot in "notes"; write nothing else.');
+    expect(SYSTEM_PROMPT).toContain('Write one or two sentences for each item in "profit_gaps_per_year", "capital_gaps_one_off" and "strengths"; write nothing else.');
+  });
+
+  // Story 5.5a, decision 1: the note is the card's own, so the prompt neither names its slot nor asks for it.
+  it('the prompt asks for no note', () => {
+    expect(SYSTEM_PROMPT).not.toMatch(/notes|mangler\.dokument/u);
   });
 
   it('a changed slot-field meaning changes the prompt hash', () => {

@@ -242,6 +242,14 @@ P8 of the review: the AI log entry is `a400309`; the session file follows the ru
 - The comparable ceiling is 4.3b's, $0,0724 (run.step2 id 461, spec-4-3b line 298). `run.step2` stores no ceiling, and 4.3a's spec records its capital runs' costs, not their ceilings.
 - Threshold (decision 9): at least 19 of 20, `explained` + `unchanged`, from the run's record.
 
+**Confirmation run 2, the capital sample** (run.step2 id 768; Meinich's yes to $0,0726 after `--plan`, id 767; `pnpm explain --sample-capital 20 --max-usd 0.0726`, 6 min 24 s, exit 1 for its one failed row; output to `.local/scratch-5.5a/run-capital.log`, never shown):
+- Attempts [19, 6, 4]: 13 of 19 were stored at the first attempt. Result: **18 explained + 1 unchanged = 19 of 20**, 1 failed, `failure_reasons` {`causal_phrase`: 1}.
+- That text was refused at its last attempt and written, with no orgnr, to the gitignored `.local/explain-refused/run-768.jsonl` (`refused_written` 1, `refused_labelled` 0). `stale_kept` {}, `withheld_by_checks` {}.
+- **The threshold (at least 19 of 20, `explained` + `unchanged`, from the run record) is met, with nothing to spare.**
+- Cost: 113 713 tokens in and 13 446 out, $0,0090 against a ceiling of $0,0726. Run 462 used 90 591 in and 19 624 out for 19 sent, with attempts [19, 3, 1].
+- Skeleton share (decision 5, totals only): **10 of the 18** stored in this run (9 once, 1 twice). Over both confirmation runs: 15 of 37.
+- R14: the run counts no paragraph lacking a capital gap's rank or gap slot on its own. Its record holds only last-attempt reasons, and `required_slot_missing` is not among them. Earlier attempts' refusals are not recorded by reason.
+
 ## Spec Change Log
 
 ## Review Triage Log

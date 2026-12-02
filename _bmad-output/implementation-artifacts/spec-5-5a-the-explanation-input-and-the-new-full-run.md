@@ -112,13 +112,13 @@ context:
 ## Tasks & Acceptance
 
 **Execution (one commit per group):**
-- [ ] `src/analysis/oversikt-cards.ts`, `docs/key-figures.md`, `epics.md:2163`, `EXPERIENCE.md:188`, tests -- `vare` in `NEVER_STRENGTH`
-- [ ] `src/analysis/explanation-payload.ts`, `analysis-page.tsx`, boundary and db tests -- `standardAnalysis`, one way
-- [ ] payload, figure test, R14, card and component, fixtures and tests -- the note
-- [ ] `scripts/explain/request.ts`, tests -- fragments, the rank rule, the note rules out
-- [ ] `scripts/explain.ts`, `run.ts`, `plan.ts`, tests -- R13, X1
+- [x] `src/analysis/oversikt-cards.ts`, `docs/key-figures.md`, `epics.md:2163`, `EXPERIENCE.md:188`, tests -- `vare` in `NEVER_STRENGTH`
+- [x] `src/analysis/explanation-payload.ts`, `analysis-page.tsx`, boundary and db tests -- `standardAnalysis`, one way
+- [x] payload, figure test, R14, card and component, fixtures and tests -- the note
+- [x] `scripts/explain/request.ts`, tests -- fragments, the rank rule, the note rules out
+- [x] `scripts/explain.ts`, `run.ts`, `plan.ts`, tests -- R13, X1
 - [ ] `scripts/explain/plan.ts` -- `CENTRAL` from run 464 (scratch measurement, totals only)
-- [ ] AGENTS.md, PRD, `epics.md`, `.memlog.md`, `deferred-work.md` (resolve the 10, leave the abbreviations open until after the run)
+- [x] AGENTS.md, PRD, `epics.md`, `.memlog.md`, `deferred-work.md` (resolve the 10, leave the abbreviations open until after the run)
 - [ ] Full verification (AGENTS.md 1–7), payload growth per tab
 - [ ] Runs: `dump:explanations`; same-20 `--plan`, yes, run; capital `--plan`, yes, run; `--plan --all`, yes, `--all`; `dump:explanations`
 - [ ] After the run: every stored row through `figureTest` and `phraseTest` (0 fail), the abbreviation count, the skeleton share; `deferred-work.md` and Implementation Notes
@@ -128,6 +128,54 @@ context:
 - Given the finished run, when 5.5b starts, then no change to the prompt, the slot texts or R14 is left.
 
 ## Implementation Notes
+
+**Dispatch of 2026-12-02: the code and documentation tasks only** (Meinich's order: tasks 1–5 and 7; not `CENTRAL`, full verification, the runs or anything after them). Seven commits, `7540df7` … `f90d44c`, on `story/5.5a-explanation-input`, not pushed. No model call, no `pnpm explain` in any mode, no row written or deleted; the only database work was read-only queries and `pnpm test:db` (rolled back).
+
+**Commits:** `7540df7` vare in `NEVER_STRENGTH`; `fdbfa47` `standardAnalysis`; `ac5a048` the note; `226ce8c` the prompt; `6257ba1` R13 and X1; `f90d44c` the docs; and this one, the Implementation Notes.
+
+**Guards removed** (each once, the file restored after and `git diff` checked; unit and db tests through `node node_modules/vitest/vitest.mjs`, since `pnpm exec vitest -t "…"` breaks on the user path with a space; the e2e guard on a fresh build, rebuilt after restoring):
+
+| Row | Guard removed | Failing test (excerpt) |
+|---|---|---|
+| `vare` | `'vare'` out of `NEVER_STRENGTH` | 4 fail: oversikt-cards "vare is never Største styrke" (expected { kind: 'shown', …(4) } to match object { …(2) }), "strength: 3, 6, 8, 13, 14 and kontant never chosen…"; payload.test "demo A's payload" (expected [ 'Varekostnadsandel', …(1) ] to deeply equal [ …(2) ]), "names each figure's better direction…" |
+| One way (boundary) | the page's `standardAnalysis` call replaced by the old `shownGroup` + `explanationAnalysis` | `test/explanation-boundary.test.ts` "explanationAnalysis is called only by explanation-payload.ts": `expected [ Array(1) ] to deeply equal []`; "the page and pnpm explain both call standardAnalysis": `expected false to be true` |
+| One way (db) | `if (filing.orgnr === subject.orgnr) continue;` in `assemblePeerGroup` (the page reads candidates without the subject, pnpm explain with every company) | `test/db/explanation-default.test.ts` "demo A's and B's digests are the same on the page and in pnpm explain": `922425620: expected 'a92a6a25…' to be '7fff558c…'` |
+| Note as a slot | `id === MISSING_DOCUMENT_SLOT ||` in `figureTest`'s slot check (the case's analysis holds the note's former slot) | `known-bad.test.ts` "rejects all 39 known-bad texts…": «the note written as a slot…: expected { kind: 'fail', …(1) } to deeply equal …» (slot_value_mismatch for slot_not_in_analysis) |
+| Note not sent | the note added back to the slot table (`table.add(MISSING_DOCUMENT_SLOT, t(note), null)`) | `payload.test.ts` "the note is not in what the model is sent": `not_in_dataset: expected { id: 'mangler.dokument', …(2) } to be undefined` |
+| Note left to the card | R14 requiring the note again (`…(analysis.note === null ? [] : ['mangler.dokument'])` in `required`) | `phrase-known-bad.test.ts` "passes all 8 known-good texts…": `every item named…: expected [ { kind: 'pass' }, …(1) ] to deeply equal [ { kind: 'pass' }, { kind: 'pass' } ]` (every known-good case leaves the note to the card); also "a self-correction: a slot used twice" turns required_slot_missing |
+| Paraphrase | `'er ikke med i analysen'` out of `NOTE_PARAPHRASES` | `phrase-known-bad.test.ts` "rejects all 37 known-bad texts…": «the note in the model's words beside the card's (Story 5.5a): expected { kind: 'pass' } to deeply equal { kind: 'fail', …(1) }» |
+| Card, each state | `const note = null` in `explanationCard` | 14 tests, among them all five "the card shows the note once when %s" |
+| Card, no note | `const note = analysis?.note ?? t('keyFigures.notInDataset.state')` | "no note without one in the default analysis": `none: expected 'Regnskapstallene for dette selskapet …' to be null`; also "a row beside an empty standard group…", "nothing to explain has its own sentence" |
+| Rank wording | the old rule back: «…, {{oml.rang}} blant engangsgapene i kapital». The rank is only «blant engangsgapene i kapital»: …» | `run.test.ts` "the prompt writes nothing after a rank slot": `expected [ '{{oml.rang}} ', ' ' ] to deeply equal [ '{{oml.rang}} ', '.' ]` |
+| Fragments | the strength fragment's verb removed («og bedre enn {{totalkapitalrentabilitet.plassering}}») | `run.test.ts` "each fragment of the prompt passes both tests": `strength: expected { kind: 'fail', …(1) } to deeply equal { kind: 'pass' }` (placement_without_verb) |
+| R13 replaces (run) | `fail(orgnr, item, reason, true)` in `refuse` made `fail(orgnr, item, reason)` | all four "a refusal at the last attempt replaces an older explained row: %s": `expected { orgnr: '100000002', …(11) } to match object { status: 'failed', …(4) }` |
+| R13 replaces (db) | the final refusals' upsert without WHERE (every row through the guarded upsert) | `test/db/explanation.test.ts` "a final refusal replaces an explained row": `expected [ { status: 'explained', …(3) } ] to deeply equal [ { status: 'failed', …(3) } ]` |
+| R13 keeps (run) | every failed row marked a final refusal (`finalRefusals.add(orgnr)` for any failure, no `countKept`) | all three "%s keeps an older explained row and is counted": `expected { orgnr: '100000011', …(11) } to deeply equal { orgnr: '100000011', …(11) }` |
+| R13 keeps (db) | the WHERE of the kept rows' upsert | "a kept row is not replaced", and the existing "a failed write never replaces an explained row", "a sample row never touches a full-run row": `expected [ { status: 'failed', …(3) } ] to deeply equal [ { status: 'explained', …(3) } ]` |
+| X1 | every same-digest explained row counted `unchanged` whatever the checks say | "a stored row the checks refuse is sent and counted by reason": `expected [] to deeply equal [ '100000001' ]`; "--plan puts withheld rows in the ceiling": `expected [ …(13) ] to include '  would send 1; unchanged 0; pending 0'`; "with no dataset loaded…" |
+| Note on a real page | the note paragraph in `explanation-card.tsx` never rendered (`view.note === 'GUARD-REMOVED'`), on a fresh build | e2e `oversikt.spec.ts` "outside the demo data: the card places the note once, with no text": `[data-card="note"]` `toHaveCount` «Expected: 1», «Received: 0» (run with its `data-state` line taken out, see below) |
+
+**Changes the spec did not ask for:**
+- `figureTest` refuses `mangler.dokument` explicitly, whatever the analysis holds, beside the slot leaving the table. Without it the known-bad case «the note written as a slot» could only fail through the fixture's own slot list, so no guard in the code would be removed by taking it out. The case's analysis is given the note's former slot (`extraSlots` in `test/fixtures/figure-test/known-bad.json`, read by `buildAnalysis`), as one built before 5.5a held it.
+- The run-181 known-bad templates and four known-good templates of the figure test, and every phrase-test fixture template, lose their trailing `{{mangler.dokument}}`: with the slot gone they would fail on `slot_not_in_analysis` before their own reason. Counts: figure known-bad 38 → 39, the fixture's non-word slots 23 → 22; phrase known-bad 37 (one moved to known-good, one added), known-good 7 → 8.
+- `test/explain/payload.test.ts` "the payload holds at most two strengths" looks for the first subject with three strengths, not five: with `vare` out, the search for five ran past the 30 s timeout over the seed.
+- The stored responses (`test/fixtures/explain/responses.json`) and `test/db/seed-explanations.test.ts`'s template name demo A's first strength as `oml`, not `vare`; `test/explanation/fill.test.ts` uses `driftsmargin.egen` where it used the note's slot as an arbitrary word slot.
+- `test/explain/run.test.ts`'s `storedRow` holds GOOD's stored template, which passes both checks on demo A: with X1 the old one-slot template would be withheld (`required_slot_missing`) and sent, not `unchanged`.
+- `Store.write` takes the run's final refusals as a third argument; the Postgres store upserts their rows without the WHERE, and refuses a final refusal that names no failed row of the batch. `stored()` reads the template, slot ids and dataset for X1.
+- X1 with no dataset loaded: a stored row is checked against the tag it does not carry and counted as `dataset_mismatch`, as the card does (test "with no dataset loaded, --plan withholds a stored row as dataset_mismatch").
+- The technical note's batch-status row and EXPERIENCE.md's explanation-card row state the changes (the note; R13).
+- The note is placed last in the card, after the text and its source line or after the sentence, so it is never read as the model's.
+
+**Interpretations:**
+- `stale_kept` counts every failure that leaves the run's own explained row standing, `recordFailure`'s too (an expired request or a lost batch at the last attempt), since decision 6 says «every other failed response».
+- The `deferred-work.md` entry for `CENTRAL` stays open: its measurement is task 6, left to the orchestrating session. The abbreviation entry stays open until after the run, as the task says.
+
+**Verification run in this dispatch** (at `f90d44c`):
+- `pnpm lint`, `pnpm typecheck`: pass.
+- `pnpm test --maxWorkers=2`: 123 files, 2 807 tests passed.
+- `pnpm test:db`: 26 of 27 files, 266 of 267 tests passed. The one failure is the known `test/db/derive.test.ts` "rebuilds exactly the rows the table held" (`{ rows: 1419, differing: 2537 }`), which fails on a database with the document dump restored and passes on a seed-only one (Stories 4.3b, 4.4).
+- `pnpm build`, `pnpm check:routes`: pass (7 app entries, no server action).
+- E2e, chromium, against the already-seeded local database (not reseeded): "outside the demo data: the card places the note once, with no text" and demo A's "the no-text sentence…" both fail on `data-state`, «Expected: "none"», «Received: "withheld"»: the local database holds run 464's 4 257 explained rows, whose digests no longer match after the note and `vare` changes (on CI, which holds no stored text, the state is `none`). With the `data-state` line taken out for one run, not committed, the note test passed (the note once, its text, no ✦, no link). Full verification's `pnpm seed` empties the table, so both run as written there.
 
 ## Spec Change Log
 

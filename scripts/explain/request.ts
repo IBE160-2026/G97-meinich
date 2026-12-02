@@ -45,10 +45,14 @@ export const MAX_ATTEMPTS = 3;
  * (decision 3).
  * None holds the run-237 skeleton «er {{x.egen}} og ligger {{x.retning}}, og den er bedre enn {{x.plassering}}» (test
  * "no fragment holds the run-237 skeleton").
+ * Story 5.5b, decision 1: the profit fragment no longer writes «ligger {{driftsmargin.retning}} med
+ * {{driftsmargin.egen}}», which reads as the distance from the median; 3 056 of run 770's 4 367 stored templates
+ * copied it. The phrase test now refuses it (`value_after_direction`), and this fragment's words may change only to
+ * pass parseTemplate, both tests and the skeleton test.
  */
 export const PROMPT_FRAGMENTS = {
   profit:
-    'I {{aar}} ligger driftsmarginen {{driftsmargin.retning}} med {{driftsmargin.egen}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av {{antall}}. Nådde driftsmarginen grensen for beste fjerdedel, {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år.',
+    'I {{aar}} er driftsmarginen {{driftsmargin.egen}}, den ligger {{driftsmargin.retning}} og er bedre enn {{driftsmargin.plassering}} av {{antall}}. Med en driftsmargin på grensen for beste fjerdedel, {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år.',
   capital:
     'Omløpshastigheten er {{oml.egen}} og ligger {{oml.retning}}; om den nådde grensen for beste fjerdedel, {{oml.beste}}, ville den frigjøre {{oml.gap}} i kapital én gang, {{oml.rang}}.',
   strength:

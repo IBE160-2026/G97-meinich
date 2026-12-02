@@ -16,10 +16,10 @@ Routine work that went as expected is not logged.
 
 | Tag | Entries |
 |---|---|
-| auth | 46 |
-| money | 39 |
+| auth | 47 |
+| money | 40 |
 | parsing | 22 |
-| llm-boundary | 14 |
+| llm-boundary | 15 |
 | scope | 18 |
 | docs | 37 |
 
@@ -1331,3 +1331,18 @@ Each fails with its rule removed (session file, "R14").
 6. **A test that passed with its guard removed.** "uses the newest dump and names it before connecting" passed with the newest-dump choice reduced to the first directory, because the newest sorted first. Fixed by putting the newest dump in the middle of three (spec Implementation Notes).
 **Caught by:** each guard removed once with its test failing (spec Implementation Notes); the three-layer review (spec Review Triage Log); full verification with the live rows.
 **Outcome:** commits from `be1a70d` on `story/100-restore-explanations`. Once the seed holds explanations, the restore will roll back on keys already seeded. That is deferred to Story 5.5b (`deferred-work.md`).
+
+### 2026-12-02 — Story 5.5a: the explanation input before one paid run, and a write rule that lets a failure replace a text
+**Tags:** llm-boundary, auth, money
+**Tool:** Claude Code (Opus 5.5): the BMAD session with `bmad-build`, an implementation subagent and three review subagents
+**Asked:** Make every change to what the model is sent and to the rules its text must pass before one new full run (epics.md Story 5.5a). The card places the fixed note itself; `vare` is never a strength; one way to the default analysis; `--plan` re-checks stored rows (X1); a final refusal replaces an older text (R13); `CENTRAL` measured again. No model call before Meinich's yes to a ceiling.
+**Got:** the note out of the slot table, the payload and the legend, with the card showing it as its own paragraph in every state; `vare` in `NEVER_STRENGTH`; `standardAnalysis` for the page and `pnpm explain`; per-kind prompt fragments; `withheld_by_checks` and `stale_kept` in the run record; `CENTRAL` from run 464's answers, read back with no model call.
+**Problem:** what could go wrong, and what was done:
+1. **A failed row over a stored text (data write).** Until now a failed row never replaced an explained one (4.3b, R13). Under decision 6 a refusal at the last attempt (`parseTemplate`, the figure test, the phrase test, `stop_max_tokens`) now writes its failed row over the older explained row of the same (orgnr, sample), so the table is the run's own result and 5.5b reads only this run's texts. This can remove a text the card would still show: an older-prompt row with an unchanged digest passes both checks (Edge Case Hunter, R1 and P4; the code comment claimed otherwise and was corrected). Every other failure leaves the row standing and is counted in `stale_kept` (test/explain/run.test.ts "a refusal at the last attempt replaces an older explained row: %s", "%s keeps an older explained row and is counted"; test/db/explanation.test.ts "a final refusal replaces an explained row", "a kept row is not replaced"). The two upserts were made one statement so the exception cannot drift from the rule (review P5).
+2. **A whole paid run sent again by mistake (money).** X1 makes `decideWork` run `figureTest` and `phraseTest` on every row it would call unchanged, using columns `postgresStore.stored()` now selects. A column dropped from that SELECT would have marked every restored row as refused and resent about 4 600 companies. No test read the columns back (Verification Gap, P1). Fixed with test/db/explanation.test.ts "stored() reads back the columns the checks read, and a written row passes them against its analysis". Resends of rows kept by `stale_kept` have no bound; they are counted per run (review P7).
+3. **The note shown twice, or written by the model.** The note leaves the payload and the figure test refuses `{{mangler.dokument}}` in any template, so the card's copy is the only one (test/fixtures/figure-test/known-bad.json «the note written as a slot (Story 5.5a: …)»; test/analysis/explanation-card.test.ts "the card shows the note once when %s"; e2e/oversikt.spec.ts "outside the demo data: the card places the note once, with no text"). `note_paraphrase` is unchanged, so the phrase test is not weakened.
+4. **A prompt that still teaches one sentence.** The first fragments replaced the run-237 pattern, but the strength fragment was that pattern word for word (Blind Hunter, P3). Fixed, and test/explain/run.test.ts "no fragment holds the run-237 skeleton" checks that its regex matches the old pattern before it checks the fragments.
+5. **The page and `pnpm explain` drifting apart.** A second path to the default analysis would withhold every text as `digest_mismatch` at once. Both call `standardAnalysis` (test/explanation-boundary.test.ts "explanationAnalysis is called only by explanation-payload.ts"; test/db/explanation-default.test.ts "demo A's and B's digests are the same on the page and in pnpm explain"). The page's own group assembly is not covered by the latter (deferred, D1).
+6. **The labelled set and the key.** `CENTRAL` was measured from the results endpoint, which returns texts of labelled-set companies; only token totals per payload kind were kept, and the key was never printed.
+**Caught by:** the checkpoint counts over every default analysis (spec Decisions); each guard removed once with its test failing (spec Implementation Notes); the three-layer review (spec Review Triage Log, P1–P8, D1–D2, R1–R10).
+**Outcome:** commits from `7540df7` on `story/5.5a-explanation-input`; the runs follow, each after its `--plan` and Meinich's yes.

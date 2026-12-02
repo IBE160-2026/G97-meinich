@@ -275,6 +275,40 @@ describe('the store', () => {
     });
   });
 
+  // Story 5.5a, decision 6 (R13): a refusal at the last attempt writes its failed row over an older explained row.
+  it('a final refusal replaces an explained row', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      await submitted(store, 'msgbatch_2');
+      await store.write([row('explained', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      await store.write([row('failed', { batch_id: 'msgbatch_2' }) as ExplanationRow], { batchId: 'msgbatch_2', collectedAt: COLLECTED }, new Set([AS]));
+      expect(await written(tx)).toEqual([{ status: 'failed', sample: false, batch_id: 'msgbatch_2', template: null }]);
+    });
+  });
+
+  it('a kept row is not replaced', async () => {
+    await rolledBack(async (tx) => {
+      await company(tx, AS);
+      const store = postgresStore(tx, compute);
+      await submitted(store, 'msgbatch_1');
+      await submitted(store, 'msgbatch_2');
+      await submitted(store, 'msgbatch_3');
+      await store.write([row('explained', { batch_id: 'msgbatch_1' }) as ExplanationRow], { batchId: 'msgbatch_1', collectedAt: COLLECTED });
+      const explained = await written(tx);
+      // A failure that is not a final refusal (no result, a changed analysis, another failed response): the row stands.
+      await store.write([row('failed', { batch_id: 'msgbatch_2' }) as ExplanationRow], { batchId: 'msgbatch_2', collectedAt: COLLECTED }, new Set());
+      expect(await written(tx)).toEqual(explained);
+      // A final refusal must name a failed row of its batch: anything else is refused, and the table is unchanged.
+      const again = row('explained', { batch_id: 'msgbatch_3' }) as ExplanationRow;
+      await expect(
+        tx.savepoint((sp) => postgresStore(sp, compute).write([again], { batchId: 'msgbatch_3', collectedAt: COLLECTED }, new Set([AS]))),
+      ).rejects.toThrow(/names no failed row/);
+      expect(await written(tx)).toEqual(explained);
+    });
+  });
+
   it('an explained write replaces a failed row', async () => {
     await rolledBack(async (tx) => {
       await company(tx, AS);

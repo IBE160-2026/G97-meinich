@@ -45,6 +45,9 @@ import { setting } from './run-ingest.ts';
 
 const WRITE_CHUNK = 1000;
 
+/** A row as its columns are inserted: `slot_ids` as a plain array. */
+const columns = (row: ExplanationRow) => ({ ...row, slot_ids: row.slot_ids === null ? null : [...row.slot_ids] });
+
 export type Args = { readonly plan: boolean; readonly selection: Selection; readonly maxUsd: Decimal | null; readonly retryFailed: boolean };
 
 /** The arguments, or a Refusal naming what is wrong. */
@@ -102,25 +105,42 @@ export function postgresStore(sql: postgres.Sql | postgres.TransactionSql, compu
     dataset: () => compute.datasetTag(),
     stored: () =>
       sql<Awaited<ReturnType<Store['stored']>>>`
-        select orgnr, status, analysis_digest, model_id, prompt_hash, sample, batch_id, filing_year
+        select orgnr, status, template, slot_ids, filing_year, analysis_digest, model_id, prompt_hash, dataset, sample, batch_id
           from register.explanation`.then((rows) => [...rows]),
     // One batch's rows and its collected_at, in one transaction (R17). The write rule (R13): a failed row never
-    // replaces an explained row of the same (orgnr, sample); every other write replaces the row.
-    async write(rows: readonly ExplanationRow[], batch) {
+    // replaces an explained row of the same (orgnr, sample); every other write replaces the row. The one exception
+    // (Story 5.5a, decision 6): the failed row of a company refused at its last attempt (`finalRefusals`) replaces it.
+    async write(rows: readonly ExplanationRow[], batch, finalRefusals = new Set<string>()) {
       await atomically(async (tx) => {
         for (const row of rows) {
           if (row.batch_id !== batch.batchId) throw new Error(`a row of batch ${batch.batchId} names another batch`);
         }
-        for (let start = 0; start < rows.length; start += WRITE_CHUNK) {
-          const chunk = rows.slice(start, start + WRITE_CHUNK).map((row) => ({ ...row, slot_ids: row.slot_ids === null ? null : [...row.slot_ids] }));
+        for (const orgnr of finalRefusals) {
+          if (!rows.some((row) => row.orgnr === orgnr && row.status === 'failed')) {
+            throw new Error(`a final refusal of batch ${batch.batchId} names no failed row of it`);
+          }
+        }
+        const kept = rows.filter((row) => !finalRefusals.has(row.orgnr)).map(columns);
+        const replacing = rows.filter((row) => finalRefusals.has(row.orgnr)).map(columns);
+        for (let start = 0; start < kept.length; start += WRITE_CHUNK) {
           await tx`
-            insert into register.explanation ${tx(chunk as never)}
+            insert into register.explanation ${tx(kept.slice(start, start + WRITE_CHUNK) as never)}
             on conflict (orgnr, sample) do update set
               status = excluded.status, template = excluded.template, slot_ids = excluded.slot_ids,
               filing_year = excluded.filing_year, analysis_digest = excluded.analysis_digest,
               prompt_hash = excluded.prompt_hash, model_id = excluded.model_id, dataset = excluded.dataset,
               batch_id = excluded.batch_id, generated_at = excluded.generated_at
             where register.explanation.status = 'failed' or excluded.status = 'explained'`;
+        }
+        // A refusal at the last attempt: its failed row replaces an explained one, with no WHERE (decision 6).
+        for (let start = 0; start < replacing.length; start += WRITE_CHUNK) {
+          await tx`
+            insert into register.explanation ${tx(replacing.slice(start, start + WRITE_CHUNK) as never)}
+            on conflict (orgnr, sample) do update set
+              status = excluded.status, template = excluded.template, slot_ids = excluded.slot_ids,
+              filing_year = excluded.filing_year, analysis_digest = excluded.analysis_digest,
+              prompt_hash = excluded.prompt_hash, model_id = excluded.model_id, dataset = excluded.dataset,
+              batch_id = excluded.batch_id, generated_at = excluded.generated_at`;
         }
         const collected = await tx`
           update run.explain_batch set collected_at = ${batch.collectedAt}

@@ -26,6 +26,7 @@ import {
   PROMPT_FRAGMENTS,
   REQUEST_SETTINGS,
   SYSTEM_PROMPT,
+  openingOf,
   parseTemplate,
   promptHash,
   requestParams,
@@ -909,6 +910,16 @@ describe('the request and the template', () => {
     const fragments = Object.values(PROMPT_FRAGMENTS);
     expect(fragments).toHaveLength(3);
     expect(fragments.filter((fragment) => SKELETON.test(fragment))).toEqual([]);
+  });
+
+  // Story 5.5b, Spec Change Log 2026-12-03: a text with no profit gap opens with its first item's name, quoted from the
+  // fragments themselves, and the clause that named the missing profit gap is gone.
+  it("a text with no profit gap opens with the first item's name, as the fragments do", () => {
+    expect([openingOf(PROMPT_FRAGMENTS.capital), openingOf(PROMPT_FRAGMENTS.strength)]).toEqual(['Omløpshastigheten er', 'Totalkapitalrentabiliteten,']);
+    expect(SYSTEM_PROMPT).toContain(
+      `- If "profit_gaps_per_year" is empty, the text's first sentence is about the item you begin with and opens with that key figure's own name, as the capital-gap fragment below opens with «Omløpshastigheten er» and the strength fragment with «Totalkapitalrentabiliteten,». Write nothing before it: no sentence or clause about what the JSON holds or lacks, or about which item you begin with and why.`,
+    );
+    expect(SYSTEM_PROMPT).not.toMatch(/no profit gap/u);
   });
 
   // Story 5.5a, decision 3: the rank slot's text is the whole rank («det nest største kapitalgapet»), so nothing after it

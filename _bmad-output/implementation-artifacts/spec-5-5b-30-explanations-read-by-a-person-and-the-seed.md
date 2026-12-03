@@ -217,6 +217,8 @@ Not run: the "Committed seed", "Demo A's card" and "The note" rows, which belong
 
 ## Spec Change Log
 
+- **2026-12-03, Meinich (the capital sample misses decision 9's threshold):** the same 20 met theirs: run.step2 id 877 explained 19 of 19 sent at the first attempt (one of the 20 has nothing to explain), with no failure, 66 784 tokens in and 3 092 out (about $0,0041 at `PRICE_PER_MTOK`); `--plan --sample 20` (id 878) then counted the 19 `unchanged` with `withheld_by_checks` {}. The capital sample did not: id 880 sent 19, 7 and 4 over three attempts and ended with 17 explained, 1 unchanged (a company of the same 20) and 2 failed `causal_phrase`, 18 of 20 against at least 19 (117 718 tokens in, 12 630 out, about $0,0090). The review session read both refused texts in `.local/explain-refused/run-880.jsonl` (none of the labelled set): each opens by saying the company has no profit gap and that the text therefore begins with the capital gaps («Ingen driftsgap er registrert, så vi begynner med kapitalgapene», «Det finnes ingen driftsresultatgap, så vi begynner …»). The refusals are right. The full run waits.
+
 ## Review Triage Log
 
 Review pass 1 (2026-12-02), three layers over the diff from `f4df587`: Blind Hunter (BH), Edge Case Hunter (EC), Verification Gap (VG, no gap found). Each verdict was checked against the code by the orchestrating session. Widenings were counted over run 770's 4 367 stored templates and its 177 written refusals, totals only.
@@ -251,3 +253,5 @@ Review pass 1 (2026-12-02), three layers over the diff from `f4df587`: Blind Hun
 ## Verification
 
 **Commands:** AGENTS.md "Full verification", with the new step 7 order of decision 3.
+
+**An empty group with no reason** (`no_reason` 1 in `--plan --all`, id 883, and in ids 764 and 769–771): correct. `EmptyReason` is null when stage 1 finds no candidate, or when no AS is left after stage 2 (`src/engine/peers.ts`); the page then shows «Fant ingen …» with the widen action (`groupTooSmall`, `src/components/analysis/peer-list.tsx`). No change (Meinich, 2026-12-03).

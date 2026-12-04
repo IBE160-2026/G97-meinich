@@ -2773,7 +2773,7 @@ So that recommending phrasing the list missed is caught and added.
 
 **Given** recommending phrasing the list missed, or a finding in the `deferred-work.md` entries owned by Story 5.5b
 **When** it is found
-**Then** it is measured over every stored template before it is added to the phrase list file, the texts it hits are regenerated under the same prompt or withheld under Story 4.3a's rules, and the 30 texts pass the phrase test afterwards
+**Then** it is measured over every stored template before it is added to the phrase list file, the texts it hits are regenerated under the same prompt or withheld under Story 4.3a's rules, and the 30 texts pass the phrase test afterwards; when a finding hits most stored texts, the prompt is changed and the full run made again instead (Story 5.5b: the first reading's three findings hit 4 395 of 4 518 texts, Spec Change Log 2026-12-04, run.step2 id 901)
 
 **Given** the finished review
 **When** `pnpm seed:export` runs

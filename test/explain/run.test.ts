@@ -1157,7 +1157,8 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     await expect(runExplain(deps(store, () => model), ALL, oneSend.mul(MAX_ATTEMPTS - 1))).rejects.toBeInstanceOf(Refusal);
     expect(model.submitted).toEqual([]);
     expect(rows.size).toBe(0);
-    expect(runs[0]?.error).toMatch(/ceiling over all 3 attempts .* is above --max-usd/);
+    // The figures rounded up (Story 5.5b, run.step2 id 891), so the one printed, given back as --max-usd, passes.
+    expect(runs[0]?.error).toContain(`the ceiling over all 3 attempts ${up(oneSend.mul(MAX_ATTEMPTS))} (one send ${up(oneSend)}) is above --max-usd`);
     // At MAX_ATTEMPTS times it, the run goes ahead.
     const ok = fakeStore({ [GOOD]: explaining() });
     expect(await runExplain(deps(ok.store, () => storedResponses(RESPONSES)), ALL, oneSend.mul(MAX_ATTEMPTS))).toBe(0);

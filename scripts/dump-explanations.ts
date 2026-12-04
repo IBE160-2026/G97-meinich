@@ -1,8 +1,9 @@
 // `pnpm dump:explanations [--allow-fewer]` (issue #100): write
 // register.explanation to a new local dump, before `pnpm seed` truncates it.
 //
-// The rows cost a model run to make, and the committed seed holds none of
-// them until Story 5.5b. The format is scripts/explanation-dump-format.ts's:
+// The rows cost a model run to make. Since Story 5.5b the committed seed
+// holds the full run's rows; a sample run's rows, and full-run rows newer
+// than the seed, live only in the local database and a dump. The format is scripts/explanation-dump-format.ts's:
 // `.local/explanation-dumps/<UTC yyyymmddThhmmssZ>/` with explanation.csv and
 // manifest.json. `pnpm restore:explanations` puts a dump back.
 //

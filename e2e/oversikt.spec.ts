@@ -304,7 +304,13 @@ test.describe('the rest of Oversikt (Story 3.4)', () => {
     outsideDemoData();
     await page.goto(`/analyse/${S.orgnr}/oversikt`);
     const explanation = card(page, 'card-explanation');
-    await expect(explanation).toHaveAttribute('data-state', /.+/);
+    // The state the company's seeded row gives: an explained row is shown (the seed load checked it), a failed one
+    // withheld, none `none`.
+    const rows = csv('explanation.csv').filter((row) => row.orgnr === S.orgnr && row.sample === 'f');
+    expect(rows.length).toBeLessThanOrEqual(1);
+    const status = rows[0]?.status ?? 'none';
+    const expected = status === 'explained' ? 'shown' : status === 'failed' ? 'withheld' : 'none';
+    await expect(explanation).toHaveAttribute('data-state', expected);
     const note = explanation.locator('[data-card="note"]');
     await expect(note).toHaveCount(1);
     await expect(note).toHaveText(nb['keyFigures.notInDataset.state']);
@@ -582,6 +588,25 @@ test.describe('the explanation card with a stored text (Stories 4.4 and 5.5b)', 
       expect(Math.abs(box.x - hero.x)).toBeLessThan(1);
       expect(Math.abs(box.x + box.width - (plot.x + plot.width))).toBeLessThan(1);
     }).toPass();
+  });
+
+  // Review round 2 (Verification Gap): the no-text sentence on a real page. A company whose seeded row is failed, the
+  // first by orgnr outside the labelled set: its card is withheld (the figure test's `not_explained`) and reads the
+  // no-text sentence, with no ✦ and no text.
+  test('a company whose seeded row failed: the no-text sentence', async ({ page }) => {
+    const labelled = new Set(
+      (JSON.parse(readFileSync(path.join(root, 'analysis/labelled-set/document-run.json'), 'utf8')) as { orgnr: string }[]).map((entry) => entry.orgnr),
+    );
+    const failed = csv('explanation.csv')
+      .filter((row) => row.sample === 'f' && row.status === 'failed' && !labelled.has(row.orgnr ?? ''))
+      .map((row) => row.orgnr ?? '')
+      .sort();
+    expect(failed).not.toHaveLength(0);
+    await page.goto(`/analyse/${failed[0]}/oversikt`);
+    await expect(card(page)).toHaveAttribute('data-state', 'withheld');
+    await expect(card(page).locator('[data-card="empty"]')).toHaveText(nb['explanation.card.noText']);
+    await expect(card(page).getByTestId('explanation-text')).toHaveCount(0);
+    await expect(card(page).getByTestId('ai-mark')).toHaveCount(0);
   });
 
   // Decision 8: the state follows the company it reads: demo A's default text is shown, so an adjusted group gives the

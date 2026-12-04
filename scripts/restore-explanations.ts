@@ -163,7 +163,7 @@ export async function restoreExplanations(args: readonly string[], deps: Restore
         return 1;
       }
       if (codeOf(error) === '23505') {
-        err(`restore: rolled back, nothing restored: a row of ${relative} is already stored with other values. Run \`pnpm seed\` first, then restore.`);
+        err(`restore: rolled back, nothing restored: a row of ${relative} is already stored with other values. Run \`pnpm seed\` first, then restore; a full-run row newer than the seed cannot be restored over it (export it with \`pnpm seed:export\` instead).`);
         return 1;
       }
       if (error instanceof DigestMismatch) {

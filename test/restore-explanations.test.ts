@@ -276,7 +276,7 @@ describe('restore, the transaction', () => {
     const f = fake({ restoreError: Object.assign(new Error('duplicate key value violates unique constraint "explanation_pkey"'), { code: '23505' }) });
     expect(await restoreExplanations([], f.deps)).toBe(1);
     expect(f.err).toEqual([
-      `restore: rolled back, nothing restored: a row of ${path.join(DUMP_ROOT, '20261201T000000Z')} is already stored with other values. Run \`pnpm seed\` first, then restore.`,
+      `restore: rolled back, nothing restored: a row of ${path.join(DUMP_ROOT, '20261201T000000Z')} is already stored with other values. Run \`pnpm seed\` first, then restore; a full-run row newer than the seed cannot be restored over it (export it with \`pnpm seed:export\` instead).`,
     ]);
     expect(f.events).toContain('end');
   });

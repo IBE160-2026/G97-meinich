@@ -78,9 +78,9 @@ export const SEED_TABLES: readonly SeedTable[] = [
   },
   // Story 2.6: batch step 2's classifications, never a sample run's.
   { name: 'classification', primaryKey: [{ name: 'orgnr', text: true }] },
-  // Story 4.1: batch step 2's explanations. Header only until Story 5.5
-  // commits them, after Story 4.3's guarded full run (seed-export.ts
-  // writes `WHERE false`). Keyed (orgnr, sample) since Story 4.3b.
+  // Story 4.1: batch step 2's explanations. The full run's rows since
+  // Story 5.5b's seed commit (header only before it; seed-export.ts's
+  // EXPLANATIONS_IN_SEED). Keyed (orgnr, sample) since Story 4.3b.
   {
     name: 'explanation',
     primaryKey: [

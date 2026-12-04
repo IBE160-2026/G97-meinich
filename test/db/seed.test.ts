@@ -765,14 +765,25 @@ describe('the explanation export', () => {
     return { header, rows };
   };
 
+  // Run 901's full run (run.step2 id 901): 4 541 explained and 32 failed, one row per company sent, the labelled set's
+  // 845 among them (decision 4). Counts only: the test names no orgnr.
   it('the committed seed holds every full-run row and no sample row', () => {
     const { header, rows } = committed();
     const sampleAt = header.indexOf('sample');
     const statusAt = header.indexOf('status');
-    expect([sampleAt, statusAt].every((at) => at >= 0)).toBe(true);
-    expect(rows).not.toHaveLength(0);
+    const orgnrAt = header.indexOf('orgnr');
+    expect([sampleAt, statusAt, orgnrAt].every((at) => at >= 0)).toBe(true);
     expect(rows.filter((row) => row[sampleAt] !== 'f')).toEqual([]);
-    expect([...new Set(rows.map((row) => row[statusAt]))].sort()).toEqual(['explained', 'failed']);
+    expect(rows.filter((row) => row[statusAt] === 'explained')).toHaveLength(4541);
+    expect(rows.filter((row) => row[statusAt] === 'failed')).toHaveLength(32);
+    expect(rows).toHaveLength(4573);
+    expect(new Set(rows.map((row) => row[orgnrAt])).size).toBe(4573);
+    const labelled = (JSON.parse(readFileSync(path.join(root, 'analysis/labelled-set/document-run.json'), 'utf8')) as { orgnr: string }[]).map(
+      (entry) => entry.orgnr,
+    );
+    expect(labelled).toHaveLength(845);
+    const seeded = new Set(rows.map((row) => row[orgnrAt]));
+    expect(labelled.filter((orgnr) => !seeded.has(orgnr))).toHaveLength(0);
   });
 
   // The database as `pnpm seed` left it: every committed row is stored, so none was withheld (a withheld row is
@@ -817,6 +828,9 @@ describe('the explanation export', () => {
       const [, ...all] = parseCsv((await copyTable(tx, explanationTable, { open: true }, [], [])).toString('utf8'));
       // A local database may hold other rows; only these four are this test's.
       exported = all.filter((fields) => ours.has(fields[0] ?? ''));
+      // With `explanations` false the export writes `WHERE false`, the committed file's form before Story 5.5b.
+      const [, ...none] = parseCsv((await copyTable(tx, explanationTable, { open: true }, [], [], false)).toString('utf8'));
+      expect(none).toEqual([]);
     });
     expect(exported.map((fields) => [fields[0], fields[1], fields[9]])).toEqual([
       ['000000033', 'explained', 'f'],

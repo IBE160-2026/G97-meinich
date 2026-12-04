@@ -15,9 +15,9 @@
 //   company in the committed seed was before Story 5.4 committed the demo
 //   pools' document rows. Since Story 4.4 its subject also has one
 //   hand-written explanation row (SYNTHETIC_EXPLANATION), whose digest is the
-//   default analysis `pnpm explain` computes on the committed rows: no
-//   company in the committed seed has a stored explanation (the export
-//   writes none until Story 5.5).
+//   default analysis `pnpm explain` computes on the committed rows (since
+//   Story 5.5b the committed seed holds the full run's texts too; the
+//   synthetic subject is no seed company, so its row is this one).
 //
 // They are the e2e fixtures that commit rows: the production server reads
 // only committed data, so a rolled-back transaction would show it nothing.

@@ -16,12 +16,12 @@ Routine work that went as expected is not logged.
 
 | Tag | Entries |
 |---|---|
-| auth | 47 |
-| money | 40 |
+| auth | 48 |
+| money | 41 |
 | parsing | 22 |
-| llm-boundary | 15 |
+| llm-boundary | 16 |
 | scope | 18 |
-| docs | 37 |
+| docs | 38 |
 
 ## Entry template
 
@@ -1346,3 +1346,19 @@ Each fails with its rule removed (session file, "R14").
 6. **The labelled set and the key.** `CENTRAL` was measured from the results endpoint, which returns texts of labelled-set companies; only token totals per payload kind were kept, and the key was never printed.
 **Caught by:** the checkpoint counts over every default analysis (spec Decisions); each guard removed once with its test failing (spec Implementation Notes); the three-layer review (spec Review Triage Log, P1–P8, D1–D2, R1–R10).
 **Outcome:** commits from `7540df7` on `story/5.5a-explanation-input`; the runs follow, each after its `--plan` and Meinich's yes.
+
+### 2026-12-04 — Story 5.5b: 30 explanations read by a person, the seed, and a premise the measurement refuted
+**Tags:** llm-boundary, money, auth, docs
+**Tool:** Claude Code (Opus 5.5): the BMAD session, with a four-layer review in subagents (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor) and the separate review session's prompts
+**Asked:** Make the paid model runs after Meinich's yes to each ceiling, have Meinich read 30 drawn texts, turn what the reading finds into deterministic checks, then commit the full run's texts to the seed so a fresh clone shows them without a key (`epics.md` Story 5.5b; spec decisions 1–9).
+**Got:** two full runs (run.step2 ids 892 and 901, about $1,13 and $1,12); three new phrase-test reasons from the first reading and three rewritten prompt fragments; a second reading with no finding; run 901's 4 573 full-run rows (4 541 explained, 32 failed, no `sample` row) in `seed/demo/explanation.csv`, each checked by `pnpm seed` against the analysis it computes.
+**Problem:** what could go wrong, and what was done:
+1. **A text that reads wrong but passes every check (llm-boundary).** Meinich's first reading found three forms in 4 395 of 4 518 texts: a value between two commas, «på grensen for beste fjerdedel» and a placement without what it is among. Each became a reason in `src/explanation/phrase-test.ts`, so a stricter test and never a weaker one (test/explanation/phrase-known-bad.test.ts "rejects all 48 known-bad texts, each for its own reason, and each passes the figure test"; test/explanation/phrase-test.test.ts "value_between_commas: the own value after a name", "on_the_boundary: «på grensen for beste fjerdedel», any case and whitespace", "placement_without_count: no count"). The prompt's fragments were rewritten to pass them (test/explain/run.test.ts "each fragment of the prompt passes both tests", "no fragment holds the run-237 skeleton").
+2. **A rule that could not be met.** The review session's first form of the placement rule asked every placement to be followed by «av {{antall}}», which a text can write once (`slot_used_twice`): 1 278 of the 1 287 texts it hit would have been refused every attempt. The BMAD session found it by measuring the rule before changing code; Meinich chose «av {{antall}}» for the first placement and «av de sammenlignbare selskapene» for later ones (test/explanation/phrase-test.test.ts "placement_without_count: «av de andre»").
+3. **A ceiling that refused its own figure (money).** `--plan` printed $17,3080, Meinich said yes, and the run refused before sending, because the plan rounded to the nearest and the check compared the exact ceiling (run.step2 id 891). The printed ceiling now rounds up (test/explain/run.test.ts "a ceiling between two four-decimal figures prints as the upper, and the printed figure passes the check", "refuses when the ceiling over all attempts is above --max-usd"); `promptHash` is unchanged.
+4. **Texts in every clone (data access).** The seed now carries model text to every reader. `pnpm seed` inserts an explained row only when the figure test and the phrase test pass it against the analysis computed from the rows just loaded, and refuses a `sample` row (test/db/seed.test.ts "the committed seed holds every full-run row and no sample row", "every committed explanation loads with no row withheld", whose guard removal gives `expected [ …(4572) ] to deeply equal [ …(4573) ]`; test/db/seed-explanations.test.ts "a sample row refuses the load"). The page shows the seeded text, and the no-text sentence for a failed row (e2e/oversikt.spec.ts "demo A's card shows its stored text, each number a link", "a company whose seeded row failed: the no-text sentence"). The labelled set's texts are in the seed by decision 4; every output names totals only for it.
+5. **A restore that rolled back on the seed's own rows.** Once the seed holds rows, `pnpm restore:explanations` met their keys; it now skips a row identical to the stored one and still rolls back on a differing key (test/db/restore-explanations.test.ts "a row identical to the stored one is skipped", "a stored key with another row still fails with 23505").
+6. **A premise in a prompt that the code did not bear out.** The review session ordered the seed loader to read the candidates once per industry and year, from the reading that it read them once per row. Measured before changing anything: `candidatesOf` in `scripts/explain-compute.ts` already keeps one read per client and per industry and year (4 reads, 0,8 s of about 175 s); the time is `defaultAnalysis` (138,3 s) and `loadSubject` (32,4 s). Meinich chose to keep CI's timeout at 30 minutes and pin the read with a test instead (test/db/explanation.test.ts "reads the candidates once per industry and year when several subjects go through the same client"; with the map removed: `expected 40 to be less than 40`); the engine work went to Story 5.7.
+7. **Does the model earn its place?** Meinich's judgment after the reading (review triage 2-D1): the texts add little a fixed template would not; 2 876 of 4 541 stored templates hold the whole profit fragment word for word. A finding for «rules before model», recorded as the PRD's open question 28; no test, since it is a judgment, not a check.
+**Caught by:** Meinich's two readings; measuring each rule over the stored templates before adding it; the run refusing its own ceiling; the four-layer review round 2 (spec Review Triage Log, 2-P1–2-P12, 2-D1, 2-R1–2-R15); the BMAD session's measurement of the seed load.
+**Outcome:** commits from `2e577bd` on `story/5.5b-explanation-review`; triage in the spec; session file `docs/ai-sessions/2026-12-02-story-5-5b-explanation-review.md`.

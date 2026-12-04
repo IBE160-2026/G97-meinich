@@ -243,15 +243,15 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await action(page, next).click();
     await expect(page.getByTestId('too-small-block')).toContainText(fill('peers.tooSmall', { n: formatCount(9) }));
     await expect(headerCount(page)).toHaveText(fill('analysis.peerCount', { n: formatCount(9) }));
-    await page.getByRole('link', { name: nb['tabs.nokkeltall'] }).click();
+    await page.getByRole('link', { name: nb['tabs.nokkeltall'], exact: true }).click();
     await expect(page.getByText(belowFloor).first()).toBeVisible();
 
-    await page.getByRole('link', { name: nb['tabs.peers'] }).click();
+    await page.getByRole('link', { name: nb['tabs.peers'], exact: true }).click();
     await action(page, next).click();
     await expect(page.getByTestId('too-small-block')).toHaveCount(0);
     await expect(peerCount(page)).toHaveText(count(10));
-    await page.getByRole('link', { name: nb['tabs.nokkeltall'] }).click();
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(nb['tabs.nokkeltall']);
+    await page.getByRole('link', { name: nb['tabs.nokkeltall'], exact: true }).click();
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(nb['analysis.question.nokkeltall']);
     await expect(page.getByText(belowFloor)).toHaveCount(0);
   });
 
@@ -377,13 +377,13 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
 
     // Another page clears the alert: a tab change.
     await page.unrouteAll();
-    await page.getByRole('link', { name: nb['tabs.nokkeltall'] }).click();
+    await page.getByRole('link', { name: nb['tabs.nokkeltall'], exact: true }).click();
     await expect.poll(() => shown(page)).toBe(`/analyse/${A.orgnr ?? ''}/nokkeltall`);
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(nb['tabs.nokkeltall']);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(nb['analysis.question.nokkeltall']);
     await expect(page.getByTestId('peer-change-alert')).toHaveText('');
 
     // The next change succeeds.
-    await page.getByRole('link', { name: nb['tabs.peers'] }).click();
+    await page.getByRole('link', { name: nb['tabs.peers'], exact: true }).click();
     await expect(page.getByTestId('size-band')).toBeVisible();
     await action(page, peer).click();
     await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${peer}`);
@@ -433,7 +433,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
       },
     );
     const tab = `/analyse/${A.orgnr ?? ''}/nokkeltall`;
-    await page.getByRole('link', { name: nb['tabs.nokkeltall'] }).click();
+    await page.getByRole('link', { name: nb['tabs.nokkeltall'], exact: true }).click();
     await expect(page.locator('main [role="alert"]')).toHaveText(nb['search.failed']);
     const entries = await historyLength(page);
     // Long enough for a Back the boundary would have sent.

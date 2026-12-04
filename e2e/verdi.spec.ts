@@ -282,7 +282,7 @@ test.describe('Verdi (Story 3.5)', () => {
     await companyShown(page, navn);
     await expect(page.getByTestId('hero-amount')).toHaveText(oracle.full);
     await tabs(page).getByRole('link', { name: nb['tabs.verdi'] }).click();
-    await expect(page.getByRole('heading', { level: 2, name: nb['tabs.verdi'] })).toBeFocused();
+    await expect(page.getByRole('heading', { level: 2, name: nb['analysis.question.verdi'], exact: true })).toBeFocused();
     await page.goto(`/analyse/${orgnr}/verdi?multippel=6.5`);
     await companyShown(page, navn);
     await step(page, 'median').click();
@@ -317,7 +317,7 @@ test.describe('Verdi (Story 3.5)', () => {
     }
     await rendered(page).getByTestId('top-note').getByRole('link').click();
     await expect(page).toHaveURL(new RegExp(`/analyse/${orgnr}/verdi\\?band=1$`));
-    await expect(page.getByRole('heading', { level: 2, name: nb['tabs.verdi'] })).toBeFocused();
+    await expect(page.getByRole('heading', { level: 2, name: nb['analysis.question.verdi'], exact: true })).toBeFocused();
   });
 
   test('the HTML and the RSC payload of Verdi carry exactly the wire set', async ({ request }) => {
@@ -634,7 +634,7 @@ test.describe('EV/EBIT (Story 3.6)', () => {
     await expect.poll(() => new URL(page.url()).search).toBe(`?ekskl=${peer}&multippel=6.5`);
     await tabs(page).getByRole('link', { name: nb['tabs.verdi'] }).click();
     await expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).search).toBe(`/analyse/${orgnr}/verdi?ekskl=${peer}&multippel=6.5`);
-    await expect(page.getByRole('heading', { level: 2, name: nb['tabs.verdi'] })).toBeFocused();
+    await expect(page.getByRole('heading', { level: 2, name: nb['analysis.question.verdi'], exact: true })).toBeFocused();
     await expect(evField(page)).toHaveValue('6,5');
     await expect(ev(page, 'value')).toHaveText(/kr$/);
     await expect(ev(page, 'product')).toHaveCount(1);

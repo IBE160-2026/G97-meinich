@@ -106,7 +106,7 @@ describe('covered company with a filing', () => {
 
   it.each([
     ['oversikt', 'Oversikt'],
-    ['peers', 'Peers'],
+    ['peers', 'Sammenlignbare'],
     ['nokkeltall', 'Nøkkeltall og gap'],
   ] as const)('renders the %s tab with its title', (fane, label) => {
     expect(view(covered, { orgnr: COVERED, fane })).toEqual({
@@ -152,7 +152,7 @@ describe('covered company with a filing', () => {
   it('titles a company without a name by its orgnr in groups of three', () => {
     // Grouped with U+00A0, as formatOrgnr writes it.
     expect(view({ ...covered, navn: null }, { orgnr: COVERED, fane: 'peers' }).title).toBe(
-      '813 235 552 – Peers – Peerless',
+      '813 235 552 – Sammenlignbare – Peerless',
     );
     expect(displayName({ orgnr: COVERED, navn: null })).toBe('813 235 552');
   });

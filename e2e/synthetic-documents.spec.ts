@@ -219,7 +219,7 @@ test('excluding one peer puts the document rows below the floor', async ({ page 
   await action.click();
   await expect.poll(() => new URL(page.url()).search).toBe(`?ekskl=${peer.orgnr}`);
   await page.getByRole('link', { name: nb['tabs.nokkeltall'] }).click();
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(nb['tabs.nokkeltall']);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(nb['analysis.question.nokkeltall']);
   for (const [key] of ROWS) {
     await expect(cell(page, key, 'merged'), key).toHaveText('For få sammenlignbare (9 av 10)');
     await expect(desktopRow(page, key).locator('th'), key).toContainText('9 sammenlignbare brukt');

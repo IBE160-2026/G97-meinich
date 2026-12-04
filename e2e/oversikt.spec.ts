@@ -23,6 +23,7 @@ import {
   noSidewaysScroll,
   nonCalendar,
   notice,
+  panelHeading,
   rendered,
   root,
   OUTSIDE,
@@ -144,7 +145,7 @@ test.describe('the Oversikt hero (Story 1.9)', () => {
       await expect(heroAmount(page)).toBeVisible();
       await noSidewaysScroll(page);
       await expect(async () => {
-        const heading = await page.getByRole('heading', { level: 2, name: nb['tabs.oversikt'] }).boundingBox();
+        const heading = await panelHeading(page, 'oversikt', A.navn ?? '').boundingBox();
         const card = await hero(page).boundingBox();
         const amount = await heroAmount(page).boundingBox();
         if (heading === null || card === null || amount === null) throw new Error('hero not rendered');

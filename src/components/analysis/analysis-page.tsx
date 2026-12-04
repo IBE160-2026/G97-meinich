@@ -310,7 +310,7 @@ function Covered({
       <TabLinks active={view.fane} />
       <section aria-labelledby={PANEL_HEADING_ID} className="px-gutter-phone pt-6 md:px-gutter-desktop md:pt-8">
         <h2 id={PANEL_HEADING_ID} tabIndex={-1} className="m-0 text-xl">
-          {t(`tabs.${view.fane}`)}
+          {t(`analysis.question.${view.fane}`, { selskap: displayName(subject) })}
         </h2>
         <PeerChangeAlert />
         <PendingBody>

@@ -1,7 +1,8 @@
 // The analysis tabs (FR-62; EXPERIENCE.md "Tabs"): links, not ARIA tabs,
 // one per open tab, each to its own path with every other URL setting kept,
 // aria-current="page" on the active one. Four since Story 3.5: Oversikt,
-// Peers, Nøkkeltall og gap, Verdi. They wrap at phone width, never scroll.
+// Sammenlignbare (the segment `peers`, labelled «Peers» until Story 5.8),
+// Nøkkeltall og gap, Verdi. They wrap at phone width, never scroll.
 // Each is an AnalysisLink, so a share chosen on Verdi is kept (Story 3.5),
 // and none prefetches (Story 2.8): every peer-group change renders a new
 // URL, and prefetching the other tabs would make each change cost several
@@ -21,7 +22,6 @@ export function TabLinks({ active }: { readonly active: OpenFane }) {
               <AnalysisLink
                 target={{ fane }}
                 aria-current={current ? 'page' : undefined}
-                lang={fane === 'peers' ? 'en' : undefined}
                 className={`inline-flex min-h-11 items-center px-[7px] py-2 text-[13px] leading-[1.2] no-underline md:px-3 md:text-[14px] ${
                   current ? 'font-semibold text-navy-900 shadow-[inset_0_-2px_0_var(--color-navy-700)]' : 'text-slate'
                 }`}

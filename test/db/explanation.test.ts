@@ -17,6 +17,7 @@ import { apiOnlySubject, seedInput } from '../explain/seed-analysis.ts';
 import { defaultAnalysis } from '../../src/analysis/explanation-payload.ts';
 import { checksRefusal } from '../../scripts/explain/plan.ts';
 import { MINIMAL } from '../explanation/phrase-fixture.ts';
+import { CANDIDATES_SQL } from '../../src/server/analysis.ts';
 import { narrow } from '../narrow.ts';
 import { root, setting, supabaseDbUrl } from './db-env.ts';
 
@@ -516,5 +517,42 @@ describe('the same choice as the page', () => {
     const named = analysis.payload.capital_gaps_one_off.map((item) => item.name);
     expect(named.slice(0, 1)).toEqual(head);
     expect(named.filter((name) => order.includes(name))).toEqual(order);
+  });
+});
+
+// Story 5.5b, the seed time: `pnpm seed` checks each of its rows through `subjectAnalysis` on one transaction, and
+// `pnpm explain` each subject on the reader. Both read the candidates once per industry and year on that client
+// (`candidatesOf`'s map in scripts/explain-compute.ts), not once per row: with the map removed, every subject reads
+// them again. The subjects are the seed's first 40 full-run explained rows in byte order; only their industry and year
+// are compared, never an orgnr.
+describe('the candidate read', () => {
+  it('reads the candidates once per industry and year when several subjects go through the same client', async () => {
+    const reads: string[] = [];
+    const counted = postgres(readerUrl, {
+      max: 1,
+      onnotice: () => {},
+      debug: (_connection, query, parameters) => {
+        if (query === CANDIDATES_SQL) reads.push(`${String(parameters[1])}/${String(parameters[2])}`);
+      },
+    });
+    try {
+      await counted.begin(async (tx) => {
+        const rows = await tx<{ orgnr: string }[]>`
+          select orgnr from register.explanation
+           where not sample and status = 'explained'
+           order by orgnr collate "C" limit 40`;
+        expect(rows).toHaveLength(40);
+        for (const { orgnr } of rows) narrow(await compute.subjectAnalysis(orgnr, tx), 'analysis', orgnr);
+        expect(reads).not.toHaveLength(0);
+        expect(reads.length).toBeLessThan(rows.length);
+        expect(new Set(reads).size).toBe(reads.length);
+        // The same subjects again on the same client read nothing more.
+        const first = [...reads];
+        for (const { orgnr } of rows) await compute.subjectAnalysis(orgnr, tx);
+        expect(reads).toEqual(first);
+      });
+    } finally {
+      await counted.end();
+    }
   });
 });

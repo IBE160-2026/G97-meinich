@@ -6890,6 +6890,543 @@ The model is no longer sent the missing-document note: the card places it itself
 - CI green on `c7e11f7` (run 46962779241), on its re-run: the first attempt was cancelled at the job's 20-minute limit while installing Playwright.
 - The review session's review with seven line comments, one asking for a change before merge: https://github.com/IBE160-2026/G97-meinich/pull/103#pullrequestreview-6158958271. Its triage went into the spec after the merge.
 
+## Story 5.5b: 30 explanations read by a person, and the seed (#104, PR #106)
+
+Every `Fra meg:` prompt below was drafted by the review session and pasted by the human, who made the decisions in it, gave every yes to a ceiling and read the 30 texts twice. The BMAD session's transcript was compacted twice during the story (2026-12-02 23:18 and 2026-12-04 10:51); those summaries are not prompts. Four prompts hold errors of the review session's, each found by the BMAD session: the 18:25 prompt corrects the count of 52 in the 18:11 prompt, which named only two of the four opening forms behind it; the 07:09 prompt's rule c asked for «av {{antall}}» after every placement, which `slot_used_twice` forbids; the 07:45 prompt expected most of run 892's rows under `withheld_by_checks`, which counts only rows under the same prompt; and the 10:54 prompt's premise, that the seed loader reads the candidates again for each row, missed the cache in `candidatesOf`.
+
+### Prompts to the BMAD session
+
+**2026-12-02 21:10**: the prompt that opened the story.
+```
+Fra meg:
+
+/bmad-build Story 5.5b: «30 explanations read by a person, and the seed» (epics.md, Story 5.5b, linje 2751–2783). Opprett et issue som navngir storyen og FR-52, FR-54 og FR-73. Lag branchen story/5.5b-explanation-review fra origin/main (b1c3f9c).
+
+Stopp ved sjekkpunktet før du endrer kode, kaller modellen eller endrer data. Les tallene og påstandene nedenfor selv, og si fra hvis noe ikke stemmer. Kildene står ved hvert punkt.
+
+(a) Utsatt arbeid. deferred-work.md har 12 åpne oppføringer med «owner: Story 5.5b», på linje 287, 391, 396, 410, 415, 426, 519, 524, 529, 542, 547 og 552 (talt med grep). Søk også etter «5.5b» og «Story 5.5» ellers i fila.
+   For hver oppføring: si hva du foreslår, og klass forslaget som prompt-endring, frasetest-endring, seed/loader-endring, e2e-endring eller bare lesing. Tell det som rammes, med bare totaler.
+
+(b) Først: profilfragmentet (linje 547; 5.5a-specen, Spec Change Log 2026-12-02 og triage P1).
+   - PROMPT_FRAGMENTS.profit i scripts/explain/request.ts:51 gir «ligger {{driftsmargin.retning}} med {{driftsmargin.egen}}». Det leses som avstanden til medianen.
+   - Review-sesjonen talte i register.explanation (status = 'explained', not sample): 3 052 av 4 367 maler har mønsteret for driftsmargin, og 4 til for et annet nøkkeltall. Dumpen .local/explanation-dumps/20261201T202112Z fra 4.3b har 0. Tell på nytt.
+   - Foreslå:
+     - et nytt fragment;
+     - en ny grunn i frasetesten med known-bad- og known-good-tilfeller;
+     - hvor mange lagrede maler grunnen treffer.
+   - Testen «no fragment holds the run-237 skeleton» må fortsatt bestå.
+
+(c) Før den nye kjøringen. Alt som endrer prompten eller R14 må inn før den, fordi en endring etterpå krever en ny kjøring (lærdommen fra 5.5a).
+   - Mål hver kandidatregel fra oppføringene til lesingen over de 4 367 malene fra run 770, som totaler:
+     - linje 415: «Driftsmarginen ville øke driftsresultatet»;
+     - linje 426: «høyere/lavere enn grensen», «når ikke grensen» og fravær;
+     - linje 524: R4 «, blant selskapene» og R8 «ettårig/enårig»;
+     - linje 552: kopier av fragmentene, absence_claim (17 → 77 blant avvisningene på siste forsøk) og «samlet» (12 maler).
+   - Foreslå hvilke som blir frasetestregler eller endringer i prompten før kjøringen, og hvilke som venter på lesingen.
+   - Det de 30 tekstene avslører etterpå, kan bare bli frasetestregler, med regenerering under samme prompt eller tilbakeholdelse, slik akseptkriteriet sier.
+
+(d) Blindingen. Spørsmålet er mitt å avgjøre; legg det frem med tallene.
+   - Alle de 845 selskapene i analysis/labelled-set/document-run.json har en rad i register.explanation: 816 explained og 29 failed. Review-sesjonen talte mot fila, bare totaler.
+   - Promptene våre har sagt «ingen tekst for de 845 i noen committet fil». Regelen i AGENTS.md gjelder bare fingerprint-resultater, og 5.4 publiserte klassifiseringene til 352 av dem (spec-5-4, linje 234).
+   - Hvis seeden skal ta med tekstene deres, må regelen i promptene endres. Hvis ikke, må eksporten utelate dem med en talt grunn, og akseptkriteriet «every 62.100 default group has one … or a counted reason» må dekke det.
+   - Si hva hvert valg betyr for eksporten, lasteren, testene og hva sensor ser for disse selskapene.
+   - Foreslå også om de 30 tekstene skal trekkes utenfor settet, som --sample gjør.
+
+(e) Kjøringene, hver med eget --plan og mitt ja til taket før modellen nås:
+   1. To bekreftelsesprøver med den endelige prompten, som i 5.5a: de samme 20 (minst 18 av 19) og kapitalprøven (minst 19 av 20), talt fra run.step2.
+   2. Hele kjøringen: pnpm explain --all, etter mitt ja til taket fra --plan --all.
+   Til sammenligning kostet run 770 $1,2390 mot et tak på $17,2151.
+   Etter kjøringen: --plan --all skal vise unchanged lik explained, withheld_by_checks {} og failed_unchanged lik failed. Tell også mønsteret fra (b) og skjelettandelen.
+
+(f) Lesingen av de 30:
+   - Trekningen gjøres med frøet registrert, og jeg leser tekstene.
+   - Vis dem fylt med verdiene slik siden viser dem, uten orgnr. Leveres som en fil under .local/, som er gitignored.
+   - Resultatet føres i docs/ai-sessions/ etter akseptkriteriet.
+
+(g) Seeden:
+   - seed:export løfter WHERE false og skriver aldri en sample-rad.
+   - Lasteren:
+     - avviser en sample-rad (linje 410);
+     - bruker namesSomething (linje 519);
+     - dekker de to gapene på linje 396;
+     - måler tiden pnpm seed bruker (linje 391).
+   - Restore og e2e:
+     - restore:explanations og 23505 (linje 529);
+     - e2e-testene som antar en tom tabell (linje 542).
+   - CI:
+     - jobben har timeout-minutes: 20 (.github/workflows/ci.yml:18);
+     - PR #103 sin første kjøring stoppet på grensen, og den nye kjøringen tok 13 min;
+     - si hva seeden med forklaringer legger til, og om grensen må endres;
+     - seed/demo/explanation.csv har i dag bare header (117 byte).
+   - Foreslå om failed-rader eksporteres.
+
+(h) Radene vi har:
+   - register.explanation har 4 367 explained og 206 failed med sample = false, og 37 og 2 med sample = true.
+   - Den nyeste dumpen er .local/explanation-dumps/20261202T200536Z (4 612 rader, total md5 4baa5fb48ac70d9080798466b5a57fa8).
+   - Kjør pnpm dump:explanations før noe som skriver til tabellen, og ta en ny dump etter hele kjøringen.
+
+Regler:
+- Modellkall bare etter mitt ja til hvert tak som --plan skriver ut. API-nøkkelen ligger bare i .env og skal aldri skrives ut, committes eller logges.
+- Ingen rader slettes eller endres utenom pnpm seed, restore:documents, restore:explanations og pnpm explain sine egne skrivinger. Spør meg før noe annet. Ta regelen med i alle prompter til subagenter.
+- Blinding, inntil jeg har avgjort (d): ingen tekst, klassifisering eller orgnr for de 845 i terminalen, specen, PR-en, AI-loggen eller noen committet fil. Bare totaler. Demo A (922425620) og B (912159329) er ikke med i settet.
+- Hver rad i I/O-matrisen navngir testen som feiler når vernet fjernes. Rapporten viser hvert vern fjernet og testen som feilet, i specens Implementation Notes.
+- Endres FR-52, FR-54, FR-73, AD-7, AD-13 eller AD-16, endres PRD-en, det tekniske notatet og epics.md i samme PR, med en (change)-linje i .memlog.md.
+- Payload-vekst etter gzip per fane mot main, hvis src/components, src/app eller nb.json endres.
+- Full verifisering i rekkefølgen i AGENTS.md, med e2e i forgrunnen og ett prosjekt om gangen.
+- Commit i logiske steg. Ikke push før jeg sier fra. Lokal main har loggcommits som ikke skal pushes, så branchen lages fra origin/main.
+```
+*Changed:* issue #104, the branch `story/5.5b-explanation-review` from `b1c3f9c`, and the draft spec with the twelve owned `deferred-work.md` entries and nine questions, stopped at checkpoint 1; question 3 found that run 770 was made after `restore:documents`, on document rows of 837 companies the seed does not hold.
+
+**21:19**: the answers at checkpoint 1.
+```
+Fra meg: Svar på sjekkpunkt 1 for 5.5b. Specen holdes samlet.
+
+Review-sesjonen sjekket spørsmål 3: register.document har 2 785 rader for 1 168 selskaper lokalt, mot 331 selskaper i seed/demo/document.csv. De 837 ekstra kom fra restore:documents i steg 7 i 5.5a, før run 770.
+
+1. Profilfragmentet: som foreslått, og value_after_direction som foreslått.
+   - Det nye fragmentet ligner skjelettet fra run 237 («er {{x.egen}}, den ligger {{x.retning}} og er bedre enn»). Tell også den formen i skjelettandelen etter hver kjøring, som totaler.
+   - Testen «no fragment holds the run-237 skeleton» skal fortsatt bestå.
+2. Før kjøringen: som foreslått. compares_with_boundary får «høyere/lavere enn grensen», med egne known-bad-tilfeller. Det andre venter på lesingen, og absence_claim-regelen i prompten står.
+3. Kjøringene: ja, i databasen slik pnpm seed etterlater den, uten restore:documents. To tillegg:
+   - Et vern: en ekte pnpm explain-kjøring (ikke --plan) nektes når register.document har rader for selskaper som seeden ikke har. Feilmeldingen sier hvorfor og ber om pnpm seed først. Foreslå hva den skal sammenligne med (manifestet eller seed/demo/document.csv), og lag en test.
+   - AGENTS.md steg 7: når seeden har forklaringer, vil --plan --all etter restore:documents holde tilbake opptil 4 481 tekster som digest_mismatch. Foreslå ny rekkefølge eller nytt forventet resultat for steg 7, og hva den lokale visningen viser etter restore:documents.
+4. Blindingen: A. Eksporten skriver også tekstene til de 845. Regelen i AGENTS.md gjelder fingerprint-resultater, 5.4 publiserte klassifiseringene, og tekstene lages bare fra seed-data.
+   - Specen, PR-en, AI-loggen og terminalen viser fortsatt bare totaler for de 845, aldri tekst eller orgnr.
+   - Avviste tekster fra det merkede settet skrives fortsatt aldri til run-<id>.jsonl (P3).
+   - De 30 trekkes utenfor settet.
+   - Skriv beslutningen og begrunnelsen i specen, og rett AGENTS.md hvis den sier noe annet.
+5. Seed og laster: som foreslått. Si i specen hvordan en failed-rad i seeden oppfyller akseptkriteriet «a failure recorded in step 2's run record», siden run.step2 ikke er i seeden.
+6. restore:explanations: som foreslått.
+7. CI: mål tiden først. Hev timeout-minutes til 30 bare hvis tiden med seeden og PR #103 sin rene kjøring på 13 min til sammen nærmer seg 20. Første kjøring på PR #103 stoppet på grensen fordi installasjonen av Playwright tok 6 min.
+8. E2e: som foreslått.
+9. Terskler og trekning: som foreslått.
+
+Skriv svarene inn som beslutninger, fyll ut I/O-matrisen med en test per vern og legg specen frem til godkjenning. Ingen kode, ingen modellkall og ingen dataendring før det.
+```
+*Changed:* decisions 1–9 in the spec, with the guard against local document rows, the new order of AGENTS.md step 7 and blinding answer A, put forward for approval.
+
+**21:22**: approved, with two additions.
+```
+Fra meg: Godkjenn og fortsett, med to tillegg. Review-sesjonen har lest specen: beslutning 1–9, 17 rader i matrisen og oppgavene.
+
+1. value_after_direction tar også komma før «med». Review-sesjonen talte i register.explanation (status = 'explained', not sample):
+   - 3 056 maler har «{{x.retning}} med {{x.egen/median/beste}}»;
+   - 58 til har «{{x.retning}}, med {{x.egen}}», som leses på samme måte («ligger under medianen, med 4,1 %»);
+   - 0 har «på» eller plassering etter retningen.
+   Regelen treffer da 3 112 maler. Legg til et known-bad-tilfelle med komma, og hold known-good-tilfellet «{{x.retning}}, med en grense … {{x.beste}}» bestående, der «med» ikke står rett foran en verdislot. Rett tallet i beslutning 1 og i matrisen.
+2. Beslutning 7: de 13 minuttene fra PR #103 inkluderer allerede to pnpm seed. Regnestykket blir 13 min + 2 × det forklaringene legger til per pnpm seed. Rett setningen.
+
+Sett deretter specen til ready-for-dev og implementer oppgavene i rekkefølge, med logiske commits.
+- Hver subagent-prompt tar med regelen om rader, forbudet mot modellkall, blindingen (bare totaler for de 845) og at det ikke skal pushes.
+- Fjern hvert vern i tur og orden og vis testen som feiler, i Implementation Notes.
+- Kjør code review-steget med rettelsene i egne commits og triagen i specen.
+- Full verifisering steg 1–6 i rekkefølgen i AGENTS.md. Rapporter payload-veksten per fane mot main.
+
+Stopp før første --plan med tak, og vis meg oppsummeringen av implementeringen, at vernet slår til når dokumentradene er lagt tilbake, og taket. Ingen modellkall før mitt ja.
+```
+*Changed:* the spec ready for dev (`f4df587`, `cdb5520`); the profit fragment (`2e577bd`); `value_after_direction` with the comma and `compares_with_boundary` widened (`fdaae4c`); the guard and `readingOrder` (`0960c49`); the loader's guards and the export (`5dcf7a1`); `restore:explanations` skipping identical rows (`33fdc61`); the docs (`656001d`, `ee1921f`); the review's triage and fixes (`3a07bc9`, `5057f85`, `ea23d02`); verification steps 1–6, the guard shown on the real database (run.step2 id 875) and the same 20's plan (id 876) (`ef8841b`).
+
+**2026-12-03 17:19**: yes to the same 20's ceiling.
+```
+Fra meg: ja til taket $0,0715 for de samme 20. Review-sesjonen har lest run.step2 id 875 (explain, document_companies_outside_manifest 837, sent 0) og id 876 (plan, 0 utenfor manifestet, 41 subjekter, 20 med peer-gruppe, 1 nothing_to_explain, unchanged 0). Databasen er slik `pnpm seed` etterlot den: register.document har 331 selskaper, og register.dataset.manifest lister 331 i document_figure_orgnrs. Docker Desktop var stoppet en stund og er oppe igjen. Containerne er ikke restartet.
+
+Kjør `pnpm explain --sample 20 --max-usd 0.0715`. Ikke kjør restore:documents før seed-commiten, slik step 7 sier. Rapporter deretter:
+- run.step2-id, explained og failed per grunn, faktisk kostnad og tokens;
+- antall lagrede maler som har `retning}} med {{` (skal være 0), og hvor mange som har det nye profilfragmentet ordrett;
+- at ingen lagret tekst feiler figurtesten eller frasetesten.
+Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+
+Lag deretter planen for kapitalprøven (`pnpm explain --plan --sample-capital 20`), og stopp før taket. Ikke send noe uten mitt ja.
+```
+*Changed:* run 877: 19 of 19 explained on the first attempt; the plans 878 and 879.
+
+**17:29**: yes to the capital sample's ceiling.
+```
+Fra meg: ja til taket $0,0726 for kapitalprøven. Review-sesjonen har lest run.step2: id 877 ga 19 forklart av 19 sendt på første forsøk, uten feilgrunner, med 66 784 inn- og 3 092 ut-tokens. Id 878 viser unchanged 19 og tom withheld_by_checks. Id 879 har de samme tellingene som 767 fra 5.5a (853 subjekter, 349 med peer-gruppe, 329 uten kapitalgap, 179 uten peer-gruppe). I register.explanation har ingen forklart mal `retning}} med {{`, og 8 av 19 har det nye profilfragmentet ordrett.
+
+Kjør `pnpm explain --sample-capital 20 --max-usd 0.0726`. Rapporter deretter:
+- run.step2-id, explained, unchanged og failed per grunn, faktisk kostnad og tokens;
+- hvor mange av de lagrede malene som har det nye profilfragmentet ordrett, og hvor mange som har `retning}} med {{` (skal være 0);
+- at ingen lagret tekst feiler figurtesten eller frasetesten.
+Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+
+Lag deretter `pnpm explain --plan --all` og stopp før taket for hele kjøringen. Ikke send noe uten mitt ja.
+
+n
+```
+*Changed:* run 880: 17 explained and 1 unchanged, 18 of 20 against decision 9's 19, two texts refused as `causal_phrase`.
+
+**18:11**: stop before the full run, and a prompt change for texts with no profit gap.
+```
+Fra meg: ikke kjør hele kjøringen ennå.
+
+1. Kapitalprøven når ikke terskelen. Run.step2 id 880 viser explained 17 + unchanged 1 = 18 av 20, mens beslutning 9 krever minst 19 av 20. Review-sesjonen har lest begge avviste tekstene i .local/explain-refused/run-880.jsonl (ingen fra det merkede settet). Begge åpner med at selskapet ikke har noe driftsgap («Ingen driftsgap er registrert, så vi begynner med kapitalgapene» og «Det finnes ingen driftsresultatgap, så vi begynner …»). Avvisningene er riktige. Skriv avviket i Spec Change Log, med «Meinich, 2026-12-03».
+
+2. Mønsteret går igjen i 5.5a-kjøringen. I .local/explain-refused/run-770.jsonl mangler {{driftsmargin.gap}} i 148 av 177 avviste maler. Det gjelder alle 65 absence_claim (52 åpner med «Ingen …» eller «Det finnes ingen …») og alle 29 causal_phrase. Dumpen 20261202T200536Z har 961 lagrede forklarte maler uten {{driftsmargin.gap}}. Feilraten er altså omtrent 13 % for selskaper uten driftsgap, mot under 1 % for dem med. Linje 85 i scripts/explain/request.ts forbyr allerede dette, men modellen gjør det likevel. Kontroller tallene selv før du bygger på dem.
+
+3. Foreslå én målrettet endring i prompten for payloads der profit_gaps_per_year er tom, for eksempel at første setning skal ha formen til kapitalfragmentet. Den skal stå i Spec Change Log som et unntak fra «ingen annen endring i prompten», med begrunnelsen over. Figurtesten og frasetesten svekkes ikke, og testen «no fragment holds the run-237 skeleton» skal fortsatt bestå. Mål først med tall hva endringen treffer, uten modellkall. Stopp deretter, før noe er sendt, og vis meg endringen og planen for de samme 20.
+
+4. «no_reason 1» er riktig oppførsel. EmptyReason er null når trinn 1 ikke finner noen, eller når ingen AS står igjen etter trinn 2. Siden viser da «Fant ingen …» med en knapp for å utvide båndet (groupTooSmall i src/components/analysis/peer-list.tsx). Ingen endring trengs. Skriv gjerne én linje om dette i Verification.
+
+Ikke kjør restore:documents. Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+```
+*Changed:* the miss and `no_reason` in the spec (`a8e032f`); the opening of a text with no profit gap taken from its first item's fragment (`openingOf`), measured before any call; the plans 884 and 885.
+
+**18:25**: the wording approved, yes to both ceilings, and the count of 52 corrected.
+```
+Fra meg: ordlyden er godkjent, og ja til begge takene: de samme 20 $0,0719 (run.step2 id 884) og kapitalprøven $0,0768 (id 885). Review-sesjonen har lest git diff (bare specen, scripts/explain/request.ts og test/explain/run.test.ts er endret) og begge planpostene: 0 utenfor manifestet, tom withheld_by_checks og ingenting sendt.
+
+Rettelse til tallet 52: regelen var en mal i run-770.jsonl med reason absence_claim som begynner med «Ingen» (13), «Det finnes ingen» (33), «Det er ingen» (5) eller «Selskapet har ingen» (1). Til sammen er det 52. Den forrige prompten nevnte bare de to første formene, og de gir 46. Feilen var review-sesjonens. Bruk 46 med de to formene, eller 52 med de fire, og skriv regelen sammen med tallet i specen.
+
+Rekkefølge:
+1. Commit først, i de to stegene du foreslo: avviket i specen, deretter prompten med testen og specens unntak.
+2. Kjør `pnpm explain --sample 20 --max-usd 0.0719`, og deretter `pnpm explain --sample-capital 20 --max-usd 0.0768`.
+3. Rapporter for hver kjøring:
+   - run.step2-id, explained, unchanged og failed per grunn, faktisk kostnad og tokens;
+   - om terskelen er nådd (minst 18 av 19 og minst 19 av 20);
+   - for kapitalprøven: hvordan det gikk med de 4 som begynner med et kapitalgap;
+   - antall lagrede maler som åpner med åpningen til et fragment ordrett, og antall med `retning}} med {{` (skal være 0);
+   - at ingen lagret tekst feiler figurtesten eller frasetesten.
+4. Hvis begge tersklene er nådd: kjør hele testsuiten (`pnpm test --maxWorkers=2`), lag `pnpm explain --plan --all`, og stopp før taket. Hvis en terskel ikke er nådd: stopp og vis de avviste malene, som ikke kommer fra det merkede settet.
+
+Ikke kjør restore:documents. Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+```
+*Changed:* the prompt change committed with its test (`c5cd8ff`); runs 886 (19 of 19) and 887 (17 explained and 1 unchanged, 18 of 20); the plans 888 and 889.
+
+**19:00**: the second miss accepted.
+```
+Fra meg: jeg godtar avviket i kapitalprøven. Review-sesjonen har lest run.step2 id 886 (19 av 19), 887 (17 forklart + 1 uendret, failed causal_phrase 1 og wrong_figure_name 1), 888 og 889 (tom withheld_by_checks, 0 å sende), og commitene a8e032f og c5cd8ff, som ligger før kjøringene.
+
+1. Skriv det andre avviket i Spec Change Log med «Meinich, 2026-12-03». Ta med begrunnelsen:
+   - kapitalprøven tar 4 av 20 som begynner med et kapitalgap, mens hele kjøringen har 70 av 4 573 slike payloads;
+   - feilene ligger i den gruppen;
+   - i gruppen som bare har styrker (1 062 payloads, omtrent 9 % feil i run 770) åpner ingen lagret tekst med «Ingen …», og alle 4 i de samme 20 besto;
+   - prompten endres ikke mer i denne storyen.
+2. Kjør `pnpm test --maxWorkers=2`.
+3. Lag `pnpm explain --plan --all` og stopp før taket. Rapporter:
+   - taket for én sending og over alle forsøk, og det sentrale estimatet;
+   - antall som skal sendes, unchanged, stale_failed og withheld_by_checks;
+   - document_companies_outside_manifest (skal være 0);
+   - sammenligning med run.step2 id 769 og 883.
+4. Etter hele kjøringen, når den er godkjent, skal du rapportere feilraten per gruppe mot run 770, bare som totaler. Gruppene er: begynner med profittgap, begynner med kapitalgap (70), og bare styrker (1 062). Det måler endringen i prompten.
+
+Ikke kjør restore:documents. Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+```
+*Changed:* the second miss in the Spec Change Log with Meinich's reasons (`34fdec1`); the full run's plan, run 890, with the ceiling $17,3080.
+
+**19:10**: yes to the full run's ceiling.
+```
+Fra meg: ja til taket $17,3080 for hele kjøringen. Review-sesjonen har lest run.step2 id 890 (10 371 subjekter, 4 632 med peer-gruppe, 59 nothing_to_explain, unchanged 0, tom stale_failed og withheld_by_checks, 0 utenfor manifestet, tomme grupper som i 769 og 883) og commit 34fdec1. Arbeidstreet er rent.
+
+Kjør `pnpm explain --all --max-usd 17.3080`. Når den er ferdig:
+1. Kjør `pnpm dump:explanations`, slik specen sier for tiden etter hele kjøringen. Rapporter katalogen og antall og md5 per (sample, status).
+2. Lag `pnpm explain --plan --all`. Den skal vise unchanged lik antall forklarte og failed_unchanged lik antall feilede, tom withheld_by_checks og 0 å sende.
+3. Rapporter, bare som totaler:
+   - run.step2-id, explained og failed per grunn, forsøkene, faktisk kostnad og tokens;
+   - lost_batches og stale_kept;
+   - feilraten per gruppe mot run 770: begynner med profittgap (3 441), begynner med kapitalgap (70) og bare styrker (1 062);
+   - antall lagrede maler med `retning}} med {{` (skal være 0);
+   - antall lagrede maler som har profittfragmentet ordrett, og hvor mange som åpner ordrett med åpningen til kapital- eller styrkefragmentet;
+   - andelen maler med skjelettet, med begge formene fra beslutning 1;
+   - «samlet» om arbeidskapitalen, og hvor mange som åpner med «Ingen …», «Det finnes ingen …», «Det er ingen …» eller «Selskapet har ingen …».
+4. Stopp deretter, før du trekker de 30. Jeg vil se tallene før lesingen.
+
+Ikke kjør restore:documents. Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+```
+*Changed:* run 891 refused before the model: the plan printed the ceiling rounded to nearest, below the exact ceiling. Nothing was sent.
+
+**19:17**: yes to $17,3081.
+```
+Fra meg: ja til $17,3081 for hele kjøringen. Review-sesjonen har lest run.step2 id 891 (0 sendt, 0 tokens, tom stale_failed), og register.explanation har fortsatt bare 36 forklarte og 2 feilede prøverader. Kontrollen nektet riktig: dollars() i scripts/explain/run.ts:397 bruker toFixed(4), som runder til nærmeste, mens kontrollen sammenligner med det eksakte taket.
+
+Kjør `pnpm explain --all --max-usd 17.3081`. Gjør deretter trinn 1–3 fra forrige prompt, og stopp før trekningen av de 30.
+
+Skriv til slutt et punkt i deferred-work.md, eiet av denne storyen eller av Story 5.7. Punktet: --plan og avvisningsmeldingen skal runde taket opp til fire desimaler (ROUND_UP), så tallet som vises alltid går gjennom --max-usd. Ta med en test der det eksakte taket ligger mellom to firedesimalstall. Run.step2 id 891 er beviset. Ikke endre koden før hele kjøringen er ferdig og tallene er rapportert.
+
+Ikke kjør restore:documents. Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+```
+*Changed:* run 892: 4 518 explained and 55 failed for $1,1320; the dump `20261203T193246Z`; run 893 with every stored text passing both tests; the rounding as a `deferred-work.md` entry (`a220065`).
+
+**19:51**: draw the 30.
+```
+Fra meg: tallene er godkjent. Review-sesjonen har lest run.step2 id 892 (4 931 sendt over 4 573, 261 og 97, 4 518 forklart, refused_written 51, refused_labelled 4, lost_batches 0) og 893 (unchanged 4 518, failed_unchanged 55, tom withheld_by_checks), manifestet i .local/explanation-dumps/20261203T193246Z (4 611 rader, md5 per gruppe som rapportert) og commit a220065.
+
+Trekk de 30 nå, etter beslutning 9: readingDraw med seedstrengen peerless-5.5b-reading, bare forklarte rader fra hele kjøringen og ingen prøverader, utenfor det merkede settet. Fyll dem med fillParts slik siden viser dem, og skriv dem uten orgnr til .local/reading-5.5b/. Lag én fil per tekst, nummerert 01–30, og én oversiktsfil. Under hver tekst skal merknaden stå, hvis analysen har en, slik kortet viser den.
+
+Rapporter:
+- filene som er skrevet;
+- fordelingen av de 30 på de tre gruppene (begynner med profittgap, begynner med kapitalgap, bare styrker);
+- hvor mange som har profittfragmentet ordrett, skjelettet (begge formene) og «samlet»;
+- at alle 30 består figurtesten og frasetesten mot dagens analyse.
+
+Stopp deretter. Jeg leser de 30 selv før noe mer skjer. Funn blir regler i frasetesten, målt over alle lagrede maler først, slik beslutning 9 sier.
+
+Ikke kjør restore:documents. Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+```
+*Changed:* the 30 texts drawn with `readingDraw` outside the labelled set and written to `.local/reading-5.5b/`, every one passing both tests.
+
+**2026-12-04 07:09**: Meinich's reading of the 30, and the third prompt change.
+```
+Fra meg: lesingen av de 30 er gjort (Meinich, 2026-12-04). Funnene er tellet av review-sesjonen over de 4 518 forklarte, ikke-prøve-radene i register.explanation (bare totaler):
+1. «på grensen for beste fjerdedel» høres rart ut. Det kommer fra profittfragmentet og står i 3 113 maler.
+2. En verdi mellom to komma («Totalkapitalrentabiliteten, 49,0 %, er …», «…fjerdedel, {{x.beste}}, ville …») gir tunge setninger. Mønsteret ', {{x.egen|beste}}, ' står i 4 085 maler og kommer fra alle tre fragmentene.
+3. En plassering uten «av {{antall}}» («bedre enn 91 %», «av de andre») sier ikke hvor mange det gjelder. Det står i 1 287 maler, 40 av dem med «av de andre».
+4. «Engelsk» gjaldt rammen rundt lesefilene, ikke tekstene. Skriv rammen på norsk ved neste trekning.
+5. «−106,9 %» er minustegnet fra format.ts. Det skal ikke endres.
+4 395 av 4 518 maler treffer minst ett av punktene 1–3. Derfor holder ikke beslutning 9 alene, og jeg velger dette:
+
+- Skriv alt dette i Spec Change Log med «Meinich, 2026-12-04»: funnene, tallene, at dette er tredje og siste endring i prompten i denne storyen, og at de 30 trekkes og leses på nytt fra den nye kjøringen.
+- Tre nye grunner i frasetesten, med known-bad- og known-good-tilfeller. De gjør testen strengere, aldri svakere:
+  a) «på grensen for beste fjerdedel»;
+  b) en egen- eller beste-slot mellom to komma rett etter et navn eller en frase;
+  c) en plassering-slot som ikke følges av «av {{antall}}».
+  Mål hver grunn over alle lagrede maler før du endrer prompten, og rapporter totalene.
+- Skriv om alle tre fragmentene så de består begge testene, de nye grunnene og testen «no fragment holds the run-237 skeleton». Ordlyden jeg ønsker:
+  - profitt: «I {{aar}} er driftsmarginen {{driftsmargin.egen}}, den ligger {{driftsmargin.retning}} og er bedre enn {{driftsmargin.plassering}} av {{antall}}. Hvis driftsmarginen hadde vært {{driftsmargin.beste}}, som er grensen for beste fjerdedel, ville driftsresultatet økt med {{driftsmargin.gap}} per år.»
+  - kapital: «Omløpshastigheten er {{oml.egen}} og ligger {{oml.retning}}. Hvis den hadde vært {{oml.beste}}, som er grensen for beste fjerdedel, ville det frigjøre {{oml.gap}} i kapital én gang, {{oml.rang}}.»
+  - styrke: «Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}, den ligger {{totalkapitalrentabilitet.retning}} og er bedre enn {{totalkapitalrentabilitet.plassering}} av {{antall}}.»
+  Hvis en formulering ikke består en test, si hvilken og hvorfor, og foreslå den minste endringen. Ikke svekk testen.
+- Commit i logiske steg: spec, testgrunner, fragmenter. Lag deretter planene for de samme 20 og for kapitalprøven, og stopp før takene.
+
+Ikke kjør restore:documents. Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+```
+*Changed:* the BMAD session stopped before any commit: rule c, as written, conflicted with `slot_used_twice` in 1 278 of its 1 287 hits, and it offered three alternatives.
+
+**07:13**: alternative 1, with two adjustments.
+```
+Fra meg: alternativ 1, med to justeringer. Feilen i grunn c var review-sesjonens: den så ikke at {{antall}} bare kan brukes én gang (slot_used_twice). Tellingene dine (1 278 av 1 287 med to eller flere plasseringer) er godtatt.
+
+1. Grunn c: den første plasseringen i teksten følges av «av {{antall}}». Hver senere plassering følges av den faste frasen «av de sammenlignbare selskapene», lagt i phrases.ts. Alt annet avvises, også «av de andre», «av de samme selskapene» og ingenting. Hvis «av de sammenlignbare selskapene» krasjer med en eksisterende regel, si hvilken og stopp.
+2. Styrkefragmentet: «Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}, den ligger {{totalkapitalrentabilitet.retning}} og er bedre enn {{totalkapitalrentabilitet.plassering}} av de sammenlignbare selskapene.» Fragmenttesten leser de tre fragmentene etter hverandre som én tekst, slik du foreslo.
+3. Kapitalfragmentet: «… Hvis den hadde vært {{oml.beste}}, som er grensen for beste fjerdedel, ville den frigjort {{oml.gap}} i kapital én gang, {{oml.rang}}.» Det er parallelt med «ville … økt» i profittfragmentet.
+4. Åpningstesten fra 3. desember oppdateres til «Totalkapitalrentabiliteten er». Det er ventet og ingen svekkelse. openingOf skal fortsatt hente ordene fra fragmentene.
+
+Ellers som du beskrev:
+- Spec Change Log med «Meinich, 2026-12-04»: funnene, tallene, valget for c med review-sesjonens feil, tredje og siste endring i prompten, og at de 30 trekkes og leses på nytt med ramme på norsk.
+- Frasetesten får tre nye grunner med known-bad- og known-good-tilfeller, plassert slik du foreslo.
+- Fragmentene skrives om, med testene.
+- Tre commits. Kjør deretter hele testsuiten, lag planene for de samme 20 og for kapitalprøven, og stopp før takene.
+
+Rapporter også hvor mange av de 4 518 lagrede malene de tre grunnene avviser med den endelige c.
+
+Ikke kjør restore:documents. Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+```
+*Changed:* the reading and the change in the spec (`80ec3da`); the three fragments rewritten, with «ville den frigjort» as the capital fragment's smallest change, and a prompt sentence on the placements' counts (`a0e4e8f`); `value_between_commas`, `on_the_boundary` and `placement_without_count` (`815b656`); the plans 894 and 895.
+
+**07:32**: yes to both samples' ceilings.
+```
+Fra meg: ja til $0,0724 for de samme 20 (run.step2 id 894) og $0,0773 for kapitalprøven (id 895). Review-sesjonen har lest commitene 80ec3da, a0e4e8f og 815b656, diffen i scripts/explain/request.ts, src/explanation/phrases.ts og test/explanation/phrase-test.test.ts, og planpostene: 20 og 349 med peer-gruppe, unchanged 0, tom withheld_by_checks, 0 utenfor manifestet. Setningen om plasseringene i SYSTEM_PROMPT skal stå.
+
+Kjør `pnpm explain --sample 20 --max-usd 0.0724`, og deretter `pnpm explain --sample-capital 20 --max-usd 0.0773`. Rapporter for hver kjøring:
+- run.step2-id, explained, unchanged og failed per grunn, forsøkene, faktisk kostnad og tokens;
+- om terskelen er nådd (minst 18 av 19 og minst 19 av 20);
+- hvor mange lagrede maler de tre nye grunnene og value_after_direction ville avvist (skal være 0), og hvor mange som følger hvert fragment ordrett;
+- at ingen lagret tekst feiler figurtesten eller frasetesten.
+
+Hvis begge tersklene er nådd: lag `pnpm explain --plan --all` og stopp før taket. Rapporter taket rundet opp, i tillegg til det planen viser. Hvis en terskel ikke er nådd: stopp og vis de avviste malene, som ikke kommer fra det merkede settet.
+
+Ikke kjør restore:documents. Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+```
+*Changed:* runs 896 (19 of 19) and 897 (17 explained and 1 unchanged, 18 of 20); the plans 898 and 899.
+
+**07:45**: the third miss accepted.
+```
+Fra meg: jeg godtar avviket i kapitalprøven igjen, 18 av 20. Review-sesjonen har lest run.step2 id 896 (19 av 19 på første forsøk), 897 (17 forklart + 1 uendret, failed causal_phrase 1 og placement_without_count 1, forsøk 19, 5 og 2), 898 og 899 (tom withheld_by_checks, 0 å sende, refused_labelled 0), og arbeidstreet er rent på 815b656.
+
+1. Skriv avviket i Spec Change Log med «Meinich, 2026-12-04»: tredje gang med samme mønster, begge feilene blant de 4 av 20 som begynner med et kapitalgap (70 av 4 573 i hele kjøringen), de samme 20 fikk 19 av 19, og prompten endres ikke mer i denne storyen. Commit.
+2. Lag `pnpm explain --plan --all` og stopp før taket. Rapporter:
+   - taket over alle forsøk slik planen viser det, og rundet opp til neste fjerdedesimal;
+   - taket for én sending og det sentrale estimatet;
+   - antall som skal sendes, unchanged, stale_failed og withheld_by_checks per grunn (de fleste av run 892s rader ventes her);
+   - document_companies_outside_manifest (skal være 0);
+   - sammenligning med id 890.
+
+Ikke kjør restore:documents. Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+```
+*Changed:* the third miss in the Spec Change Log (`baca3d7`); the full run's plan, run 900, with the ceiling $17,4065 and none withheld by the checks.
+
+**07:55**: yes to the full run's ceiling.
+```
+Fra meg: ja til $17,4065 for hele kjøringen. Review-sesjonen har lest run.step2 id 900 (10 371 subjekter, 4 632 med peer-gruppe, 59 nothing_to_explain, unchanged 0, failed_unchanged 0, tom stale_failed og withheld_by_checks, 0 utenfor manifestet, tomme grupper som i 890) og commit baca3d7. Arbeidstreet er rent. Forventningen min om withheld_by_checks var feil: X1 teller bare rader med samme digest, modell og prompt.
+
+Kjør `pnpm explain --all --max-usd 17.4065`. Når den er ferdig:
+1. Kjør `pnpm dump:explanations`. Rapporter katalogen og antall og md5 per (sample, status). Ingen eldre dump slettes.
+2. Lag `pnpm explain --plan --all`. Den skal vise unchanged lik antall forklarte og failed_unchanged lik antall feilede, tom withheld_by_checks og 0 å sende.
+3. Rapporter, bare som totaler:
+   - run.step2-id, explained og failed per grunn, forsøkene, faktisk kostnad og tokens, lost_batches og stale_kept;
+   - feilraten per gruppe mot run 892 og 770: begynner med profittgap (3 441), begynner med kapitalgap (70) og bare styrker (1 062);
+   - antall lagrede maler som treffer value_after_direction, value_between_commas, on_the_boundary og placement_without_count (skal alle være 0);
+   - antall som følger hvert fragment ordrett.
+4. Trekk de 30 på nytt fra denne kjøringen, med readingDraw og seedstrengen peerless-5.5b-reading. Bare forklarte rader fra hele kjøringen, ingen prøverader, utenfor det merkede settet. Skriv dem til en ny mappe, .local/reading-5.5b-2/, og la den første trekningen stå. Rammen skal være på norsk («Tekst 01», «Gruppe», «Regnskapsår», «Merknad»). Fyll tekstene med fillParts, og skriv merknaden slik kortet viser den. Rapporter fordelingen på gruppene, og at alle 30 består figurtesten og frasetesten.
+5. Stopp deretter. Jeg leser de 30 på nytt.
+
+Ikke kjør restore:documents. Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+```
+*Changed:* run 901: 4 541 explained and 32 failed for $1,1154; the dump `20261204T081007Z`; run 902; the failure rate per group against runs 892 and 770; the 30 drawn again from run 901 into `.local/reading-5.5b-2/`, with a Norwegian frame.
+
+**08:25**: no findings in the second reading; the seed commit.
+```
+Fra meg: lesingen av de 30 fra run 901 (.local/reading-5.5b-2/) er gjort: ingen funn (Meinich, 2026-12-04). Review-sesjonen har lest run.step2 id 901 (4 541 forklart, 32 feilet, 4 758 sendt, 0 tapte batcher), 902 (unchanged 4 541, failed_unchanged 32, tom withheld_by_checks) og manifestet i .local/explanation-dumps/20261204T081007Z (4 611 rader, md5 per gruppe som rapportert). Arbeidstreet er rent på baca3d7. Gå videre til seed-commiten.
+
+Rekkefølge, i logiske commits:
+
+1. Lesingen i specen og i session-filen i docs/ai-sessions/: første lesing (run 892, fem kommentarer, tallene og hva de førte til) og andre lesing (run 901, de samme 30 selskapene, ingen funn). Kryss av «The draw and Meinich's reading». Matrisen er frosset, så legg testnavnene for value_between_commas, on_the_boundary og placement_without_count i Spec Change Log, med fil og navn for hver test som feiler når vakten fjernes.
+
+2. Avrundingen fra deferred-work.md (eiet av 5.5b, før seed-commiten, bevis run.step2 id 891):
+   - --plan og avvisningsmeldingen runder taket opp (ROUND_UP) til fire desimaler, slik at tallet som vises alltid går gjennom --max-usd.
+   - Ta med en test der det eksakte taket ligger mellom to firedesimalstall, og vis at den feiler med den gamle avrundingen.
+   - Bekreft at promptHash ikke endres. `pnpm explain --plan --all` skal fortsatt vise unchanged 4 541 og failed_unchanged 32.
+   - Merk punktet som løst i deferred-work.md.
+
+3. Seed-commiten:
+   - Sett EXPLANATIONS_IN_SEED til true.
+   - Kjør `pnpm seed:export` på databasen slik den står nå: seedet og med run 901, uten restore:documents.
+   - `seed/demo/explanation.csv` skal ha 4 573 rader fra hele kjøringen (4 541 forklart og 32 feilet), ingen prøverader, og alle i det merkede settet, etter beslutning 4.
+   - Kjør `pnpm seed` to ganger. Hver gang skal den laste 4 541 forklarte og 32 feilede, og holde tilbake 0. Kjør deretter `pnpm seed:export`, og `git status seed/` skal vise at ingenting er endret.
+   - Erstatt testen «the committed seed holds no explanation» med «every committed explanation loads with no row withheld».
+   - Mål tiden `pnpm seed` bruker med og uten forklaringene. Bestem CI-timeouten etter beslutning 7 (13 min + 2 × tillegget), og skriv tallene.
+
+4. E2e etter beslutning 8:
+   - demo A sitt kort viser den lagrede teksten, og hvert tall er en lenke;
+   - for selskapet utenfor demodataene står merknaden én gang;
+   - den tredje none-sjekken følger selskapet den leser.
+
+5. Payload-veksten per fane etter gzip mot main. Skriv den i specen, og senere i PR-en.
+
+6. En egen review-runde (bmad-code-review) på alt som har kommet siden 5057f85. Triagen skal ligge i specens Review Triage Log som runde 2, og rettingene i en egen commit.
+
+7. Full verifisering i AGENTS.md-rekkefølgen, steg 1–7, med det nye steg 7:
+   - `pnpm restore:explanations` fra dumpen 20261204T081007Z: den skal hoppe over 4 573 identiske rader og sette inn de 38 prøveradene;
+   - `pnpm explain --plan --all`: unchanged lik antall forklarte i seeden, failed_unchanged lik antall feilede, tom withheld_by_checks og 0 å sende;
+   - `pnpm restore:documents` til slutt.
+   Kryss av de siste oppgavene i Tasks, og flytt specen og storyen videre etter reglene.
+
+8. AI-loggen med tester for hver påstand, «Planning documents:»-linjen klar (PRD FR-73 og epics.md hvis ordlyden om seeden endres, med (change) i .memlog.md), session-filen og sesjonsloggen.
+
+Stopp før push og PR. Rapporter commitene, tallene fra steg 3, 5 og 7, triagen fra steg 6 og om CI-timeouten endres.
+
+Regler som gjelder hele veien:
+- Rader endres bare gjennom pnpm seed, restore:documents, restore:explanations og explain sine egne skrivinger. Spør meg før noe annet.
+- restore:documents kjøres først i steg 7.
+- Ingen modellkall uten mitt ja.
+- Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr i terminal, spec, PR eller logg. Seedfilen er unntaket, etter beslutning 4.
+```
+*Changed:* the two readings in the spec and the session file (`0591028`); the ceiling rounded up (`c3f5fd4`); the full run's rows in the seed (`b279f4f`); e2e for the seeded card (`37b42c4`); the payload growth per tab (`5f35554`); review pass 2 and its fixes (`d9a0194`, `f6042d8`). The chromium e2e run stopped on low memory, and the BMAD session asked about the seed time and review finding 2-D1.
+
+**10:54**: the answers to both questions, and a fix to the seed time first.
+```
+Fra meg: svar på de to spørsmålene, og én retting først. Review-sesjonen har lest commitene 0591028–f6042d8 (arbeidstreet er rent), scripts/seed-load.ts:265 (subjectAnalysis per rad) og scripts/explain-compute.ts:94 (subjectAnalysis kaller candidatesOf for hver rad).
+
+1. Seed-tiden skal rettes nå (Meinich, 2026-12-04). pnpm seed bruker 198 s mot 2,5 s fordi lasteren leser kandidatene i hele bransjen på nytt for hver av de 4 573 radene. pnpm explain leser dem én gang per bransje og år.
+   - Les kandidatene én gang per (naeringskode1, filingYear) i lastetransaksjonen, for eksempel med et kart som lever like lenge som lastingen.
+   - Figurtesten og frasetesten skal kjøres som før mot den samme analysen.
+   - Ta med en test som viser at kandidatene leses én gang per bransje og år, og som feiler når kartet fjernes.
+   - Mål pnpm seed på nytt, to ganger.
+   - Vurder CI-timeouten på nytt etter beslutning 7 (13 min + 2 × tillegget). Hvis estimatet ikke lenger nærmer seg 20, går timeouten tilbake til 20. Skriv tallene i specen og README.
+   - Egen commit.
+
+2. Svaret på 2-D1 (Meinich, 2026-12-04): tekstene tilfører lite som en fast mal ikke ville gjort. 2 876 av 4 541 lagrede maler (84 % av dem med driftsresultatgap) har hele profittfragmentet ordrett, og modellen binder stort sett bare sammen styrker og kapitalgap i rekkefølgen payloaden allerede gir. Dette er et funn for prosjektets hovedmåling, «regler før modell»: en deterministisk mal kunne laget de fleste tekstene, og den er en kandidat etter v1. Skriv svaret i session-filen. Legg også funnet inn som et åpent spørsmål i PRD-en eller som et punkt i epics.md for tiden etter v1, med en (change)-linje i .memlog.md. Ikke bare i deferred-work.md.
+
+3. Full verifisering på nytt fra steg 1, fordi koden er endret. E2e kjøres med én worker og ett prosjekt om gangen, synthetic sist: --project=chromium, --project=db-down og --project=synthetic --no-deps. Hvis chromium stopper på minne igjen, stopp og si fra. Ikke del opp eller hopp over tester.
+
+4. Steg 7 slik AGENTS.md sier: restore:explanations fra dumpen 20261204T081007Z (skal hoppe over 4 573 identiske rader og sette inn 38), pnpm explain --plan --all (unchanged 4 541, failed_unchanged 32, tom withheld_by_checks, 0 å sende), og restore:documents til slutt.
+
+5. Steg 8: AI-loggen med tester for hver påstand, «Planning documents:»-linjen, Tasks krysset av, spec og story flyttet videre etter reglene, session-filen og sesjonsloggen.
+
+Stopp før push og PR. Rapporter den nye seed-tiden, CI-timeouten, e2e-tallene per prosjekt og tallene fra steg 7.
+
+Regler: rader endres bare gjennom pnpm seed, restore:documents, restore:explanations og explain sine egne skrivinger. Spør meg før noe annet. Ingen modellkall. Bare totaler for selskaper i det merkede settet.
+```
+*Changed:* the BMAD session stopped before the fix: it measured the load phase by phase and found that the candidates are already read once per industry and year, and that the time goes to `defaultAnalysis`. Meinich's answer to 2-D1 as the PRD's open question 28 (`8ca6a68`).
+
+**11:06**: alternative 1, keeping the CI timeout at 30.
+```
+Fra meg: alternativ 1. Premisset i punkt 1 var review-sesjonens feil. Den så at subjectAnalysis kaller candidatesOf, men ikke kartet (WeakMap per klient, så per bransje og år) i scripts/explain-compute.ts:34. Review-sesjonen har lest den koden og commit 8ca6a68.
+
+1. Behold CI-timeouten på 30 minutter. Skriv målingen din i specen, fase for fase (kandidatlesinger 0,8 s, defaultAnalysis 138,3 s, loadSubject 32,4 s, figurtesten 1,6 s, frasetesten 1,9 s), sammen med begrunnelsen for 30 etter beslutning 7. README beholder «3–4 minutter».
+2. Legg til testen som låser at kandidatene leses én gang per bransje og år når flere rader går gjennom den samme klienten. Den skal feile når kartet i candidatesOf fjernes. Vis feilen. Egen commit.
+3. Lag et punkt i deferred-work.md, eiet av Story 5.7: pnpm seed bruker omtrent 3,3 min på forklaringene, nesten alt i defaultAnalysis (ca. 30 ms per rad). Det er motorarbeid, som også påvirker digesten, og det krever en egen beslutning. Ta med målingen og tallene for CI-timeouten.
+4. Deretter: full verifisering fra steg 1, steg 7 og steg 8 som i forrige prompt. E2e kjøres med ett prosjekt om gangen, og du stopper og sier fra hvis chromium går tom for minne. Stopp før push og PR.
+
+Regler: rader endres bare gjennom pnpm seed, restore:documents, restore:explanations og explain sine egne skrivinger. Spør meg før noe annet. Ingen modellkall. Bare totaler for selskaper i det merkede settet.
+```
+*Changed:* the test that pins one candidate read per industry and year (`395e0f0`); the measurement and the timeout's reason in the spec (`7b270eb`); full verification steps 1–7 again, with step 7's new order, run.step2 id 956; the AI log, the session file and the session log (`8c2a939`, `0aa4932`, `b896a00`).
+
+**11:53**: push and open the PR.
+```
+Fra meg: push og åpne PR-en. Review-sesjonen har lest run.step2 id 956 (unchanged 4 541, failed_unchanged 32, tom withheld_by_checks), seed/demo/explanation.csv (4 573 rader: 4 541 forklarte og 32 feilede, ingen prøverader), ci.yml (timeout-minutes 30) og specens og sprint-status' status. Den har også skannet diffen mot origin/main: ingen lagt til linje har orgnr fra det merkede settet, og det finnes ingen nøkler.
+
+1. Push story/5.5b-explanation-review.
+2. Åpne PR mot main med tittelen «Story 5.5b: 30 explanations read by a person, and the seed». Brødteksten skal ha:
+   - Closes #104, og FR-52, FR-54 og FR-73;
+   - de tre endringene i prompten (profittfragmentet, åpningen uten driftsresultatgap, de tre fragmentene etter lesingen), hver med tallene den bygde på;
+   - kjøringene med run.step2-id og kostnad: 877, 880, 886, 887, 892, 896, 897 og 901, til sammen omtrent $2,29, hver etter Meinichs ja til taket. Avviket i kapitalprøven tre ganger, godtatt av Meinich med begrunnelse;
+   - de to lesingene (run 892: fem kommentarer; run 901: ingen funn) og svaret på 2-D1, med PRD-ens åpne spørsmål 28;
+   - payload-veksten per fane etter gzip, seed-tiden fase for fase og CI-timeouten på 30 med begrunnelsen;
+   - hvordan det er testet: full verifisering steg 1–7 med tallene;
+   - «Planning documents:»-linjen din, ordrett;
+   - lenke til session-filen i docs/ai-sessions/;
+   - bare totaler for selskaper i det merkede settet. Si at seedfilen har tekstene deres etter beslutning 4.
+3. Legg PR-lenken inn i session-filen, commit og push.
+4. Rapporter PR-nummeret og CI-status. Ikke merge.
+```
+*Changed:* the branch pushed, PR #106 opened and linked in the session file (`44fef09`).
+
+**13:01**: the review's one finding.
+```
+Fra meg: reviewen av PR #106 er postet (https://github.com/IBE160-2026/G97-meinich/pull/106#pullrequestreview-6189401840, review-sesjonen, på 44fef09). Én ting skal rettes før merge, i linjekommentaren på prd.md:1259.
+
+1. PRD §10, SM-4: oppdater til kjøringen som leveres. Kildene er run.step2 id 901 (4 541 forklart og 32 feilet etter 4 758 sendt) og id 956 (unchanged 4 541, failed_unchanged 32), lest av review-sesjonen.
+   - Overskriften og «The full run» skal beskrive run 901: 4 541 lagret og 32 registrert som feilet, uten at noen lagret tekst feiler figurtesten eller frasetesten. Behold run 464 med sine tall som historikk i én setning.
+   - Erstatt «What it does not show»-setningen med svaret fra lesingen: tekstene tilfører lite en fast mal ikke ville gjort (2 876 av 4 541 maler har hele profittfragmentet ordrett), med henvisning til åpent spørsmål 28.
+   - Legg en (change)-linje i .memlog.md.
+2. Legg triagen av reviewen inn i specens Review Triage Log som review-sesjonens runde. Ett funn rettes (SM-4). Resten er sjekket uten endring, og e2e/oversikt.spec.ts:577 er notert som en liten ting.
+3. Én commit for PRD-en og en egen for triagen. Push, og rapporter CI-status. Ikke merge.
+
+Bare totaler for selskaper i det merkede settet.
+```
+*Changed:* SM-4 in the PRD describes run 901, with a `(change)` line (`983f59d`); the triage as review pass 3 (`03d6f9c`).
+
+### Prompts to the review session
+
+- `gi prompt for 5.5b` (2026-12-02 21:08): the review session read Story 5.5b in `epics.md`, counted the entries owned by 5.5b in `deferred-work.md`, counted the labelled set's rows in `register.explanation` (totals only), and drafted the 21:10 prompt, with the blinding as Meinich's decision (d).
+- The BMAD session's checkpoint with nine questions (2026-12-02 21:18): the review session checked question 3 in the database (document rows of 1 168 companies against 331 in the seed) and drafted the 21:19 prompt with Meinich's answers.
+- The BMAD session's spec put forward for approval (2026-12-02 21:21): the review session counted «{{x.retning}}, med {{x.egen}}» (58 more templates) and drafted the 21:22 prompt.
+- `nå?` (2026-12-03 17:16), `docker oppe men hvor skal bmad videre nå?` (2026-12-03 17:18) and two screenshots of the BMAD session with `Da er vi riktig sted her sant?` (2026-12-03 17:20) and `Hva skjer her nå?` (2026-12-03 17:29): the review session read run.step2 ids 875 to 879 and the branch, confirmed where the BMAD session was, explained that the text at the bottom of the window came from `/auto-mode-setup`, not the BMAD session, and drafted the 17:19 and 17:29 prompts.
+- The BMAD session's report of run 880 and `no_reason 1` (2026-12-03 18:09): the review session found the capital sample below its threshold, which the report had not said, read the two refused texts (not in the labelled set), counted the same pattern in run 770's refusals, found `no_reason` correct by the rule of Story 2.10, and drafted the 18:11 prompt.
+- The reports of the prompt change, runs 886 and 887, the plan 890, the refusal 891 and run 892 (2026-12-03 18:24, 2026-12-03 18:59, 2026-12-03 19:08, 2026-12-03 19:16 and 2026-12-03 19:50): the review session checked each against `run.step2`, the branch and the dump's manifest, found the rounding behind run 891's refusal in `scripts/explain/run.ts`, and drafted the 18:25, 19:00, 19:10, 19:17 and 19:51 prompts.
+- The report of the draw (2026-12-03 20:03) and `hvordan leser jeg de 30 tekstene?` (2026-12-03 20:05): the review session checked that `.local/` is gitignored, gave five questions to ask of each text and opened the texts in the file pane.
+- `se kommentarer:` (2026-12-04 07:08), with Meinich's five comments on the 30 texts:
+  > * på grensen for beste fjerdedel = høres litt rart ut å skrive
+  > * Det som er på engelsk må på norsk
+  > * Trenger ikke bindestrek her: I 2025 er driftsmarginen −106,9 %
+  > * Dårlig setning med mye komma: Totalkapitalrentabiliteten, 49,0 %, er bedre enn 91 % og ligger over medianen.
+  > * "Av de andre" er litt dårlig bruk av ord i sammenligning med andre
+
+  The review session counted each over the 4 518 stored templates (totals only): three came from the prompt's fragments and together hit 4 395 templates, the English was the reading files' frame, and the minus sign is `format.ts`'s. It drafted the 07:09 prompt, with rule c wrong.
+- The BMAD session's report of the conflict in rule c (2026-12-04 07:12): the review session agreed that the error was its own and drafted the 07:13 prompt with alternative 1 and «av de sammenlignbare selskapene».
+- The report of the three commits and the plans (2026-12-04 07:30): the review session checked the fragments word for word and the order of the commits, and drafted the 07:32 prompt.
+- The report of runs 896 and 897, and `går det ikke fint med 18 da?` (2026-12-04 07:45): the review session answered yes, because the sample takes 4 of 20 from a group of 70 in 4 573, and drafted the 07:45 prompt.
+- The reports of plan 900 and of run 901 with the new draw (2026-12-04 07:55 and 2026-12-04 08:21): the review session checked the exact ceiling ($17,40645135), the run, the plan 902 and the dump, opened the new texts in the file pane, and drafted the 07:55 prompt.
+- `ingen funn, gi prompt for seed-commiten` (2026-12-04 08:23): the review session read the spec's open tasks and the deferred rounding entry, and drafted the 08:25 prompt.
+- The BMAD session's report with two questions (2026-12-04 10:49): the review session asked Meinich both with two choices; Meinich chose «Lite (anbefalt)» for 2-D1 and «Rett nå (anbefalt)» for the seed time, and the review session drafted the 10:54 prompt, with a wrong premise about the candidate reads.
+- The BMAD session's report that the premise did not hold (2026-12-04 11:03): the review session read `candidatesOf`'s cache, said the error was its own, and drafted the 11:06 prompt.
+- The report of full verification (2026-12-04 11:53): the review session read run.step2 id 956, the seed file, `ci.yml` and the statuses, scanned the diff for labelled-set orgnrs and keys, and drafted the 11:53 prompt.
+- The report of PR #106 (2026-12-04 12:05): the review session checked the PR's head, body and CI.
+- `lag review-utkast` (2026-12-04 12:18): the review session read the whole diff and found that SM-4 in the PRD still described run 464, and drafted the review with nine line comments.
+- `post review` (2026-12-04 13:00): the review session posted it on `44fef09` and drafted the 13:01 prompt.
+- The report of the SM-4 fix (2026-12-04 13:07) and `ci er grønn` (2026-12-04 13:26): the review session checked `983f59d` and `03d6f9c` and CI.
+- `merget` (2026-12-04 13:27): the review session reset `main`, deleted the branch, set the spec and the story to `done`, moved the seed-time entry co-owned with Story 5.7 to that story, added the session file's Merge section (`cc29951`), and wrote this section.
+
+### Result
+
+Three prompt changes, each from a measurement: the profit fragment no longer writes a value after its direction; a text with no profit gap opens with its first item's name; and after Meinich's reading of 30 texts the three fragments were rewritten and three phrase-test reasons added. The full run the seed ships (run 901) stored 4 541 texts and failed 32, for $1,1154; the story's model calls cost about $2,29 in all. A second reading of the same 30 companies found nothing. Meinich's answer to 2-D1, that the texts add little a fixed template would not, is the PRD's open question 28. `seed/demo/explanation.csv` holds the 4 573 full-run rows, the labelled set's included by decision 4; `pnpm seed` takes about 3,3 min with them, and CI's limit is 30 minutes. PR #106 was merged on 2026-12-04 as `b9d2c1b` and closed #104.
+
+### Checks before merging
+
+- CI green on `44fef09` (run 47329452999, 18 min 11 s) and on `03d6f9c` (run 47339833883).
+- The review session's review with nine line comments, one asking for a change before merge (SM-4), fixed in `983f59d`: https://github.com/IBE160-2026/G97-meinich/pull/106#pullrequestreview-6189401840.
+
 ---
 
 ## Going forward

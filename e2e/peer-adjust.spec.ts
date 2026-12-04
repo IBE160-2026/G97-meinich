@@ -558,6 +558,14 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     const excludeButtons = (page: Page) =>
       page.locator(`[data-peer-action]:visible[aria-label^="${nb['peers.action.exclude']} "]`);
     const capText = (page: Page) => page.getByTestId('exclusion-cap');
+    /**
+     * Story 5.8: the desktop table shows its first 20 rows and every excluded
+     * one until "Vis alle". These tests exclude the first 19 or 20 peers, so
+     * the peer they press next, group0[20], is row 21: open the table first,
+     * as a visitor would.
+     */
+    const openAll = (page: Page) =>
+      page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group0.length) }) }).click();
     const ekskOf = (page: Page) => new URL(page.url()).searchParams.get('ekskl')?.split(',') ?? [];
     /**
      * Every request a push or a page load would make from now on: an RSC
@@ -583,6 +591,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
       await expect(notice(page)).toHaveText('');
       await expect(capText(page)).toHaveText(nb['peers.exclusionCap']);
       await expect(capText(page)).toHaveText('Du kan ekskludere opptil 20 selskaper. Ta med et selskap igjen for å ekskludere et annet.');
+      await openAll(page);
       // Every visible "Ekskluder" is aria-disabled, and there is one.
       await expect(excludeButtons(page).first()).toBeVisible();
       await expect(page.locator(`[data-peer-action]:visible[aria-label^="${nb['peers.action.exclude']} "]:not([aria-disabled="true"])`)).toHaveCount(0);
@@ -613,6 +622,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
 
     test('with 19 exclusions the buttons are enabled and a press takes the group to 20 and the cap', async ({ page }) => {
       await open(page, capPath(19));
+      await openAll(page);
       await expect(capText(page)).toHaveCount(0);
       await expect(page.locator('[data-peer-action][aria-disabled]')).toHaveCount(0);
       const before = await historyLength(page);
@@ -632,6 +642,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
 
     test('a second exclude pressed while the 20th is in flight is refused', async ({ page }) => {
       await open(page, capPath(19));
+      await openAll(page);
       let release: () => void = () => undefined;
       const held = new Promise<void>((resolve) => {
         release = resolve;

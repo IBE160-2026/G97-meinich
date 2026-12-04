@@ -116,6 +116,7 @@
   "peers.funnel.segment.note": "Peerless sammenligner foreløpig bare aksjeselskaper.",
   "peers.funnel.flagged": "{n} med usikker klassifisering",
   "peers.funnel.notApplied": "Forretningsmodell og klassifisering ble målt mot et fasitsett og ga ikke klart bedre treff, så de brukes ikke til å velge sammenlignbare selskaper i denne versjonen.",
+  "peers.funnel.wholeBand": "Derfor består peer-gruppen av alle aksjeselskaper i samme bransje og samme størrelsesintervall som fører sammenlignbart regnskap.",
   "peers.showAll": "Vis alle {n}",
   "peers.col.action": "Handling",
   "peers.action.exclude": "Ekskluder",

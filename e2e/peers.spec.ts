@@ -460,6 +460,18 @@ test.describe('the first visit: peer links and the shorter list (Story 5.8)', ()
     expect(requested).toEqual([]);
   });
 
+  // V1_FUNNEL reads neither signal, so the group is the whole band; the
+  // sentence says why, after the unchanged note, with no figure.
+  test('the funnel says the group is the whole band', async ({ page }) => {
+    await page.goto(`/analyse/${A.orgnr}/peers`);
+    await expect(page.getByTestId('funnel-not-applied')).toHaveText(nb['peers.funnel.notApplied']);
+    await expect(page.getByTestId('funnel-whole-band')).toHaveText(nb['peers.funnel.wholeBand']);
+    await expect(page.getByTestId('funnel-not-applied').locator('xpath=following-sibling::p[1]')).toHaveAttribute(
+      'data-testid',
+      'funnel-whole-band',
+    );
+  });
+
   test('the table shows 20 rows, then all in order', async ({ page }) => {
     const rows = expectedRows(B.orgnr, 0);
     expect(rows.length).toBeGreaterThan(DESKTOP_ROWS);

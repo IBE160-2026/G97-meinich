@@ -130,9 +130,23 @@ Written by the implementation subagent, 2026-12-04; for the review to check.
 - **The desktop rows are hidden by one CSS rule**, `[data-rest-hidden] tr[data-rest] { display: none }` in `globals.css`, set by the client wrapper `TableShowAll`; the server's HTML and the RSC payload hold every row as before.
 - **The beeswarm's label baselines are in the layout** (`axis.tickLabelY`, `axis.edgeLabelY`), so the client chart imports no value from `src/analysis/beeswarm.ts`; `BELOW` grows from 24 to 36.
 - **The false-refusal guards list three new copy hits** (`test/explanation/figure-test.test.ts`: `front.examples.c` «tre»; `test/explanation/phrase-test.test.ts`: `front.examples.a` «nær medianen», `peers.funnel.wholeBand` «derfor»). Both lists are hand-written for page copy; no check changed.
+- **Demo B's Sammenlignbare tab at 1280 px** is 1 663 px tall after this story, against 12 904 px before (measured by the main session with the same method: Playwright, viewport 1280×900, `document.documentElement.scrollHeight` after load and 1,5 s, 20 visible rows).
+- **Decision 10's evidence:** with `prefetch={false}` removed from the peer link, `e2e/peers.spec.ts` "peer links prefetch nothing" failed 3 of 3 runs, each on a request to `/analyse/916530889?_rsc=…`.
+- **The shared «Vis alle» state** (desktop table and phone cards): the payload per tab and the initial HTML are unchanged (the phone's rest rows were already sent as strings). After «Vis alle» is opened, the DOM grows on the client by the hidden phone cards only (`display: none`, not in the accessibility tree, not prefetched). Nothing measured changes, so it stays.
+- **Without JavaScript** (review pass 1, P1 not applied): the analysis panel is streamed inside a Suspense boundary, and on demo B's Peers page the table sits in the segment `<div hidden id="S:2">`, which only the inline script reveals; without JavaScript the page shows the loading skeleton, before this story as after it. A `<noscript>` style for the hidden rows would therefore change nothing a visitor sees, and its test could not pass.
 - **Row 4's test also checks 320 px.** At 375 px the four labels fit on one line, so with the tab bar's wrapping removed (`flex-nowrap` and `whitespace-nowrap`) the test still passed; at 320 px it fails.
 
 
 ## Spec Change Log
+
+**2026-12-04, BMAD session at review pass 1, under Meinich's rule of 2026-12-04 that each addition beyond the spec becomes a decision with a test or is removed:**
+
+- (a) Restoring a peer past row 20 opens «Vis alle» first (`openOnRestore`), so its row and the focus on its button stay. Test: `e2e/peer-adjust.spec.ts` "an excluded peer past row 20 stays shown".
+- (b) The front page's demo links do not prefetch (AD-10). Test: `e2e/search.spec.ts` "the front page's demo links prefetch nothing".
+- (c) The line-through sits on the name link itself, a consequence of the link (a parent's line-through does not reach an inline-flex child). Test: `test/analysis/peer-list.test.ts` "draws an excluded row struck through, tagged «Ekskludert», with «Ta med igjen {Navn}»".
+- (d) The search e2e tests are scoped to the search form, a test adaptation now that A and B are linked twice on the front page; it also checks that C is not among the search's links (`e2e/search.spec.ts` "a valid orgnr not in the database shows the not-in-database copy and the demo links").
+- (e) `peers.funnel.wholeBand` reads, as built, «Derfor består peer-gruppen av alle aksjeselskaper i samme bransje og samme størrelsesintervall som fører sammenlignbart regnskap.» Test: `test/analysis/whole-band-report.test.ts`.
+- (f) Peer name links go straight to the peer's Oversikt, `serialize` of its default state with `fane: 'oversikt'`, not to the bare path, which redirects: two requests against the analysis budget per click (AD-10). Tests: `test/analysis/peer-rows.test.ts` "a row has only the shown fields", `e2e/peers.spec.ts` "each peer's name opens its own analysis". Demo C's front-page link keeps the bare path, an uncovered company's canonical page.
+- (g) Without JavaScript every desktop row shows: **not adopted.** The review proposed a `<noscript>` style; the panel is streamed and stays hidden without JavaScript (Implementation Notes), so there is no state in which it would apply. Left to the review session and Meinich.
 
 ## Review Triage Log

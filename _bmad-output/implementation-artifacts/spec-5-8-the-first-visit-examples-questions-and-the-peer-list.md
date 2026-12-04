@@ -2,7 +2,7 @@
 title: 'Story 5.8: The first visit — examples, questions and the peer list'
 type: 'feature'
 created: '2026-12-04'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '23de45e76ae1eebd0a679c733f3e143f399e8098'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -150,3 +150,36 @@ Written by the implementation subagent, 2026-12-04; for the review to check.
 - (g) Without JavaScript every desktop row shows: **not adopted.** The review proposed a `<noscript>` style; the panel is streamed and stays hidden without JavaScript (Implementation Notes), so there is no state in which it would apply. Left to the review session and Meinich.
 
 ## Review Triage Log
+
+### Pass 1 (2026-12-04, `bmad-code-review` on `0395f39..c4ed05b`; layers: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor; triage by the BMAD session)
+
+Fixes in `fa2b8d5` (code and tests) and `78b0c93` (docs). Each row names the layer that raised it.
+
+| # | Finding | Layer | Verdict | Disposition |
+|---|---|---|---|---|
+| 1 | `nb.json` written with CRLF in `b1e2422` (420 CR, 0 in `1586497`), every line shown as changed | BMAD session's own reading of the diff | low | Fixed, `c4ed05b` (before the review layers ran) |
+| 2 | Desktop rows past 20 unreachable without JavaScript | Edge Case Hunter, Blind Hunter, Verification Gap, Acceptance Auditor | false | The analysis panel is a streamed Suspense segment (`<div hidden id="S:2">`, `main` stays `aria-busy`) that only the inline script reveals, so without JavaScript no row was ever shown, before this story as after it (implementation agent, curl of the built `/analyse/912159329/peers`). Change Log (g) |
+| 3 | The front page's demo links' `prefetch={false}` fails no test | Verification Gap, Acceptance Auditor | medium | Fixed: `e2e/search.spec.ts` "the front page's demo links prefetch nothing" |
+| 4 | The desktop table's open state untested across an exclusion and a band change | Verification Gap | medium | Fixed: `e2e/peer-adjust.spec.ts` "\"Vis alle\" at 1280 px stays open across an exclusion and closes when the band changes" |
+| 5 | Peer links go to the bare path, which redirects a covered company to Oversikt: two analysis-budget requests per click (AD-10) | Blind Hunter | medium | Fixed: `href` is `/analyse/{orgnr}/oversikt`; `test/analysis/peer-rows.test.ts`, `e2e/peers.spec.ts`. Demo C keeps the bare path, its canonical page |
+| 6 | Peer name links 24 px tall on the phone, below the 44 px target (UX-DR4) | Blind Hunter | medium | Fixed: `min-h-11 md:min-h-6`; `e2e/peers.spec.ts` "each peer's name opens its own analysis" checks at least 44 px |
+| 7 | The front page lines state facts no test holds | Blind Hunter | low | Fixed for B: `test/db/demo-companies.test.ts` "demo B has a negative 2025 driftsresultat"; A's «nær medianen» rests on the hand check in Design Notes |
+| 8 | The edge-label test hard-codes the edge columns' x | Blind Hunter | low | Fixed: reads `DESKTOP`/`PHONE` from `src/analysis/beeswarm.ts` |
+| 9 | `DESKTOP_ROWS` lives in `phone-cards.ts` | Blind Hunter | low | Fixed: renamed `list-limits.ts` |
+| 10 | Additions beyond the spec not recorded (restore opens «Vis alle», no prefetch on the front page, line-through on the link, search tests scoped) | Acceptance Auditor | medium | Each kept as a decision with its test: Spec Change Log (a)–(d); EXPERIENCE.md and AGENTS.md follow |
+| 11 | Demo B's height after, and decision 10's evidence, not recorded | Blind Hunter, Acceptance Auditor | medium | Fixed: Implementation Notes (1 663 px after, 12 904 px before; the prefetch test failed 3 of 3 runs with its guard removed) |
+| 12 | `peers.funnel.wholeBand`'s wording not in the spec | Blind Hunter | low | Recorded: Change Log (e) |
+| 13 | Shared «Vis alle» state renders the hidden phone cards when the desktop table opens | Acceptance Auditor (asked by Meinich) | false | Payload per tab and initial HTML unchanged (the phone rows were already sent as strings); only the client DOM grows after «Vis alle» is pressed, `display:none`, out of the accessibility tree, nothing prefetched. Nothing measured changes, so no change (Implementation Notes) |
+| 14 | The search field's own demo links to A and B prefetch and go through the bare-path redirect | Acceptance Auditor | medium, pre-existing (Story 1.6b) | Deferred: `deferred-work.md`, "code review of spec-5-8" |
+| 15 | `openOnRestore` opens «Vis alle» even if the restore then fails, and does nothing without a provider | Blind Hunter, Edge Case Hunter | low | Rejected: a restore always changes the URL (the provider refuses only an exclude at the cap), a failed request leaves only more rows shown, and every page has the provider; the no-provider path is component tests |
+| 16 | A band reached by Back/Forward reopens «Vis alle» if it was opened at that band | Edge Case Hunter | low | Rejected: the same per-band rule the phone toggle has had since Story 2.8, and the visitor opened it at that band |
+| 17 | `BELOW` is 36 even with no edge labels | Edge Case Hunter | low | Rejected: the axis runs P5–P95, so a group with a comparison almost always has dots past both ends; a conditional geometry is more than the blank line is worth |
+| 18 | «Derfor består peer-gruppen av alle …» beside "{n} ekskludert av deg" | Blind Hunter | low | Rejected: the sentence says how the group is chosen (PRD glossary, "Peer group": the funnel's group, which the user then adjusts); the exclusion line below it says what the user took out |
+| 19 | The hero test may pass without `md:self-start` | Blind Hunter | false | It failed with the guard removed: hero gap 333 px against at most 1 (implementation report, `buildA.txt`) |
+| 20 | «Vis alle» has a fixed `aria-expanded={false}` | Blind Hunter | low | Rejected: the button is removed on open, as the phone toggle's has been since Story 2.7 |
+| 21 | `key={band}` repeats the provider's per-band state | Blind Hunter | low | Rejected: harmless, and the no-provider path needs it |
+| 22 | Spec and story status not moved to review | Blind Hunter, Acceptance Auditor | low | Fixed with this log: spec `in-review`, story `review` |
+| 23 | No session file or sesjonslogg yet | Blind Hunter | low | Before the PR (AGENTS.md); not a code finding |
+| 24 | Row 7 says "row 21's link", the code focuses the first revealed row | Acceptance Auditor | low | Rejected: the fix would edit the frozen spec; the code follows EXPERIENCE.md ("the first row it reveals") |
+
+The e2e guards for findings 3, 4, 6 and 8 are shown failing in the full e2e run, which waits until memory is freed (Meinich, 2026-12-04).

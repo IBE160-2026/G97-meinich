@@ -16,8 +16,14 @@
 //   classification and text agree.
 //
 // Neither was chosen to show an AI layer, and neither is in the labelled
-// set. Demo company C (the uncovered state) is step 1's [demo_company_c] in
-// ingest/config.toml.
+// set.
+//
+// Demo company C (the uncovered state) is `DEMO_COMPANY_C`, kept apart from
+// `DEMO_COMPANIES` so the search's no-match and unknown-orgnr states keep
+// linking A and B only; the front page links all three (Story 5.8, decision
+// 4). Step 1 and scripts/document-set.ts read it from [demo_company_c] in
+// ingest/config.toml; test/db/demo-companies.test.ts holds this constant
+// equal to that section and to the loaded seed.
 //
 // Names are written as the register stores them.
 
@@ -30,3 +36,5 @@ export const DEMO_COMPANIES: readonly [DemoCompany, DemoCompany] = [
   { orgnr: '922425620', navn: 'TRETOEN AS' },
   { orgnr: '912159329', navn: 'HUMA AS' },
 ];
+
+export const DEMO_COMPANY_C: DemoCompany = { orgnr: '967534579', navn: 'KANTALL AS' };

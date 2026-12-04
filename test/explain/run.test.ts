@@ -42,6 +42,7 @@ import {
   Refusal,
   type Store,
   type StoredExplanation,
+  ceilingDollars,
   planLines,
   runExplain,
   storedResponses,
@@ -616,7 +617,7 @@ describe('a run', () => {
     const options: Options = { selection, labelled: () => new Set() };
     const plan = await planLines(store, options, () => AT);
     expect(plan).toContain('  would send 1; unchanged 0; pending 0');
-    expect(plan.filter((line) => line.startsWith(`  ceiling over all 3 attempts, checked against --max-usd: $${costPlan([demoA]).ceiling.usd.mul(MAX_ATTEMPTS).toFixed(4)};`))).toHaveLength(1);
+    expect(plan.filter((line) => line.startsWith(`  ceiling over all 3 attempts, checked against --max-usd: $${costPlan([demoA]).ceiling.usd.mul(MAX_ATTEMPTS).toFixed(4, Decimal.ROUND_UP)};`))).toHaveLength(1);
     const model = resuming([GOOD]);
     expect(await runExplain(deps(store, () => model), options, CAP)).toBe(0);
     expect(batches.get('left-batch')).toMatchObject({ collectedAt: null, lostReason: null });
@@ -1133,6 +1134,20 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
 
   const oneSend = costPlan([demoA]).ceiling.usd;
   const dollars = (amount: Decimal) => `$${amount.toFixed(4)}`;
+  // A ceiling is printed rounded up (Story 5.5b, run.step2 id 891); an estimate to the nearest.
+  const up = (amount: Decimal) => `$${amount.toFixed(4, Decimal.ROUND_UP)}`;
+
+  // Story 5.5b (deferred-work, run.step2 id 891): an exact ceiling between two four-decimal figures prints as the upper,
+  // so the printed figure, given as --max-usd, passes the check. Rounded to the nearest it printed $17.3080 and refused.
+  it('a ceiling between two four-decimal figures prints as the upper, and the printed figure passes the check', () => {
+    const exact = new Decimal('17.30801');
+    expect(exact.decimalPlaces()).toBeGreaterThan(4);
+    const shown = ceilingDollars(exact);
+    expect(shown).toBe('$17.3081');
+    expect(exact.gt(new Decimal(shown.slice(1)))).toBe(false);
+    // A ceiling already on four decimals prints as itself.
+    expect(ceilingDollars(new Decimal('17.4065'))).toBe('$17.4065');
+  });
 
   it('refuses when the ceiling over all attempts is above --max-usd', async () => {
     expect(oneSend.gt(0)).toBe(true);
@@ -1163,9 +1178,9 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     const lines = await planLines(store, ALL, () => AT);
     const oneSendLines = lines.filter((line) => line.startsWith('  ceiling of one send (max_tokens on every request):'));
     expect(oneSendLines).toHaveLength(1);
-    expect(oneSendLines[0]?.endsWith(dollars(oneSend))).toBe(true);
+    expect(oneSendLines[0]?.endsWith(up(oneSend))).toBe(true);
     expect(lines).toContain(
-      `  ceiling over all 3 attempts, checked against --max-usd: ${dollars(oneSend.mul(MAX_ATTEMPTS))}; measured central of one send beside it: ${dollars(costPlan([demoA]).central.usd)}`,
+      `  ceiling over all 3 attempts, checked against --max-usd: ${up(oneSend.mul(MAX_ATTEMPTS))}; measured central of one send beside it: ${dollars(costPlan([demoA]).central.usd)}`,
     );
     expect(runs[0]?.counts).toMatchObject({ plan: true, sent: 0, attempts: [] });
   });
@@ -1184,7 +1199,7 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
       `  central, measured per answer by payload kind (1 with a capital gap, 2 without): ${new Decimal(inTokens).div(1_000_000).toFixed(4)} M in, ${new Decimal(outTokens).div(1_000_000).toFixed(4)} M out, ${dollars(usd)}`,
     );
     const ceiling = costPlan([demoA, plain, plain]).ceiling.usd.mul(MAX_ATTEMPTS);
-    expect(lines).toContain(`  ceiling over all 3 attempts, checked against --max-usd: ${dollars(ceiling)}; measured central of one send beside it: ${dollars(usd)}`);
+    expect(lines).toContain(`  ceiling over all 3 attempts, checked against --max-usd: ${up(ceiling)}; measured central of one send beside it: ${dollars(usd)}`);
   });
 });
 
@@ -1542,7 +1557,7 @@ describe('batch recovery (Story 4.3b: R16, R17, decision 5)', () => {
     const lost = fakeStore({ [GOOD]: explaining() });
     leftBatch(lost.batches, [request(GOOD)]);
     const plan = await planLines(lost.store, ALL, () => AT);
-    expect(plan.filter((line) => line.startsWith(`  ceiling over all 3 attempts, checked against --max-usd: $${oneSend.mul(MAX_ATTEMPTS).toFixed(4)};`))).toHaveLength(1);
+    expect(plan.filter((line) => line.startsWith(`  ceiling over all 3 attempts, checked against --max-usd: $${oneSend.mul(MAX_ATTEMPTS).toFixed(4, Decimal.ROUND_UP)};`))).toHaveLength(1);
     expect(plan).toContain('  would send 0; unchanged 0; pending 1');
     const lostModel = storedResponses(RESPONSES, { 'left-batch': { reason: 'not_found', at: 'ended' } });
     expect(await runExplain(deps(lost.store, () => lostModel), ALL, oneSend.mul(MAX_ATTEMPTS))).toBe(0);
@@ -1860,7 +1875,7 @@ describe('R13 and X1 (Story 5.5a, decisions 6 and 8)', () => {
     expect(lines).toContain('  would send 1; unchanged 0; pending 0');
     expect(lines).toContain('  explained under the same digest, model and prompt, refused by the checks now, sent again: recommending_phrase 1');
     expect(lines).toContain(
-      `  ceiling over all 3 attempts, checked against --max-usd: $${costPlan([demoA]).ceiling.usd.mul(MAX_ATTEMPTS).toFixed(4)}; measured central of one send beside it: $${costPlan([demoA]).central.usd.toFixed(4)}`,
+      `  ceiling over all 3 attempts, checked against --max-usd: $${costPlan([demoA]).ceiling.usd.mul(MAX_ATTEMPTS).toFixed(4, Decimal.ROUND_UP)}; measured central of one send beside it: $${costPlan([demoA]).central.usd.toFixed(4)}`,
     );
     expect(runs[0]?.counts).toMatchObject({ plan: true, withheld_by_checks: { recommending_phrase: 1 } });
     // --plan writes nothing: the row stands.

@@ -395,8 +395,14 @@ async function workOf(store: Store, options: Options, counts: Counts, dataset: '
 
 const millions = (n: number) => new Decimal(n).div(1_000_000).toFixed(4);
 const dollars = (amount: Decimal) => `$${amount.toFixed(4)}`;
-const planLine = (name: string, estimate: CostPlan['high']) =>
-  `  ${name}: ${millions(estimate.inputTokens)} M in, ${millions(estimate.outputTokens)} M out, ${dollars(estimate.usd)}`;
+/**
+ * A ceiling as --plan and the refusal print it: rounded up to four decimals, so the figure shown, given as --max-usd,
+ * always passes the check against the exact ceiling (Story 5.5b, deferred-work; run.step2 id 891 printed $17.3080 for
+ * an exact ceiling just above it and refused that figure).
+ */
+export const ceilingDollars = (amount: Decimal) => `$${amount.toFixed(4, Decimal.ROUND_UP)}`;
+const planLine = (name: string, estimate: CostPlan['high'], shown: (amount: Decimal) => string = dollars) =>
+  `  ${name}: ${millions(estimate.inputTokens)} M in, ${millions(estimate.outputTokens)} M out, ${shown(estimate.usd)}`;
 const tally = (counts: Partial<Record<string, number>>) =>
   Object.keys(counts).length === 0 ? 'none' : Object.entries(counts).map(([key, n]) => `${key} ${n ?? 0}`).join(', ');
 const words = (counts: Record<string, number>) => Object.entries(counts).map(([word, n]) => `«${word}» ${n}`).join(', ');
@@ -442,8 +448,8 @@ export async function planLines(store: Store, options: Options, now: () => Date 
         plan.central,
       ),
       planLine('high', plan.high),
-      planLine('ceiling of one send (max_tokens on every request)', oneSend),
-      `  ceiling over all ${MAX_ATTEMPTS} attempts, checked against --max-usd: ${dollars(allAttempts)}; measured central of one send beside it: ${dollars(plan.central.usd)}`,
+      planLine('ceiling of one send (max_tokens on every request)', oneSend, ceilingDollars),
+      `  ceiling over all ${MAX_ATTEMPTS} attempts, checked against --max-usd: ${ceilingDollars(allAttempts)}; measured central of one send beside it: ${dollars(plan.central.usd)}`,
       `  direction words: ${words(counts.wording.direction)}`,
       `  rank words: ${words(counts.wording.rank)}`,
     ];
@@ -772,7 +778,7 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
       // Once, before anything is sent: the most this run can spend, every company sent MAX_ATTEMPTS times (decision 7).
       if (allAttempts.gt(maxUsd)) {
         throw new Refusal(
-          `the ceiling over all ${MAX_ATTEMPTS} attempts ${dollars(allAttempts)} (one send ${dollars(oneSend.usd)}) is above --max-usd ${maxUsd.toString()}; nothing sent`,
+          `the ceiling over all ${MAX_ATTEMPTS} attempts ${ceilingDollars(allAttempts)} (one send ${ceilingDollars(oneSend.usd)}) is above --max-usd ${maxUsd.toString()}; nothing sent`,
         );
       }
       // An uncollected batch whose every request is a stale company's holds nothing to store: it is marked

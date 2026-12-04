@@ -3,7 +3,7 @@
 **Date:** 2026-12-02 – 2026-12-04
 **Tool:** Claude Code (Opus 5.5). The BMAD session ran the story; a separate review session checked each prompt, each ceiling and each run record before Meinich's next prompt.
 **Story / issue:** #104, Story 5.5b (FR-52, FR-54, FR-73)
-**Result:** branch `story/5.5b-explanation-review` (the PR links the commits); spec `_bmad-output/implementation-artifacts/spec-5-5b-30-explanations-read-by-a-person-and-the-seed.md`
+**Result:** branch `story/5.5b-explanation-review`, PR #106 (https://github.com/IBE160-2026/G97-meinich/pull/106); spec `_bmad-output/implementation-artifacts/spec-5-5b-30-explanations-read-by-a-person-and-the-seed.md`
 
 ## Goal
 
@@ -56,4 +56,4 @@ Failure rate by what the text begins with (runs 770 → 892 → 901): a profit g
 
 - Spec: Decisions, Implementation Notes («The reading»), Spec Change Log 2026-12-03 and 2026-12-04, Review Triage Log.
 - `deferred-work.md`: the ceiling's rounding (id 891, closed); the seed load's `defaultAnalysis` time (Story 5.7).
-- Issue #104; the PR is linked here when it is opened.
+- Issue #104; PR #106: https://github.com/IBE160-2026/G97-meinich/pull/106

@@ -77,7 +77,7 @@ describe('the withheld explanation (Story 4.4)', () => {
   });
 
   it('writes one line with the event and a reason from the closed set, and no orgnr', () => {
-    expect(WITHHELD_REASONS).toHaveLength(37);
+    expect(WITHHELD_REASONS).toHaveLength(40);
     for (const reason of WITHHELD_REASONS) {
       expect(JSON.parse(logLine('warn', 'analysis.explanationWithheld', { reason }) ?? 'null'), reason).toEqual({
         level: 'warn',

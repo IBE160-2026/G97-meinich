@@ -269,8 +269,9 @@ describe('direction (decision 5)', () => {
     expect(check(template)).toEqual(fails('direction_word_before_slot'));
   });
 
-  it('«og» starts a new clause: «bedre enn {{x.plassering}} og {{x.retning}}» passes', () => {
-    expect(check('Driftsmarginen er bedre enn {{driftsmargin.plassering}} og {{driftsmargin.retning}}.')).toEqual(PASS);
+  // The placement with its count since Story 5.5b (placement_without_count).
+  it('«og» starts a new clause: «bedre enn {{x.plassering}} av {{antall}} og {{x.retning}}» passes', () => {
+    expect(check('Driftsmarginen er bedre enn {{driftsmargin.plassering}} av {{antall}} og {{driftsmargin.retning}}.')).toEqual(PASS);
   });
 
   it.each([
@@ -351,7 +352,62 @@ describe('direction (decision 5)', () => {
 
   it('a placement without a verb', () => {
     expect(check('Driftsmarginen er {{driftsmargin.egen}}, og bedre enn {{driftsmargin.plassering}}.')).toEqual(fails('placement_without_verb'));
-    expect(check('Driftsmarginen er {{driftsmargin.egen}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}}.')).toEqual(PASS);
+    expect(check('Driftsmarginen er {{driftsmargin.egen}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av {{antall}}.')).toEqual(PASS);
+  });
+});
+
+// Story 5.5b, Meinich's reading of 2026-12-04: three wordings of run 892's texts, each refused.
+describe('the reading of 2026-12-04 (Story 5.5b)', () => {
+  it.each([
+    ['the own value after a name', 'Driftsmarginen, {{driftsmargin.egen}}, ligger {{driftsmargin.retning}}.'],
+    ['the boundary after a phrase', 'Driftsmarginen ligger {{driftsmargin.retning}}; om den nådde grensen for beste fjerdedel, {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år.'],
+  ])('value_between_commas: %s', (_label, template) => {
+    expect(check(template)).toEqual(fails('value_between_commas'));
+  });
+
+  it.each([
+    ['one comma only', 'Driftsmarginen er {{driftsmargin.egen}}, den ligger {{driftsmargin.retning}}.'],
+    ['the median between commas', 'Driftsmarginen ligger {{driftsmargin.retning}}, mot en median på {{driftsmargin.median}}, og er {{driftsmargin.egen}}.'],
+    ['a slot before the first comma, not a name', 'I {{aar}}, {{driftsmargin.egen}}, er driftsmarginen {{driftsmargin.retning}}.'],
+  ])('value_between_commas passes %s', (_label, template) => {
+    expect(check(template)).toEqual(PASS);
+  });
+
+  it('on_the_boundary: «på grensen for beste fjerdedel», any case and whitespace', () => {
+    expect(check('Med en driftsmargin på grensen for beste fjerdedel, som er {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år.')).toEqual(
+      fails('on_the_boundary'),
+    );
+    expect(check('Med en driftsmargin PÅ grensen\nfor beste  fjerdedel ville driftsresultatet øke med {{driftsmargin.gap}} per år.')).toEqual(fails('on_the_boundary'));
+    expect(check('Hvis driftsmarginen hadde vært {{driftsmargin.beste}}, som er grensen for beste fjerdedel, ville driftsresultatet økt med {{driftsmargin.gap}} per år.')).toEqual(PASS);
+  });
+
+  it.each([
+    ['no count', 'Driftsmarginen er bedre enn {{driftsmargin.plassering}}.'],
+    ['«av de andre»', 'Driftsmarginen er bedre enn {{driftsmargin.plassering}} av de andre.'],
+    ['the fixed phrase at the first placement', 'Driftsmarginen er bedre enn {{driftsmargin.plassering}} av de sammenlignbare selskapene.'],
+    ['words between «av» and {{antall}}', 'Driftsmarginen er bedre enn {{driftsmargin.plassering}} av alle {{antall}}.'],
+    [
+      'a later placement with {{antall}}',
+      'Driftsmarginen er bedre enn {{driftsmargin.plassering}} av de sammenlignbare selskapene. Totalkapitalrentabiliteten er bedre enn {{totalkapitalrentabilitet.plassering}} av {{antall}}.',
+    ],
+    [
+      'a later placement with «av de samme selskapene»',
+      'Driftsmarginen er bedre enn {{driftsmargin.plassering}} av {{antall}}. Totalkapitalrentabiliteten er bedre enn {{totalkapitalrentabilitet.plassering}} av de samme selskapene.',
+    ],
+    [
+      'a later placement with nothing',
+      'Driftsmarginen er bedre enn {{driftsmargin.plassering}} av {{antall}}. Totalkapitalrentabiliteten er bedre enn {{totalkapitalrentabilitet.plassering}}.',
+    ],
+  ])('placement_without_count: %s', (_label, template) => {
+    expect(check(template)).toEqual(fails('placement_without_count'));
+  });
+
+  it('placement_without_count passes the first placement with «av {{antall}}» and a later one with the fixed phrase', () => {
+    expect(
+      check(
+        'Driftsmarginen er bedre enn {{driftsmargin.plassering}} av {{antall}}. Totalkapitalrentabiliteten er bedre enn {{totalkapitalrentabilitet.plassering}} av de sammenlignbare selskapene, og den ligger {{totalkapitalrentabilitet.retning}}.',
+      ),
+    ).toEqual(PASS);
   });
 });
 
@@ -565,11 +621,12 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     // Story 5.5b, decision 1: «ligger {{x.retning}}, med {{x.egen}}» is the comma form value_after_direction refuses.
     ['run 199\'s capital-gap text, as slots', fails('value_after_direction')],
     ['run 193\'s capital-gap text, as slots', fails('value_after_direction')],
-    ['run 199\'s first printed example, as slots', PASS],
+    // Story 5.5b, Meinich's reading of 2026-12-04: a placement not followed by «av {{antall}}» is refused.
+    ['run 199\'s first printed example, as slots', fails('placement_without_count')],
     // Story 5.5b, decision 2: «er høyere enn grensen for beste fjerdedel» is refused before its absence claim.
     ['run 199\'s second printed example, as slots (its strength set on the fixture\'s totalkapitalrentabilitet)', fails('compares_with_boundary')],
     ['run 199\'s third printed example, as slots', PASS],
-    ['«totalkapitalrentabilitet» and «beste fjerdedel»', PASS],
+    ['«totalkapitalrentabilitet» and «beste fjerdedel»', fails('placement_without_count')],
     ['«tredje største kapitalgapet»', fails('rank_word_outside_slot')],
     ['«i prosent»', PASS],
     ["«én» and a direction slot (the note is the card's own since Story 5.5a)", PASS],
@@ -585,7 +642,7 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ].map(([key, text]) => [key, withoutPlaceholders(text).normalize().toLowerCase()] as const);
     expect(texts.length).toBeGreaterThan(300);
     const reasons = Object.keys(TEXT_MATCHERS) as TextReason[];
-    expect(reasons).toHaveLength(14);
+    expect(reasons).toHaveLength(15);
     const hits = texts.flatMap(([key, text]) => reasons.flatMap((reason) => TEXT_MATCHERS[reason](text).map((match) => [key, reason, match] as const)));
     expect(hits).toEqual(EXPECTED_TEXT_HITS);
 

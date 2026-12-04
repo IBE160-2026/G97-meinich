@@ -236,8 +236,8 @@ describe('the figure links (decision 5)', () => {
     expect(linked.map((part) => part.text)).toEqual([
       '−5,3 %',
       '4,2 %',
-      '12 sammenlignbare selskaper',
       '17 %',
+      '12 sammenlignbare selskaper',
       '11,8 %',
       '1 234 567 kr',
       '0,65',

@@ -272,6 +272,8 @@ describe('a run', () => {
       'lgd.rang',
       'oml.egen',
       'oml.plassering',
+      // Story 5.5b, 2026-12-04: the stored response's placement is followed by «av {{antall}}» (placement_without_count).
+      'antall',
     ]);
     expect(fetchSpy).not.toHaveBeenCalled();
   });

@@ -510,13 +510,15 @@ export async function insertSyntheticDocuments(): Promise<void> {
  * written here by hand for its default analysis, which names the profit gap
  * (driftsmargin), three capital gaps (oml, then the working-capital total,
  * then kfd), no strength and no note. The spec asserts that it passes the
- * figure test and the phrase test before it is stored.
+ * figure test and the phrase test before it is stored. Since Story 5.5b
+ * (Spec Change Log 2026-12-04) its placement is followed by «av {{antall}}»
+ * and its boundary stands after «som er», not between two commas.
  */
 export const SYNTHETIC_EXPLANATION = {
   template:
-    'I {{aar}} er driftsmarginen {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}} blant {{antall}}. ' +
-    'Driftsmarginen ligger {{driftsmargin.retning}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av gruppen. ' +
-    'Om driftsmarginen nådde grensen for beste fjerdedel, {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år. ' +
+    'I {{aar}} er driftsmarginen {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}}. ' +
+    'Driftsmarginen ligger {{driftsmargin.retning}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av {{antall}}. ' +
+    'Om driftsmarginen nådde grensen for beste fjerdedel, som er {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år. ' +
     'Omløpshastigheten på driftseiendelene er {{oml.egen}}, og å nå beste fjerdedel ville frigjøre {{oml.gap}} i kapital én gang; ' +
     'det er {{oml.rang}} blant engangsgapene i kapital. ' +
     'Arbeidskapitalen gir et kapitalgap på {{arbeidskapital.gap}} én gang, {{arbeidskapital.rang}}. ' +

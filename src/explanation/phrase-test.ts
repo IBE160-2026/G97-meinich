@@ -36,6 +36,7 @@ import {
   WORKING_CAPITAL,
   WORKING_CAPITAL_PARTS,
   CLAUSE_WORDS,
+  COMMA_VALUE_FIELDS,
   DIRECTION_BEFORE_AVERAGE,
   DIRECTION_FIELD,
   DIRECTION_WORDS_BEFORE_SLOT,
@@ -44,11 +45,14 @@ import {
   GAP_FIELD,
   IMPERATIVES,
   KIND,
+  LATER_PLACEMENT_COUNT,
   LITERAL_BETTER,
   META_TEXT,
   NOTE_PARAPHRASES,
+  ON_THE_BOUNDARY,
   OTHER_YEARS,
   PHRASE_PASS,
+  PLACEMENT_COUNT_WORD,
   PLACEMENT_FIELD,
   PLACEMENT_VERBS,
   RANK_WORDS,
@@ -143,6 +147,7 @@ function boundaryComparisons(text: string): string[] {
     .flatMap((sentence) => matchesOf(BOUNDARY_COMPARISON_PATTERN, sentence));
 }
 const RANK_PATTERN = wholeWords(RANK_WORDS);
+const ON_THE_BOUNDARY_PATTERN = wholeWords(ON_THE_BOUNDARY);
 // The whole text between a direction slot and the next slot: «med», with or without a comma before it (value_after_direction).
 const VALUE_AFTER_DIRECTION_PATTERN = new RegExp(
   '^' + /\s*,?\s*/u.source + '(?:' + alternatives(VALUE_AFTER_DIRECTION) + ')' + /\s*$/u.source,
@@ -169,6 +174,51 @@ function valueAfterDirection(parts: readonly TemplatePart[]): boolean {
     );
   });
 }
+// The model's words around a value slot between two commas: a letter and a comma before it, a comma after it.
+const COMMA_AFTER_WORDS = /\p{L}\s*,\s*$/u;
+const COMMA_FIRST = /^\s*,/u;
+
+/**
+ * Whether an `egen` or `beste` slot stands between two commas right after a name or a phrase (Story 5.5b, Meinich's
+ * reading of 2026-12-04): «Totalkapitalrentabiliteten, {{x.egen}}, er …» and «… fjerdedel, {{x.beste}}, ville …».
+ */
+function valueBetweenCommas(parts: readonly TemplatePart[]): boolean {
+  return parts.some((part, at) => {
+    if (part.kind !== KIND.slot || !(COMMA_VALUE_FIELDS as readonly string[]).includes(fieldOfSlot(part.id))) return false;
+    const before = parts[at - 1];
+    const after = parts[at + 1];
+    return (
+      before !== undefined &&
+      before.kind === KIND.text &&
+      COMMA_AFTER_WORDS.test(before.text.normalize()) &&
+      after !== undefined &&
+      after.kind === KIND.text &&
+      COMMA_FIRST.test(after.text)
+    );
+  });
+}
+
+// The whole text between the first placement slot and the {{antall}} slot; the start of the text after a later one.
+const FIRST_PLACEMENT_COUNT = new RegExp('^' + WHITESPACE + phraseSource(PLACEMENT_COUNT_WORD) + WHITESPACE + '$', TEST_FLAGS);
+const LATER_PLACEMENT_COUNT_PATTERN = new RegExp('^' + WHITESPACE + phraseSource(LATER_PLACEMENT_COUNT), TEST_FLAGS);
+
+/**
+ * Whether a placement slot does not say what it is among (Story 5.5b, Meinich's reading of 2026-12-04): the text's
+ * first placement slot is followed by «av» and the {{antall}} slot, every later one by «av de sammenlignbare
+ * selskapene» (`{{antall}}` is written once; slot_used_twice).
+ */
+function placementWithoutCount(parts: readonly TemplatePart[]): boolean {
+  const placements = parts.flatMap((part, at) => (part.kind === KIND.slot && fieldOfSlot(part.id) === PLACEMENT_FIELD ? [at] : []));
+  return placements.some((at, nth) => {
+    const between = parts[at + 1];
+    if (between === undefined || between.kind !== KIND.text) return true;
+    const text = between.text.normalize();
+    if (nth > 0) return !LATER_PLACEMENT_COUNT_PATTERN.test(text);
+    const next = parts[at + 2];
+    return !(FIRST_PLACEMENT_COUNT.test(text) && next !== undefined && next.kind === KIND.slot && next.id === COUNT_SLOT);
+  });
+}
+
 // An absence word, then within the window and the same clause a word an absence object begins.
 const ABSENCE_PATTERN = new RegExp(
   '(?:' + alternatives(ABSENCE_WORDS) + ')' + /[^.,;:!?]/u.source + '{0,' + String(ABSENCE_WINDOW) + '}?' + '(?:' + alternatives(ABSENCE_OBJECTS) + ')',
@@ -265,6 +315,7 @@ export const TEXT_MATCHERS = {
   misspelled_figure_name: misspelledNames,
   direction_phrase_outside_slot: (text: string) => [...matchesOf(DIRECTION_PHRASE_PATTERN, text), ...matchesOf(AVERAGE_ALONE_PATTERN, text)],
   compares_with_boundary: boundaryComparisons,
+  on_the_boundary: (text: string) => matchesOf(ON_THE_BOUNDARY_PATTERN, text),
   rank_word_outside_slot: (text: string) => matchesOf(RANK_PATTERN, text),
   absence_claim: (text: string) => matchesOf(ABSENCE_PATTERN, text),
   causal_phrase: (text: string) => matchesOf(CAUSAL_PATTERN, text),
@@ -424,8 +475,11 @@ export function phraseTest(row: StoredTemplate, analysis: ExplanationAnalysis): 
   if (clauseHas(DIRECTION_FIELD, DIRECTION_WORD_PATTERN).some(Boolean)) return fail(REASON.direction_word_before_slot);
   if (hits(REASON.direction_phrase_outside_slot)) return fail(REASON.direction_phrase_outside_slot);
   if (valueAfterDirection(parts)) return fail(REASON.value_after_direction);
+  if (valueBetweenCommas(parts)) return fail(REASON.value_between_commas);
   if (hits(REASON.compares_with_boundary) || bestSentenceComparisons(parts).length > 0) return fail(REASON.compares_with_boundary);
+  if (hits(REASON.on_the_boundary)) return fail(REASON.on_the_boundary);
   if (clauseHas(PLACEMENT_FIELD, PLACEMENT_VERB_PATTERN).some((has) => !has)) return fail(REASON.placement_without_verb);
+  if (placementWithoutCount(parts)) return fail(REASON.placement_without_count);
   if (ranksBeforeOrAwayFromTheirGap(parts)) return fail(REASON.rank_not_after_its_gap);
   const ranksCompanies = (at: number) => matchesOf(RANK_COMPANY_PATTERN, clauseAfter(parts, at)).length > 0 || countSlotInClauseAfter(parts, at);
   if (parts.some((part, at) => part.kind === KIND.slot && fieldOfSlot(part.id) === RANK_FIELD && ranksCompanies(at))) {

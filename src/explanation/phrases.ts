@@ -33,8 +33,11 @@ export const PHRASE_TEST_REASONS = [
   'direction_word_before_slot',
   'direction_phrase_outside_slot',
   'value_after_direction',
+  'value_between_commas',
   'compares_with_boundary',
+  'on_the_boundary',
   'placement_without_verb',
+  'placement_without_count',
   'rank_not_after_its_gap',
   'rank_among_companies',
   'rank_word_outside_slot',
@@ -70,6 +73,12 @@ export const RANK_FIELD: SlotField = 'rang';
 export const BEST_FIELD: SlotField = 'beste';
 /** The value slots that may not follow a direction slot and «med» (value_after_direction). */
 export const VALUE_FIELDS: readonly SlotField[] = ['egen', 'median', 'beste'];
+/**
+ * The value slots that may not stand between two commas right after a name or a phrase (value_between_commas; Story
+ * 5.5b, Meinich's reading of 2026-12-04: «Totalkapitalrentabiliteten, {{x.egen}}, er …», «… fjerdedel,
+ * {{x.beste}}, ville …» make heavy sentences; 4 085 of run 892's 4 518 stored templates).
+ */
+export const COMMA_VALUE_FIELDS: readonly SlotField[] = ['egen', 'beste'];
 
 // ---------------------------------------------------------------------------
 // recommending_phrase (decision 3): the text explains, it never advises.
@@ -284,6 +293,13 @@ export const BOUNDARY_COMPARISONS: readonly string[] = [
 /** Words that name the boundary of beste fjerdedel (compares_with_boundary). */
 export const BOUNDARY_WORDS: readonly string[] = ['grensen', 'beste fjerdedel'];
 
+/**
+ * on_the_boundary (Story 5.5b, Meinich's reading of 2026-12-04): «på grensen for beste fjerdedel» reads oddly; the
+ * fragments write «som er grensen for beste fjerdedel». 3 113 of run 892's 4 518 stored templates, from the profit
+ * fragment of decision 1.
+ */
+export const ON_THE_BOUNDARY: readonly string[] = ['på grensen for beste fjerdedel'];
+
 /** A placement slot's clause must hold one of these verbs (placement_without_verb). */
 export const PLACEMENT_VERBS: readonly string[] = [
   'er',
@@ -296,6 +312,16 @@ export const PLACEMENT_VERBS: readonly string[] = [
   'kommer',
   'befinner',
 ];
+
+/**
+ * placement_without_count (Story 5.5b, Meinich's reading of 2026-12-04): a placement says what it is among. The
+ * text's first placement slot is followed by `PLACEMENT_COUNT_WORD` and the {{antall}} slot; since {{antall}} is
+ * written once (slot_used_twice), every later placement slot is followed by `LATER_PLACEMENT_COUNT`. Anything else
+ * refuses: «av de andre», «av de samme selskapene», nothing. 1 287 of run 892's 4 518 stored templates, 40 of them
+ * with «av de andre».
+ */
+export const PLACEMENT_COUNT_WORD = 'av';
+export const LATER_PLACEMENT_COUNT = 'av de sammenlignbare selskapene';
 
 // ---------------------------------------------------------------------------
 // Other wording (decision 6, Boundaries).

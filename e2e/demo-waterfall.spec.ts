@@ -26,10 +26,10 @@ const waterfallButton = (page: Page, layout: 'd' | 'p') =>
     : page.locator('table[data-layout="phone"]')
   ).getByRole('button', { name: nb['keyFigures.foldout.waterfall'] });
 
-/** Opens the waterfall fold-out and its "Vis tallene" in one layout, and waits for the table. */
+/** Opens "Vis tallene" in the waterfall fold-out, open on load since Story 5.8, in one layout, and waits for the table. */
 async function openNumbers(page: Page, layout: 'd' | 'p'): Promise<Locator> {
   const button = waterfallButton(page, layout);
-  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
   await expect(button).toHaveAttribute('aria-controls', `kf-${layout}-fold-waterfall`);
   const body = page.locator(`[id="kf-${layout}-fold-waterfall"]`);
   await expect(body).toBeVisible();

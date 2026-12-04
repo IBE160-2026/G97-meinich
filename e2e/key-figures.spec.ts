@@ -419,8 +419,8 @@ test.describe('the decomposition fold-outs (Story 3.2)', () => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/analyse/${A.orgnr}/nokkeltall`);
       const button = scope(page).getByRole('button', { name: nb['keyFigures.foldout.waterfall'] });
-      await expect(button).toHaveAttribute('aria-expanded', 'false');
-      await button.click();
+      // Open on load since Story 5.8.
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
       await expect(button).toHaveAttribute('aria-controls', `kf-${layout}-fold-waterfall`);
       const body = page.locator(`[id="kf-${layout}-fold-waterfall"]`);
       await expect(body).toBeVisible();
@@ -430,6 +430,29 @@ test.describe('the decomposition fold-outs (Story 3.2)', () => {
       // Story 3.8: no waterfall, so no drill-down of one, anywhere on the page.
       await expect(page.locator('[data-provenance-trigger*="-wf-prov-"]')).toHaveCount(0);
       await noSidewaysScroll(page);
+    }
+  });
+
+  // Story 5.8, decision 2: "Hva forklarer marginavviket?" is open when the
+  // page loads, on the desktop and the phone; the two decompositions stay
+  // closed. A press still closes and opens it.
+  test('the waterfall is open on load, the other fold-outs closed', async ({ page }) => {
+    for (const [width, scope, layout] of [
+      [1280, region, 'd'],
+      [375, phone, 'p'],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/analyse/${A.orgnr}/nokkeltall`);
+      const waterfall = scope(page).getByRole('button', { name: nb['keyFigures.foldout.waterfall'] });
+      await expect(waterfall).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator(`[id="kf-${layout}-fold-waterfall"]`)).toBeVisible();
+      for (const which of ['margin', 'pay'] as const) {
+        await expect(scope(page).getByRole('button', { name: nb[`keyFigures.foldout.${which}`] })).toHaveAttribute('aria-expanded', 'false');
+        await expect(page.locator(`[id="kf-${layout}-fold-${which}"]`)).toBeHidden();
+      }
+      await waterfall.click();
+      await expect(waterfall).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.locator(`[id="kf-${layout}-fold-waterfall"]`)).toBeHidden();
     }
   });
 

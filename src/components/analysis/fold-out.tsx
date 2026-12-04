@@ -3,8 +3,10 @@
 // an `h3` whose one child is a `button` with `aria-expanded` and
 // `aria-controls`, and a ▸/▾ caret marked `aria-hidden`; the body below it
 // is `hidden` until opened, on `surface-foldout`, indented 30 px from `md`
-// and 16 px below it. Closed by default. The native button gives Enter and
-// Space. Inline, never a dialog. Written by hand: no new dependency.
+// and 16 px below it. Closed by default, unless `defaultOpen` (Story 5.8:
+// "Hva forklarer marginavviket?" opens by default). The native button gives
+// Enter and Space. Inline, never a dialog. Written by hand: no new
+// dependency.
 //
 // Story 3.3: a fold-out can be opened from elsewhere on the page, with no
 // URL state: a link (`FoldOutLink`) dispatches `OPEN_FOLD_OUT` with the
@@ -24,6 +26,7 @@ export function FoldOut({
   bodyId,
   heading,
   headingId,
+  defaultOpen = false,
   children,
 }: {
   /** The body's id, unique on the page. */
@@ -31,9 +34,11 @@ export function FoldOut({
   readonly heading: string;
   /** The heading's id, for a link to it; unique on the page. */
   readonly headingId?: string;
+  /** Whether it is open when the page renders (Story 5.8: the margin waterfall). */
+  readonly defaultOpen?: boolean;
   readonly children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const onOpen = (event: Event) => {

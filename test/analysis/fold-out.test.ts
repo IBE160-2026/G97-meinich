@@ -33,4 +33,22 @@ describe('the fold-out', () => {
     // Inline, never a dialog.
     expect(html).not.toMatch(/role="dialog"|<dialog/);
   });
+
+  // Story 5.8: the margin waterfall opens by default.
+  it('open when rendered with defaultOpen', () => {
+    const html = renderToString(
+      createElement(
+        FoldOut as (props: {
+          readonly bodyId: string;
+          readonly heading: string;
+          readonly defaultOpen?: boolean;
+          readonly children?: ReactNode;
+        }) => ReactNode,
+        { bodyId: 'fold-2', heading: 'Hva forklarer marginavviket?', defaultOpen: true },
+        createElement('p', null, 'Innhold'),
+      ),
+    );
+    expect(html).toMatch(/<button type="button" aria-expanded="true" aria-controls="fold-2"[^>]*><span aria-hidden="true"[^>]*>▾<\/span>/);
+    expect(/<div id="fold-2"([^>]*)>/.exec(html)?.[1]).not.toContain('hidden');
+  });
 });

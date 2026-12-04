@@ -334,6 +334,14 @@ Review pass 2 (2026-12-04), four layers over the diff `5057f85..37b42c4` (and `5
 | 2-R14 | BH | The committed texts are not in the diff | false | left out by instruction and checked apart; counts in «The seed commit» and now in a test (2-P8) | reject |
 | 2-R15 | AA | The capital sample missed its threshold three times | false | each accepted by Meinich in the Spec Change Log | reject |
 
+Review pass 3 (2026-12-04): the review session's review of PR #106 on `44fef09` (https://github.com/IBE160-2026/G97-meinich/pull/106#pullrequestreview-6189401840), drafted by the review session, a separate Claude Code session, and read and posted by Meinich. One finding fixed in its own commit (`983f59d`); every other line comment checked the code with no change. Totals only.
+
+| ID | Where | Finding | Verdict | Evidence | Route |
+|---|---|---|---|---|---|
+| 3-P1 | `prd.md:1259` (§10 SM-4) | SM-4 still described run 464 (4 257 stored, 316 failed) and said «Story 5.5b's reading of 30 texts answers that», while the seed ships run 901's texts | medium | run.step2 id 901 (4 541 explained, 32 failed after 4 758 requests) and id 956 (`unchanged` 4 541, `failed_unchanged` 32, none withheld) | patch (`983f59d`): the heading and «The full run» describe run 901, run 464 kept as one sentence of history; «What it does not show» became the reading's answer (2 876 of 4 541 templates hold the whole profit fragment) with open question 28; a `(change)` line in `.memlog.md` |
+| 3-N1 | `e2e/oversikt.spec.ts:577` | The expected text is built with `fillTemplate` from `src/`, the same filling the card uses through `fillParts`, so the test does not catch a filling defect | small | the links and the state are checked independently; `test/explanation/` tests the filling on its own | noted, no change (the review: an independent oracle could also check that the text holds demo A's driftsmargin as the key-figure table shows it) |
+| 3-C1 | `scripts/explain/run.ts`, `scripts/explain-compute.ts`, `src/explanation/phrase-test.ts`, `scripts/seed-load.ts`, `scripts/restore-explanations.ts`, `.github/workflows/ci.yml`, `scripts/explain/request.ts` | the ceiling's `ROUND_UP`; the local-documents guard; `placement_without_count`; the failed rows' unchecked insert; the restore's row comparison; the timeout of 30 (CI took 18 min 11 s, run 47329452999); the three fragments | checked, no finding | the review's line comments | no change |
+
 ## Verification
 
 **Commands:** AGENTS.md "Full verification", with the new step 7 order of decision 3.

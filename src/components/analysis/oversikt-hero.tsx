@@ -177,7 +177,7 @@ export function OversiktHero({
     <section
       aria-labelledby={KICKER_ID}
       data-testid="hero"
-      className="@container min-w-0 rounded-lg border border-divider p-card-padding-phone md:col-span-5 md:p-card-padding"
+      className="@container min-w-0 rounded-lg border border-divider p-card-padding-phone md:col-span-5 md:self-start md:p-card-padding"
     >
       {model.kind === 'compared' ? <TopNote className="m-0 mb-2 text-[13px] text-slate" /> : null}
       <h3 id={KICKER_ID} className="m-0 font-sans text-[11px] font-semibold tracking-[0.06em] text-slate uppercase">

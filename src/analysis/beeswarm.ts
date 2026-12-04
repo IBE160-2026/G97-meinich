@@ -85,9 +85,17 @@ export const STEP = 0.5;
 export const RADIUS_STEP = 0.5;
 /** It never steps below this. */
 export const MIN_RADIUS = 2;
-/** Room above the swarm (the company's name) and below it (the axis and its ticks). */
+/**
+ * Room above the swarm (the company's name) and below it: the axis, its tick
+ * labels, and since Story 5.8 one more line for the edge counts («‹ 3
+ * utenfor»), which on the tick line would collide with the outer ticks in
+ * the phone's 320-unit viewBox (decision 8).
+ */
 export const ABOVE = 28;
-export const BELOW = 24;
+export const BELOW = 36;
+/** The tick labels' baseline and the edge counts' baseline, below the axis line. */
+export const TICK_LABEL_DY = 15;
+export const EDGE_LABEL_DY = 27;
 /**
  * The swarm area is at least this tall, so a small, spread-out group still
  * has room for the median tick and the company's line (Story 3.4,
@@ -221,14 +229,15 @@ export type SwarmLayout = {
   /** The swarm area, top to bottom. */
   readonly swarmTop: number;
   readonly swarmBottom: number;
-  readonly axis: { readonly from: number; readonly to: number; readonly y: number };
+  /** The axis line, and the baselines of the tick labels and, a line below them, the edge counts. */
+  readonly axis: { readonly from: number; readonly to: number; readonly y: number; readonly tickLabelY: number; readonly edgeLabelY: number };
   /** Each plotted peer's centre, indexed as `BeeswarmView.entries`. */
   readonly dots: readonly { readonly x: number; readonly y: number }[];
   /** The company's marker on the axis; `clipped` names the side it fell outside, where the chevron points. */
   readonly company: { readonly x: number; readonly clipped: 'low' | 'high' | null; readonly label: PlotText };
   readonly median: number;
   readonly best: number;
-  /** The edge columns' counts, under each column; null for an empty column. */
+  /** The edge columns' counts, on their own line under the tick labels at each end; null for an empty column. */
   readonly edges: { readonly low: PlotText | null; readonly high: PlotText | null };
   /** Gridlines and their labels. */
   readonly ticks: readonly PlotText[];
@@ -352,7 +361,13 @@ function layout(
     radius: swarm.radius,
     swarmTop: ABOVE,
     swarmBottom: unit(ABOVE + area),
-    axis: { from: spec.axisFrom, to: spec.axisTo, y: unit(axisY) },
+    axis: {
+      from: spec.axisFrom,
+      to: spec.axisTo,
+      y: unit(axisY),
+      tickLabelY: unit(axisY + TICK_LABEL_DY),
+      edgeLabelY: unit(axisY + EDGE_LABEL_DY),
+    },
     dots,
     company: { x: companyX, clipped: own.clipped, label: companyLabel(companyX, subjectName, spec) },
     median: at(domain.median),

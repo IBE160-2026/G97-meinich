@@ -202,6 +202,12 @@ describe('clipped peers and the company', () => {
       expect(plot.dots.filter((dot) => dot.x === spec.edgeHigh)).toHaveLength(1);
       expect(plot.edges.low?.text).toBe(nb['oversikt.beeswarm.edgeLow'].replace('{k}', '1'));
       expect(plot.edges.high?.text).toBe(nb['oversikt.beeswarm.edgeHigh'].replace('{k}', '1'));
+      // Story 5.8: they say what they count, on their own line below the tick labels, inside the SVG.
+      expect(plot.edges.low?.text).toBe('‹ 1 utenfor');
+      expect(plot.edges.high?.text).toBe('1 utenfor ›');
+      expect(plot.axis.tickLabelY).toBeGreaterThan(plot.axis.y);
+      expect(plot.axis.edgeLabelY).toBeGreaterThanOrEqual(plot.axis.tickLabelY + 10);
+      expect(plot.axis.edgeLabelY + 3).toBeLessThanOrEqual(plot.height);
       // The company at the axis end, with the outward chevron's side.
       expect(plot.company.x).toBe(spec.axisFrom);
       expect(plot.company.clipped).toBe('low');

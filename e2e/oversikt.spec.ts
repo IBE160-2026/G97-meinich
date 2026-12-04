@@ -36,6 +36,9 @@ import { narrow } from '../test/narrow.ts';
 import { slotLink } from '../src/analysis/explanation-card.ts';
 import { fillParts, fillTemplate } from '../src/explanation/template.ts';
 import { defaultAnalysisOf, type SyntheticAnalysis } from './synthetic.ts';
+import { DEMO_COMPANIES } from '../src/demo-companies.ts';
+import { keyFigureRows } from '../src/analysis/key-figure-rows.ts';
+import { expectedDocumentBenchmark } from './seed-documents.ts';
 
 /** A box as `Locator.boundingBox` gives it once the element is laid out. */
 type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
@@ -293,8 +296,9 @@ test.describe('the rest of Oversikt (Story 3.4)', () => {
     // Outside the demo data, EBITDA-margin (2) is the first figure without a basis, with eleven more after it (7 and 8 among them).
     await expect(card(page, 'card-missing').locator('[data-card="name"]')).toHaveText(nb['fig.ebitda']);
     await expect(card(page, 'card-missing').locator('[data-card="value"]')).toHaveText(nb['analysis.figures.notInDataset']);
-    // "og 11 til" opens the table, keeping the settings.
-    await card(page, 'card-missing').getByRole('link', { name: 'og 11 til' }).click();
+    // Story 5.8: the other figures without a basis by name, then the link to the table, which opens it.
+    await expect(card(page, 'card-missing').locator('[data-card="others"]')).toHaveText(/^Også uten grunnlag: /);
+    await card(page, 'card-missing').getByRole('link', { name: 'Se alle i Nøkkeltall og gap', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/analyse/${S.orgnr}/nokkeltall$`));
   });
 
@@ -622,5 +626,98 @@ test.describe('the explanation card with a stored text (Stories 4.4 and 5.5b)', 
     );
     await expect(card(page).getByRole('link', { name: nb['explanation.card.reset'] })).toBeVisible();
     await expect(card(page).getByTestId('explanation-text')).toHaveCount(0);
+  });
+});
+
+// Story 5.8, decision 8 (the Oversikt points): on demo B, the beeswarm's edge
+// counts say what they count, on their own line below the tick labels;
+// «Mangler grunnlag» names the other figures without a basis and links to the
+// table; the hero card is as tall as its content, not stretched to its row.
+test.describe('Oversikt on a first visit (Story 5.8)', () => {
+  const B = DEMO_COMPANIES[1];
+  const card = (page: Page, id: string) => rendered(page).getByTestId(id);
+
+  test('edge labels say what they count', async ({ page }) => {
+    for (const [width, layout, low, high] of [
+      [1280, 'desktop', 8, 632],
+      [375, 'phone', 6, 314],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/analyse/${B.orgnr}/oversikt`);
+      const chart = card(page, 'beeswarm').locator(`[data-layout="${layout}"]`);
+      await expect(chart).toBeVisible();
+      await expect(card(page, 'beeswarm')).toContainText(nb['oversikt.beeswarm.edgeLegend']);
+      // Each label counts the dots in its edge column.
+      await expect(async () => {
+        const counts = await chart.locator('[data-mark="peer"] circle').evaluateAll(
+          (dots, edges) => edges.map((x) => dots.filter((dot) => Number(dot.getAttribute('cx')) === x).length),
+          [low, high],
+        );
+        expect(counts[0]).toBeGreaterThan(0);
+        expect(counts[1]).toBeGreaterThan(0);
+        await expect(chart.locator('text[data-edge="low"]')).toHaveText(`‹ ${formatCount(counts[0] ?? 0)} utenfor`);
+        await expect(chart.locator('text[data-edge="high"]')).toHaveText(`${formatCount(counts[1] ?? 0)} utenfor ›`);
+      }).toPass();
+      // On their own line: below every tick label, inside the chart.
+      await expect(async () => {
+        const boxes = await chart.locator('svg').evaluate((svg) => {
+          const box = (el: Element) => el.getBoundingClientRect().toJSON() as DOMRect;
+          return {
+            ticks: [...svg.querySelectorAll('text.figure')].map(box),
+            edges: [...svg.querySelectorAll('text[data-edge]')].map(box),
+            svg: box(svg),
+          };
+        });
+        expect(boxes.ticks.length).toBeGreaterThan(0);
+        expect(boxes.edges).toHaveLength(2);
+        const lowestTick = Math.max(...boxes.ticks.map((tick) => tick.bottom));
+        for (const edge of boxes.edges) {
+          expect(edge.top).toBeGreaterThanOrEqual(lowestTick);
+          expect(edge.bottom).toBeLessThanOrEqual(boxes.svg.bottom + 0.5);
+        }
+      }).toPass();
+      await noSidewaysScroll(page);
+    }
+  });
+
+  test('Mangler grunnlag names the others', async ({ page }) => {
+    const filingYear = Number(newestFiling(B.orgnr).filing_year);
+    const missing = keyFigureRows(expectedBenchmark(B.orgnr, 0), expectedDocumentBenchmark(B.orgnr, 0), filingYear).filter(
+      (row) => row.comparison.kind === 'subject_absent' || row.comparison.kind === 'below_floor',
+    );
+    // 7 and 8 are never read in v1, so at least two figures lack a basis.
+    expect(missing.length).toBeGreaterThanOrEqual(2);
+    const names = missing.map((row) => row.label);
+    const others = names.slice(1);
+    const list = others.length === 1 ? others[0] : `${others.slice(0, -1).join(', ')} og ${others[others.length - 1]}`;
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/analyse/${B.orgnr}/oversikt`);
+    const missingCard = card(page, 'card-missing');
+    await expect(missingCard.locator('[data-card="name"]')).toHaveText(names[0] ?? '');
+    await expect(missingCard.locator('[data-card="others"]')).toHaveText(`Også uten grunnlag: ${list}`);
+    await expect(missingCard).not.toContainText(/og \d+ til/);
+    const link = missingCard.getByRole('link', { name: 'Se alle i Nøkkeltall og gap', exact: true });
+    await expect(link).toHaveAttribute('href', `/analyse/${B.orgnr}/nokkeltall`);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`/analyse/${B.orgnr}/nokkeltall$`));
+  });
+
+  test('the hero card is as tall as its content', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/analyse/${B.orgnr}/oversikt`);
+    const hero = card(page, 'hero');
+    await expect(page.getByTestId('hero-amount')).toBeVisible();
+    // The space under its last child is its own bottom padding and border, no more.
+    await expect
+      .poll(() =>
+        hero.evaluate((el) => {
+          const style = getComputedStyle(el);
+          const last = el.lastElementChild;
+          if (last === null) return Number.POSITIVE_INFINITY;
+          const gap = el.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
+          return gap - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth) - parseFloat(getComputedStyle(last).marginBottom);
+        }),
+      )
+      .toBeLessThanOrEqual(1);
   });
 });

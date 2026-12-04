@@ -113,7 +113,7 @@ function Plot({
           {layout.ticks.map((tick) => (
             <g key={`t-${tick.x}`}>
               <line x1={tick.x} x2={tick.x} y1={layout.swarmTop} y2={axisY} stroke="var(--color-gridline)" strokeWidth={1} />
-              <text x={tick.x} y={axisY + 15} textAnchor={tick.anchor} fontSize={kind === 'desktop' ? 10 : 9} fill="var(--color-slate)" className="figure">
+              <text x={tick.x} y={layout.axis.tickLabelY} textAnchor={tick.anchor} fontSize={kind === 'desktop' ? 10 : 9} fill="var(--color-slate)" className="figure">
                 {tick.text}
               </text>
             </g>
@@ -188,7 +188,7 @@ function Plot({
           {(['low', 'high'] as const).map((side) => {
             const edge = layout.edges[side];
             return edge === null ? null : (
-              <text key={side} x={edge.x} y={axisY + 15} textAnchor={edge.anchor} fontSize={kind === 'desktop' ? 10 : 9} fill="var(--color-slate)" data-edge={side}>
+              <text key={side} x={edge.x} y={layout.axis.edgeLabelY} textAnchor={edge.anchor} fontSize={kind === 'desktop' ? 10 : 9} fill="var(--color-slate)" data-edge={side}>
                 {edge.text}
               </text>
             );

@@ -13,6 +13,7 @@ import { apiInputsFromRow } from '../src/engine/inputs.ts';
 import { computeApiKeyFigures } from '../src/engine/key-figures.ts';
 import {
   A,
+  csv,
   expectedBenchmark,
   expectedGroup,
   expectedPool,
@@ -31,6 +32,9 @@ import {
 } from './seed.ts';
 import { expectNoPeerFields } from './payload.ts';
 import { narrow } from '../test/narrow.ts';
+import { slotLink } from '../src/analysis/explanation-card.ts';
+import { fillParts, fillTemplate } from '../src/explanation/template.ts';
+import { defaultAnalysisOf, type SyntheticAnalysis } from './synthetic.ts';
 
 /** A box as `Locator.boundingBox` gives it once the element is laid out. */
 type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
@@ -294,21 +298,23 @@ test.describe('the rest of Oversikt (Story 3.4)', () => {
   });
 
   // Story 5.5a, decision 1: the note about the absent document figures is the card's own, shown once, in its own
-  // paragraph, with no ✦ and no link. The seed holds no stored text, so the card is in the state `none`.
-  test('outside the demo data: the card places the note once, with no text', async ({ page }) => {
+  // paragraph, with no ✦ and no link. Story 5.5b, decision 8: asserted apart from the card's state, which the seeded
+  // text of this company decides.
+  test('outside the demo data: the card places the note once', async ({ page }) => {
     outsideDemoData();
     await page.goto(`/analyse/${S.orgnr}/oversikt`);
     const explanation = card(page, 'card-explanation');
-    await expect(explanation).toHaveAttribute('data-state', 'none');
-    await expect(explanation.locator('[data-card="empty"]')).toHaveText(nb['explanation.card.noText']);
+    await expect(explanation).toHaveAttribute('data-state', /.+/);
     const note = explanation.locator('[data-card="note"]');
     await expect(note).toHaveCount(1);
     await expect(note).toHaveText(nb['keyFigures.notInDataset.state']);
     await expect(note.getByTestId('ai-mark')).toHaveCount(0);
     await expect(note.getByRole('link')).toHaveCount(0);
-    await expect(explanation.getByTestId('ai-mark')).toHaveCount(0);
-    // Once: the sentence before it holds none of its words.
-    await expect(explanation.locator('[data-card="empty"]')).not.toContainText(nb['keyFigures.notInDataset.state']);
+    // Once in the whole card: the text or the sentence beside it never repeats it.
+    await expect(async () => {
+      const all = (await explanation.textContent()) ?? '';
+      expect(all.split(nb['keyFigures.notInDataset.state']).length - 1).toBe(1);
+    }).toPass();
   });
 
   test('the grid at three widths', async ({ page }) => {
@@ -530,24 +536,40 @@ test.describe('the rest of Oversikt (Story 3.4)', () => {
   });
 });
 
-// Story 4.4: no company in the committed seed has a stored explanation (the export writes none until Story 5.5),
-// so demo A's card reads the no-text sentence, with and without an adjusted group. The shown text, its links and
-// the reset are in e2e/synthetic-documents.spec.ts, whose synthetic subject has one.
-test.describe('the explanation card without a stored text (Story 4.4)', () => {
+// Story 5.5b, decision 8: since the seed commit demo A has a stored text (seed/demo/explanation.csv), so its card
+// shows it, each number a link, and an adjusted group shows the adjusted sentence and Tilbakestill. The text is the
+// committed template filled with the slots of demo A's default analysis, computed as `pnpm explain` computes it.
+test.describe('the explanation card with a stored text (Stories 4.4 and 5.5b)', () => {
   const card = (page: Page) => rendered(page).getByTestId('card-explanation');
   const orgnrA = (): string => {
     if (A.orgnr === undefined) throw new Error('the seed has no demo A');
     return A.orgnr;
   };
+  let analysisA: SyntheticAnalysis['analysis'] | null = null;
+  test.beforeAll(async () => {
+    analysisA = (await defaultAnalysisOf(orgnrA())).analysis;
+  });
+  const storedTemplate = (): string => {
+    const rows = csv('explanation.csv').filter((row) => row.orgnr === orgnrA() && row.sample === 'f');
+    expect(rows).toHaveLength(1);
+    const [row] = rows;
+    if (row?.status !== 'explained' || row.template === undefined) throw new Error('demo A has no explained row in the seed');
+    return row.template;
+  };
 
-  test('demo A: the no-text sentence, no ✦, last in the grid across its width', async ({ page }) => {
+  test("demo A's card shows its stored text, each number a link", async ({ page }) => {
+    if (analysisA === null) throw new Error('beforeAll computed no analysis');
+    const analysis = analysisA;
+    const template = storedTemplate();
+    // Each number's slot, in the text's order, that the page links (a year and a word are not links).
+    const linked = fillParts(template, analysis.slots).filter((part) => part.kind === 'slot' && slotLink(part.id, analysis) !== null);
+    expect(linked).not.toHaveLength(0);
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/analyse/${orgnrA()}/oversikt`);
-    await expect(card(page)).toHaveAttribute('data-state', 'none');
-    await expect(card(page).getByRole('heading', { level: 3 })).toHaveText(nb['explanation.card.kicker']);
-    await expect(card(page).locator('[data-card="empty"]')).toHaveText(nb['explanation.card.noText']);
-    await expect(card(page).getByTestId('ai-mark')).toHaveCount(0);
-    await expect(card(page).getByRole('link')).toHaveCount(0);
+    await expect(card(page)).toHaveAttribute('data-state', 'shown');
+    await expect(card(page).getByRole('heading', { level: 3 })).toHaveText(`✦${nb['explanation.card.kicker']}`);
+    await expect(card(page).getByTestId('explanation-text')).toHaveText(fillTemplate(template, analysis.slots));
+    await expect(card(page).getByTestId('explanation-text').getByRole('link')).toHaveText(linked.map((part) => part.text));
     // Demo A's document was read: no note (Story 5.5a).
     await expect(card(page).locator('[data-card="note"]')).toHaveCount(0);
     // The grid's last card, across all twelve columns: as wide as the hero and the beeswarm together.
@@ -562,12 +584,17 @@ test.describe('the explanation card without a stored text (Story 4.4)', () => {
     }).toPass();
   });
 
-  test('demo A with an adjusted group: the no-text sentence, no Tilbakestill', async ({ page }) => {
+  // Decision 8: the state follows the company it reads: demo A's default text is shown, so an adjusted group gives the
+  // adjusted sentence and Tilbakestill.
+  test('demo A with an adjusted group: the adjusted sentence and Tilbakestill', async ({ page }) => {
     const peer = expectedGroup(orgnrA(), 0)[0]?.orgnr;
     if (peer === undefined) throw new Error('demo A has no peers at the default band in the seed');
     await page.goto(`/analyse/${orgnrA()}/oversikt?ekskl=${peer}`);
-    await expect(card(page)).toHaveAttribute('data-state', 'none');
-    await expect(card(page).locator('[data-card="empty"]')).toHaveText(nb['explanation.card.noText']);
-    await expect(card(page).getByRole('link', { name: nb['explanation.card.reset'] })).toHaveCount(0);
+    await expect(card(page)).toHaveAttribute('data-state', 'adjusted');
+    await expect(card(page).locator('[data-card="empty"]')).toHaveText(
+      nb['explanation.card.adjusted'].replace('{tilbakestill}', nb['explanation.card.reset']),
+    );
+    await expect(card(page).getByRole('link', { name: nb['explanation.card.reset'] })).toBeVisible();
+    await expect(card(page).getByTestId('explanation-text')).toHaveCount(0);
   });
 });

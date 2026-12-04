@@ -538,6 +538,11 @@ export type SyntheticAnalysis = { readonly analysis: ExplanationAnalysis; readon
  * owner, and the loaded dataset's tag.
  */
 export async function syntheticDocumentsAnalysis(): Promise<SyntheticAnalysis> {
+  return defaultAnalysisOf(SYNTHETIC_DOCUMENTS.subject.orgnr);
+}
+
+/** Any company's default analysis, read the same way (Story 5.5b: demo A's seeded text, e2e/oversikt.spec.ts). */
+export async function defaultAnalysisOf(orgnr: string): Promise<SyntheticAnalysis> {
   const sql = ownerSql();
   try {
     const { runnerImport } = await import('vite');
@@ -547,8 +552,8 @@ export async function syntheticDocumentsAnalysis(): Promise<SyntheticAnalysis> {
       logLevel: 'error',
       resolve: { alias: { 'server-only': path.join(root, 'node_modules', 'server-only', 'empty.js') } },
     });
-    const result = await module.subjectAnalysis(SYNTHETIC_DOCUMENTS.subject.orgnr, sql);
-    if (result.kind !== 'analysis') throw new Error(`the synthetic subject's default analysis is ${result.kind}`);
+    const result = await module.subjectAnalysis(orgnr, sql);
+    if (result.kind !== 'analysis') throw new Error(`the default analysis of ${orgnr} is ${result.kind}`);
     const [loaded] = await sql<{ dataset: string }[]>`select dataset from register.dataset`;
     const dataset = loaded?.dataset;
     if (dataset !== 'demo' && dataset !== 'full') throw new Error('no dataset is loaded; run `pnpm seed`');

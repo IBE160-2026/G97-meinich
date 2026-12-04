@@ -120,6 +120,19 @@ The page's «midtre halvdel −13,3 til 13,3 %», median 3,1 % and «bedre enn 5
 
 ## Implementation Notes
 
+Written by the implementation subagent, 2026-12-04; for the review to check.
+
+- **Copy not quoted in the spec.** `peers.funnel.wholeBand` reads «Derfor består peer-gruppen av alle aksjeselskaper i samme bransje og samme størrelsesintervall som fører sammenlignbart regnskap.» (no figure; `test/analysis/whole-band-report.test.ts` "holds no figure"). «Se alle i Nøkkeltall og gap» is `oversikt.missing.seeAll` "Se alle i {fane}" filled with `tabs.nokkeltall`, so the tab's name is written once.
+- **`reportSaysBothOff` lives in the test file** (`test/analysis/whole-band-report.test.ts`): nothing in the request path reads the report. The test renders `PeerFunnel` with `V1_FUNNEL` (sentence shown) and with each signal on (not shown) and checks the committed report's two exact lines.
+- **The front page's demo links do not prefetch either** (`prefetch={false}`), for the same reason as decision 6: each would be a database read against the visitor's analysis budget on every front-page view.
+- **Restoring a peer past row 20 opens «Vis alle» first** (`openOnRestore` on `PeerAction`, `src/components/analysis/peer-action.tsx`). Without it the restored row would be hidden on the next render and focus would leave the pressed button, against EXPERIENCE's "focus stays on the same button". `e2e/peer-adjust.spec.ts` "an excluded peer past row 20 stays shown" restores the peer and checks the focus.
+- **The strike-through is on the link itself.** `line-through` on a parent does not reach an `inline-flex` child, so an excluded peer's link carries the class (`test/analysis/peer-list.test.ts` "draws an excluded row struck through …" updated).
+- **The desktop rows are hidden by one CSS rule**, `[data-rest-hidden] tr[data-rest] { display: none }` in `globals.css`, set by the client wrapper `TableShowAll`; the server's HTML and the RSC payload hold every row as before.
+- **The beeswarm's label baselines are in the layout** (`axis.tickLabelY`, `axis.edgeLabelY`), so the client chart imports no value from `src/analysis/beeswarm.ts`; `BELOW` grows from 24 to 36.
+- **The false-refusal guards list three new copy hits** (`test/explanation/figure-test.test.ts`: `front.examples.c` «tre»; `test/explanation/phrase-test.test.ts`: `front.examples.a` «nær medianen», `peers.funnel.wholeBand` «derfor»). Both lists are hand-written for page copy; no check changed.
+- **Row 4's test also checks 320 px.** At 375 px the four labels fit on one line, so with the tab bar's wrapping removed (`flex-nowrap` and `whitespace-nowrap`) the test still passed; at 320 px it fails.
+
+
 ## Spec Change Log
 
 ## Review Triage Log

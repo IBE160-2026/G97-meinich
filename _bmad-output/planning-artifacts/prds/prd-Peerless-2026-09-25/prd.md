@@ -1301,6 +1301,8 @@ Numbers are stable: an answered question keeps its number so the decision trail 
 
 27. **"Under a minute" to first insight.** The brief promises "under a minute" to first insight. That is a product promise no FR currently measures. Consider whether it belongs in §7 as a metric.
 
+28. **Should the explanation text be written by rules instead of the model?** Story 5.5b's reading (Meinich, 2026-12-04) found that the texts add little a fixed template would not: in the full run (run.step2 id 901), 2 876 of the 4 541 stored templates, 84 % of those with a profit gap, hold the prompt's whole profit fragment word for word, and the model mostly joins the strengths and capital gaps in the order the payload already gives. By "rules before model" (§9's main measurement), a deterministic template could write most texts, with the model kept for what it cannot. A candidate after v1; v1 keeps the model's texts, checked by FR-53 and FR-54. Owner: after v1.
+
 **Pre-deployment gates** (not v1 requirements; blocking before anything is public)
 
 18. **Automatic refresh cadence.** v1 refreshes manually and discloses the read date (FR-64, §8). A public deployment needs a real cadence, and Norwegian annual accounts cluster in a single filing window rather than arriving evenly, so the answer is a schedule shaped to that window rather than a fixed interval. Revisit when a deployment is actually planned.

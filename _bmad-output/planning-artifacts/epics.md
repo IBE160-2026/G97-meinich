@@ -257,7 +257,7 @@ v1 only; DESIGN.md is visual, EXPERIENCE.md behavioural; spines win over mocks.
 - UX-DR8: Search field: hero 60px (56 phone) joined to navy-700 submit (stacked full width, 52px button, on phone); visible label/hint "Navn eller organisasjonsnummer" in accessible name; validation on submit/blur only; error = 2px unfavourable border + glyph, `aria-invalid`, `aria-describedby`; loading = surface fill, read-only, button disabled.
 - UX-DR9: Search results combobox (ARIA 1.2): `role="combobox"`, `aria-expanded`/`aria-controls`/`aria-activedescendant`, `listbox` of `option`s (name 600; orgnr · industry · municipality in slate); arrows move, Enter opens, Esc closes; navigation only on Enter/click/submit, never on input; nine-digit exact match submitted goes straight to analysis; ≤8 results; 300 ms debounce; polite "{n} treff" live region shared with no-match.
 - UX-DR10: Company header: name in `company-name` (h1); slate meta line orgnr · industry · Omsetning x mill. kr · Regnskapsår YYYY · hentet D. mon. YYYY; slate data-quality subline in words when the filing is not fully reconciled (no badge).
-- UX-DR11: Tabs as links (`/analyse/{orgnr}/{fane}`), not ARIA tabs, `aria-current="page"`; four labels fit on phone (wrap, no scroll strip); page titles "{Selskap} – {Fane} – Peerless" / "Peerless" / "Slik fungerer Peerless – Peerless"; h1 company, h2 panel/section, h3 cards/fold-outs.
+- UX-DR11: Tabs as links (`/analyse/{orgnr}/{fane}`), not ARIA tabs, `aria-current="page"`; four labels — Oversikt, Sammenlignbare, Nøkkeltall og gap, Verdi (Story 5.8; the URL segment stays `peers`) — fit on phone (wrap, no scroll strip); page titles "{Selskap} – {Fane} – Peerless" / "Peerless" / "Slik fungerer Peerless – Peerless"; h1 company, h2 panel/section (on an analysis tab, the question the tab answers, Story 5.8), h3 cards/fold-outs.
 - UX-DR12: Hero card (Oversikt): always driftsmargin; kicker "Største gap i kroner", direction tag, full-convergence amount in `hero-amount`, "per år ved full tilnærming til beste fjerdedel", own vs beste fjerdedel in `figure-pair`, context line (median, Plassering, pp), top note "Viser gap ved full tilnærming · Endre i Verdi", links "Hvordan er dette regnet?" and "Se alle nøkkeltall".
 - UX-DR13: Three small cards at full convergence with the top note: "Største kapitalgap" (largest one-off capital amount, working capital 9+10 or operating-asset 11, full label + "engangsbeløp", mandatory "Ikke per år, og legges ikke til resultatet.", cost shares never qualify, never ranked against hero); "Største styrke" (highest Plassering at/beyond beste fjerdedel, ties by figure number, no kroner); "Mangler grunnlag" (first figure without comparison, own value + reason, "og {n} til" link).
 - UX-DR14: Explanation card: full width; kicker "Forklaring" with ✦; stored default-group text clamped to two lines with "Les mer" expanding in place; every figure links to its calculation; source line "Skrevet av KI ut fra tall Peerless har regnet ut. Hvert tall finnes i analysen." with key "✦ KI-generert"; adjusted-group and no-stored-text states (UX-DR52).
@@ -265,13 +265,13 @@ v1 only; DESIGN.md is visual, EXPERIENCE.md behavioural; spines win over mocks.
 - UX-DR16: Distribution strip: 30px divider track, band, median tick, triangle, company marker; lower-is-better rows mirrored so better is right ("Bedre →", column head "Fordeling · bedre →"); no-direction/check rows unmirrored, no label; midtre halvdel as caption text under it; `aria-hidden`, not in tab order.
 - UX-DR17: Benchmark row (desktop seven columns): name (600) with slate subline "direction · {n} sammenlignbare brukt · {k} utelatt"; own; median; beste fjerdedel; Plassering (whole %); strip; gap in kroner at full convergence; cost-share rows indented under a surface group row "Forklarer marginavviket – summeres ikke" with "Se forklaring av marginen" jumping to the waterfall (opens it, focus to heading); total cost share as check row (sr-only "ikke relevant"); no-direction rows show own, median, midtre halvdel, "Ingen retning", no kroner; table top note "Viser gap ved full tilnærming · Endre i Verdi".
 - UX-DR18: Benchmark table semantics: real `<table>` with caption; cost-share rows in own `<tbody>` led by `<th scope="rowgroup">`; "Midtre halvdel:" prefix in no-direction rows; inapplicable cells sr-only "ikke relevant – ingen retning"; merged below-floor cell uses `headers` naming every spanned column (no `colspan` breaking association).
-- UX-DR19: Fold-out: hand-written `h3 > button` (no shadcn, Story 3.2) with `aria-expanded`, `aria-controls`, ▸/▾ caret `aria-hidden`, body on surface-foldout indented 30px, closed by default, full width below its row on phone (never nested in the row); placements: "Hva forklarer marginavviket?" under Driftsmargin, "Margin eller kapitalbruk?" under Totalkapitalrentabilitet, "Lønnsnivå eller produktivitet?" under Lønnskostnadsandel; all open in v1.
+- UX-DR19: Fold-out: hand-written `h3 > button` (no shadcn, Story 3.2) with `aria-expanded`, `aria-controls`, ▸/▾ caret `aria-hidden`, body on surface-foldout indented 30px, closed by default except "Hva forklarer marginavviket?", open by default (Story 5.8), full width below its row on phone (never nested in the row); placements: "Hva forklarer marginavviket?" under Driftsmargin, "Margin eller kapitalbruk?" under Totalkapitalrentabilitet, "Lønnsnivå eller produktivitet?" under Lønnskostnadsandel; all open in v1.
 - UX-DR20: Margin waterfall ("Hva forklarer marginavviket?"): from "Peer-gruppen samlet" (median fill) through Varekostnad, Lønn, Andre driftskostnader, Avskrivninger og øvrige poster (residual, slate whatever its sign) to the company (navy-700); favourable petrol / unfavourable amber, each bar with signed kroner, ▲/▼ + word and "own mot samlet" shares; "Mot peer-gruppen samlet, ikke medianen" subline where row and bar disagree; leads with tag "Mot peer-gruppen samlet: x %, ikke beste fjerdedel" and mandatory "Dette forklarer avviket. Det er ikke et gap som skal lukkes, og det legges aldri til økt driftsresultat." directly above the bars; legend names all three bar kinds; displayed bars sum to the displayed total (largest remainder); never scaled; SVG `role="img"` summary; "Vis tallene" table (caption, `th scope="row"`, start, four parts, end, reference); <10 in common set → "Ingen forklaring av marginen: bare {n} sammenlignbare har alle kostnadslinjene (av 10 som trengs)."
 - UX-DR21: Factor pair "Margin eller kapitalbruk?": driftsmargin and totalkapitalens omløpshastighet (derived factor; median + count only, never labelled key figure 11), each against its own median, never multiplied, each with its own strip and FR-22 gate ("For få sammenlignbare (n av 10)"); side by side, stacked on phone.
 - UX-DR22: Factor pair "Lønnsnivå eller produktivitet?": lønnskostnad per årsverk (no direction, no beste fjerdedel) and omsetning per årsverk. In v1 both pay factors show the not-read-in-v1 state with no median, strip or count (Story 3.2, decision 2); UX-DR21's pattern and gating apply once `aarsverk` is read (stage 2).
 - UX-DR23: Funnel: in v1 three stages "Bransje og størrelse → Sammenlignbart regnskap → Segment", then the note «Forretningsmodell og klassifisering ble målt mot et fasitsett og ga ikke klart bedre treff, så de brukes ikke til å velge sammenlignbare selskaper i denne versjonen.» (Story 5.2); count in `count` (tabular), 8px navy-700 bar proportional to stage 1; always shown even below floor; no uncertain-classification line; "{n} ekskludert av deg → {m} i analysen"; vertical list on phone.
 - UX-DR24: Size-band control: segmented `radiogroup` with roving tabindex, steps "0,5–2× / Standard", "0,33–3× / Utvidet", "0,25–4× / Utvidet"; shows resulting revenue range; beyond Standard tags "Utvidet" and shows the widened notice; states that comparability is never loosenable; full-width three-column grid on phone.
-- UX-DR25: Peer list: Selskap · Omsetning · Driftsmargin · Hvorfor med · action; "Hvorfor med" is only «Samme bransje, omsetning {forhold}× {selskap}»; no "Grunnlag for treff" column, no "Merknad" column and no "✦ KI-generert" caption key in v1 (Story 5.2); "Ekskluder {Navn}" keeps the row (slate text, struck through, tag "Ekskludert", action "Ta med igjen"), focus stays on the same button; "Tilbakestill til standard" clears all; one card per peer on phone with "Vis alle {n}".
+- UX-DR25: Peer list: Selskap · Omsetning · Driftsmargin · Hvorfor med · action; "Hvorfor med" is only «Samme bransje, omsetning {forhold}× {selskap}»; no "Grunnlag for treff" column, no "Merknad" column and no "✦ KI-generert" caption key in v1 (Story 5.2); "Ekskluder {Navn}" keeps the row (slate text, struck through, tag "Ekskludert", action "Ta med igjen"), focus stays on the same button; "Tilbakestill til standard" clears all; one card per peer on phone with "Vis alle {n}"; from Story 5.8 each name links to that peer's own analysis, and the desktop table shows the first 20 rows and every excluded row, then "Vis alle {n}", in the list's order (revenue descending).
 - UX-DR26: Closable-share control: segmented `radiogroup` 0/25/50/75/100 % plus "Til medianen for driftsmargin (n %)" in its ordered place; n = exact s_med shown whole percent, amounts use exact s; exists only where r < median < beste fjerdedel, else `aria-disabled="true"` (still focusable) with `aria-describedby` reason; median line with 2×12px tick and "Medianen gjelder driftsmargin." always; starts at 50 %; moves only Verdi amount cards; wraps to two rows on phone.
 - UX-DR27: Amount cards (Verdi), three always: "Økt driftsresultat per år" ("585 000 kr av 1 170 000 kr per år"); "Frigjort arbeidskapital" with kundefordringsdager and leverandørgjeldsdager lines and a total only when both clear the floor ("Ingen sum – én del mangler grunnlag" otherwise); "Frigjort kapital i driftseiendeler" beside, never added; capital amounts "engangsbeløp"; per-card median line ("Median nås ved x %" / "Median: allerede over"); no target → "Ikke beregnet – for få sammenlignbare på …"; stacked on phone.
 - UX-DR28: EV/EBIT multiple field: 90px numeric input "EV/EBIT-multippel", empty by default, no suggestion; accepts (0, 50] in 0,1 steps, comma or point; error "Skriv inn et tall større enn 0 og høyst 50, med høyst én desimal"; result "Økt selskapsverdi" = round(exact uplift × m), product line with "≈" in place of "=" when the displayed uplift × m differs from the displayed value ("1 000 kr × 7 ≈ 6 997 kr"; Story 3.6, decision 3); carried in URL; announced on Enter/blur.
@@ -282,7 +282,7 @@ v1 only; DESIGN.md is visual, EXPERIENCE.md behavioural; spines win over mocks.
 - UX-DR33: AI marking: ✦ only on the explanation as a whole; in v1 no match basis rests on a classification and no peer is flagged, so the Peers tab carries no ✦ (Story 5.2); never on "Hvorfor med" or any number; glyph `aria-hidden`, screen readers hear "KI-generert" once per cell; SVG fallback if Inter lacks U+2726.
 - UX-DR34: Footer source line on every page: "Data fra Brønnøysundregistrene, bearbeidet av Peerless · Kilder og lisens", "Kilder og lisens" linking to the about page's sources section.
 - UX-DR35: About page `/slik-fungerer-peerless`, sections with a TOC: funnel in plain words; where AI is used and the FR-53 test sentence ("En automatisk test sjekker hver lagrede forklaring …"); what is measured (SM-1, SM-2) or "Målingen pågår …"; sources and licence (NLOD credit for API figures; separate document-figure paragraph); limitations (VAT on receivable days, `smaaForetak` coverage); data age.
-- UX-DR36: Front page `/`: one honest headline plus one sentence stating v1 covers 62.100; hero search; "Slik fungerer det" in three numbered steps (1px navy-900 top rule, `label-strong` title, one sentence), stacked on phone; link to the about page; no SaaS buttons, no "Kom i gang".
+- UX-DR36: Front page `/`: one honest headline plus one sentence stating v1 covers 62.100; hero search; "Slik fungerer det" in three numbered steps (1px navy-900 top rule, `label-strong` title, one sentence), stacked on phone; link to the about page; under the search, links to demo A, B and C with one line each on what the example shows (Story 5.8); no SaaS buttons, no "Kom i gang".
 - UX-DR37: Scroll container for every overflowable table/chart: `overflow-x: auto`, `tabindex="0"`, `role="region"`, descriptive `aria-label` (e.g. "Nøkkeltall, kan rulles sideveis"), visible focus, edge-fade cue.
 
 **States (EXPERIENCE State Patterns)**
@@ -322,7 +322,7 @@ v1 only; DESIGN.md is visual, EXPERIENCE.md behavioural; spines win over mocks.
 - UX-DR67: Keyboard primitives: tab order follows reading order; Enter/Space toggle fold-outs, info buttons, steps; arrow keys in segmented controls (roving tabindex) and search results; Esc closes popovers, results, drill-downs; charts are not keyboard stops.
 - UX-DR68: Reflow to 320 CSS px with no body horizontal scroll; no fixed phone-table column widths that cannot shrink.
 - UX-DR69: Target size ≥24×24 px everywhere (inline "Ekskluder", "Ta med igjen", "Les mer", "Lukk" padded); 44×44 recommended on phone.
-- UX-DR70: `<html lang="nb">`; standalone tab label "Peers" may carry `lang="en"`.
+- UX-DR70: `<html lang="nb">`; no English tab label since Story 5.8 renamed "Peers" to "Sammenlignbare".
 - UX-DR71: Reduced motion: honour `prefers-reduced-motion` (charts do not animate: they are hand-written SVG, Story 3.3; no recompute transitions, static loading text); recompute never animates in any mode.
 - UX-DR72: Charts: non-focusable `role="img"` SVG with `aria-label` summary plus an adjacent table or "Vis tallene"/"Skjul tallene" toggle; direction glyphs `aria-hidden` with words for screen readers ("bedre mot høyre"); markers and bars tested under `forced-colors: active`.
 - UX-DR73: Caveats inline: key text always on the page, long text behind an info-button popover, never only in a tooltip; hover-only affordances banned.
@@ -359,9 +359,9 @@ FR-11: Epic 2 — Funnel stage 5, classification; switched off in v1 by Story 5.
 FR-12: Epic 2 — Unclassified companies stay eligible
 FR-13: Epic 2 — Never select on a benchmarked measure; the bands measured in Story 5.2 (Epic 5)
 FR-14: Epic 2 — Text/fingerprint disagreement flagged; no flag in v1 after Story 5.2 (Epic 5)
-FR-15: Epic 2 — Funnel counts; three stages and the note in v1, Story 5.2 (Epic 5)
-FR-16: Epic 2 — Inclusion reason and match basis; basis not shown in v1 after Story 5.2 (Epic 5)
-FR-17: Epic 2 — Exclude a peer (saving in Epic 6)
+FR-15: Epic 2 — Funnel counts; three stages and the note in v1, Story 5.2 (Epic 5); why the group is the whole size band, Story 5.8 (Epic 5)
+FR-16: Epic 2 — Inclusion reason and match basis; basis not shown in v1 after Story 5.2 (Epic 5); peer names linked and the list shortened, Story 5.8 (Epic 5)
+FR-17: Epic 2 — Exclude a peer (saving in Epic 6); an excluded peer always among the rows shown, Story 5.8 (Epic 5)
 FR-18: Epic 2 — Widen the size band in three steps (segmentation loosening, stage 3, in Epic 6)
 FR-19: Epic 2 — Recompute after a peer-group change
 FR-20: Epic 1 — Peer group under one second
@@ -371,10 +371,10 @@ FR-23: Epic 2, 3 — Undefined is not zero (engine and API figures in Epic 2; do
 FR-24: Epic 1, 3 — Same basis for subject and peers (API rows in Epic 1; document figures in Story 3.1a, their rows in Story 3.1b)
 FR-25: Epic 1 — Benchmark year
 FR-26: Epic 3 — Decomposition views (stage-2 wall in Epic 6)
-FR-27: Epic 1, 3 — Distribution row: API rows in Epic 1, the rest in Epic 3 (Story 3.1b, and the Oversikt cards in Story 3.4)
+FR-27: Epic 1, 3 — Distribution row: API rows in Epic 1, the rest in Epic 3 (Story 3.1b, and the Oversikt cards in Story 3.4); the beeswarm's edge labels and the quartile check, Story 5.8 (Epic 5)
 FR-28: Epic 2, 6 — Multi-year extraction as data in Epic 2; the view in Epic 6
 FR-29: Epic 1, 3 — Kroner gaps: driftsmargin in Epic 1, document figures in Epic 3 (kroner functions for (9), (10), (11) in Story 3.1a, their cells in Story 3.1b)
-FR-30: Epic 3 — No double counting
+FR-30: Epic 3 — No double counting; the margin waterfall open by default on Nøkkeltall og gap, Story 5.8 (Epic 5)
 FR-31: Epic 3 — Closable-share control and four amounts
 FR-32: Epic 3 — EV at a user multiple
 FR-52: Epic 4 — Stored explanation (regeneration in Epic 6)
@@ -386,8 +386,8 @@ FR-57: Epic 2 — Data quality flag per filing
 FR-58: Epic 2 — Reconciliation rules
 FR-59: Epic 1, 2 — No OCR or fetch at query time (Stories 1.3a, 1.7; documents read in the batch only, Story 2.1b); the run over the rest of `62.100` is not part of v1
 FR-60: Epic 3 — Traceability to filed values (Story 3.7; the margin waterfall's bars by hand in Story 3.8)
-FR-61: Epic 1 — Front page (industry overviews in Epic 6)
-FR-62: Epic 1, 3 — Tabs: Oversikt, Peers and Nøkkeltall og gap in Epic 1 (three tabs during Epics 1–2); Verdi added in Epic 3, so four open tabs once Epic 3 is done (Utvikling in Epic 6)
+FR-61: Epic 1 — Front page (industry overviews in Epic 6); links to demo A, B and C, Story 5.8 (Epic 5)
+FR-62: Epic 1, 3, 5 — Tabs: Oversikt, Peers and Nøkkeltall og gap in Epic 1 (three tabs during Epics 1–2); Verdi added in Epic 3, so four open tabs once Epic 3 is done; «Peers» becomes «Sammenlignbare» and each panel's heading its question, Story 5.8 (Utvikling in Epic 6)
 FR-64: Epic 1, 2, 3, 5 — Filing year and read date: stored by Story 1.3a (and per document by Story 2.1b), and shown for the subject in the company header by Story 1.6b; the subject's document read date in every kroner drill-down (Story 3.7) and the range of the peer group's read dates in the waterfall's drill-down (Story 3.8); the filing year and read dates of a document-based peer aggregate in Story 5.4, moved there from Epic 3 by its retrospective (PDF and saved parts in Epic 6)
 FR-65: Epic 1, 5 — Source credit in Story 1.6b; the document-figure paragraph published in Story 5.4, with the licence assessment
 FR-66: Epic 2 — Withdrawn company removed from stored data (saved-analysis part in Epic 6)
@@ -418,8 +418,8 @@ Every 62.100 company has, for its default peer group, a stored explanation marke
 **FRs covered:** FR-52, FR-53, FR-54
 
 ### Epic 5: Prove it and make it runnable — measurement, demo seed and About page
-The labelled set (30 × 30 in 62.100, started in week 1 as calendar work, in parallel with Epics 1–4) and the layer-by-layer ablation, with embeddings last and cut first; the demo seed with companies A, B and C, the licence gate, the allow-list test and the 30-explanation review recorded in `docs/ai-sessions/`; "Slik fungerer Peerless" completed around the "Kilder og lisens" section Story 1.6b created, with the document-figure paragraph published with the licence assessment (Story 5.4) and results once they exist; the 62.100 entry in `seed/coverage.json` set to measured: true with a reference to its measurement report (FR-3); the README proven from a fresh clone.
-**FRs covered:** FR-3 (62.100 measured), FR-10 and FR-11 (both signals switched off in v1 by the measurement), FR-13 (the bands measured; Meinich decides), FR-14 to FR-16 (no flag, no shown basis, three funnel stages in v1), FR-54 (the 30-explanation review), FR-64 (the read dates of a document-based peer aggregate), FR-65 (document-figure paragraph), FR-68, FR-70, FR-72 (remaining sections), FR-73 (complete)
+The labelled set (30 × 30 in 62.100, started in week 1 as calendar work, in parallel with Epics 1–4) and the layer-by-layer ablation, with embeddings last and cut first; the demo seed with companies A, B and C, the licence gate, the allow-list test and the 30-explanation review recorded in `docs/ai-sessions/`; "Slik fungerer Peerless" completed around the "Kilder og lisens" section Story 1.6b created, with the document-figure paragraph published with the licence assessment (Story 5.4) and results once they exist; the 62.100 entry in `seed/coverage.json` set to measured: true with a reference to its measurement report (FR-3); the first visit (Story 5.8, from issue #105): demo examples on the front page, each tab's question as its heading, a Norwegian tab name, linked peer names, a shorter peer list and the margin waterfall open; the README proven from a fresh clone.
+**FRs covered:** FR-3 (62.100 measured), FR-10 and FR-11 (both signals switched off in v1 by the measurement), FR-13 (the bands measured; Meinich decides), FR-14 to FR-16 (no flag, no shown basis, three funnel stages in v1), FR-54 (the 30-explanation review), FR-64 (the read dates of a document-based peer aggregate), FR-65 (document-figure paragraph), FR-68, FR-70, FR-72 (remaining sections), FR-73 (complete); FR-15 to FR-17, FR-27, FR-30, FR-61 and FR-62 for the first visit (Story 5.8)
 
 ### Epic 6 (backlog, no stories): Stage 2 and stage 3
 Every stage-2 and stage-3 FR, and the stage-2/3 parts of split FRs, as listed under "Stage 2 / Stage 3" above. Not broken into stories; AGENTS.md: no stage 2 or 3 work until v1 runs from a fresh clone.
@@ -439,9 +439,10 @@ For sprint planning. Story numbers stay as they are; some stories are split into
   5. Story 5.4, the demo seed, directly after Epic 3, so the sensor sees document figures and kroner even if Epic 4 or the rest of Epic 5 slips.
   6. Epic 4 (4.1 → 4.4)
   7. Story 5.5a, the explanation input and the new full run, then Story 5.5b, the 30-explanation review and the seed (split by the Epic 4 retrospective)
-  8. Story 5.6, "Slik fungerer Peerless" in full
-  9. Story 5.3, embeddings (cut first)
-  10. Story 5.7, the final fresh-clone confirmation
+  8. Story 5.8, the first visit (issue #105), before 5.6 so the about page describes the interface as it ends (Meinich, 2026-12-04)
+  9. Story 5.6, "Slik fungerer Peerless" in full
+  10. Story 5.3, embeddings (cut first)
+  11. Story 5.7, the final fresh-clone confirmation
 - **Runnability:** from Story 1.3b, CI migrates a fresh database and loads the committed seed on every pull request (AD-16), so whether Peerless runs from a fresh database is known throughout, not discovered at the end. Story 5.7 is the final confirmation on a clean machine.
 - **The cut order** follows the technical note: stage 3 first, then stage 2, then embeddings (Story 5.3). The labelled set (5.1), the OCR measurement (2.3) and v1 itself are never cut.
 
@@ -2533,7 +2534,7 @@ So that I understand what the numbers mean without reading every row.
 
 ## Epic 5: Prove it and make it runnable — measurement, demo seed and About page
 
-The labelled set (30 × 30 in 62.100, started in week 1 as calendar work, in parallel with Epics 1–4) and the layer-by-layer ablation, with embeddings last and cut first; the demo seed with companies A, B and C, the licence gate, the allow-list test and the 30-explanation review recorded in `docs/ai-sessions/`; "Slik fungerer Peerless" completed around the "Kilder og lisens" section Story 1.6b created, with the document-figure paragraph published with the licence assessment (Story 5.4) and results once they exist; the 62.100 entry in `seed/coverage.json` set to measured: true with a reference to its measurement report (FR-3); the README proven from a fresh clone.
+The labelled set (30 × 30 in 62.100, started in week 1 as calendar work, in parallel with Epics 1–4) and the layer-by-layer ablation, with embeddings last and cut first; the demo seed with companies A, B and C, the licence gate, the allow-list test and the 30-explanation review recorded in `docs/ai-sessions/`; "Slik fungerer Peerless" completed around the "Kilder og lisens" section Story 1.6b created, with the document-figure paragraph published with the licence assessment (Story 5.4) and results once they exist; the 62.100 entry in `seed/coverage.json` set to measured: true with a reference to its measurement report (FR-3); the first visit (Story 5.8, from issue #105): demo examples on the front page, each tab's question as its heading, a Norwegian tab name, linked peer names, a shorter peer list and the margin waterfall open; the README proven from a fresh clone.
 
 ### Story 5.1: The labelled set
 
@@ -2856,6 +2857,74 @@ So that the project is demonstrably runnable without the authors' keys or accoun
 **Given** the PR
 **When** it is written
 **Then** it notes that CI has migrated a fresh database and loaded the committed seed on every pull request since Story 1.3b, so this is the final confirmation on a clean machine, not the first run
+
+### Story 5.8: The first visit — examples, questions and the peer list
+
+As Kari, Anders or a sensor opening Peerless for the first time,
+I want to reach a worked example from the front page, see on each tab which question it answers, and read a peer group I can follow,
+So that the analysis explains itself in the first minutes, without a guide.
+
+**Implements:** FR-61 (the v1 front page), FR-62, FR-15, FR-16, FR-17, FR-27, FR-30; FR-10 and FR-11 only for the sentence on why the group is large · **Invariants:** AD-4, AD-7 · **UX:** UX-DR11, UX-DR19, UX-DR25, UX-DR36, UX-DR66, UX-DR68, UX-DR70 · **Issue / branch / PR:** issue [#105](https://github.com/IBE160-2026/G97-meinich/issues/105), branch `story/5.8-first-visit`, one PR (AGENTS.md Git workflow). From issue #105, found by running a fresh clone of `b1c3f9c` as a first-time visitor (2026-12-03), and checked against `main` at `9431279` on 2026-12-04 with the built app on the seeded local database: demo B has 296 sammenlignbare and its Peers tab is 12 904 px tall at 1280 px; Oversikt's hero card is 693 px tall around 346 px of content; demo A's driftsmargin reads «midtre halvdel −13,3 til 13,3 %». Built after Story 5.5b and before Story 5.6 (Meinich, 2026-12-04), so the about page describes the interface as it ends; the Oversikt points (the seventh criterion below) are cut first if time runs short.
+
+**Acceptance Criteria:**
+
+**Given** the front page
+**When** it renders
+**Then** under the search field it links demo companies A, B and C, each with one line on what the example shows: B the gap in kroner and Verdi, A the margin waterfall, C an industry Peerless does not cover (the three states FR-73 gives the demo companies)
+**And** C is added to `src/demo-companies.ts` as its own constant, apart from `DEMO_COMPANIES`, so the search's no-match and unknown-orgnr states keep linking A and B only; `test/db/demo-companies.test.ts` checks it against `[demo_company_c]` in `ingest/config.toml` (orgnr and name) and against the loaded seed (stored under that name, its primary industry not in `register.covered_industry`), and fails when either differs
+**And** each link's href is built by `serialize` in `src/url/analysis-state.ts`, the names come from `src/demo-companies.ts` and the lines from `src/messages/nb.json`
+**And** at 375 and 320 px the body does not scroll horizontally (e2e)
+
+**Given** an analysis with tabs
+**When** a tab renders
+**Then** the tab labels stay short — Oversikt, Sammenlignbare, Nøkkeltall og gap, Verdi — and the URL segment stays `peers`, so every existing link opens the same tab; the page title follows the label
+**And** each panel's `h2` is the question the tab answers, with the company's name, from `nb.json`: «Hvor står {selskap}?», «Hvem sammenlignes {selskap} med, og hvorfor?», «Hvor er gapene?», «Hva er gapet verdt i kroner?» (the wording is settled at the spec's checkpoint); a tab change still moves focus to that `h2` (UX-DR66)
+**And** «Peers» no longer appears as a label, and the `lang="en"` allowance for it is removed (UX-DR70)
+**And** at 375 px the tab bar with «Sammenlignbare» fits, labels wrapping where they must, with no horizontal scroll of the body or the tab bar, tested in e2e (UX-DR11, UX-DR68)
+
+**Given** the peer list, the table and the phone cards
+**When** it renders
+**Then** each peer's name links to that peer's own analysis in its default state (Oversikt, the Standard band, no exclusions), the href built by `serialize` in `src/url/analysis-state.ts`, and `test/url-module-boundary.test.ts` still finds `/analyse/` in no other file in `src/`
+**And** one link opens one company: nothing places several named companies side by side, sorts them on a computed figure or offers "find companies like this" (PRD §5)
+**And** an excluded peer's name links the same way, and the exclude and restore actions are unchanged
+
+**Given** a group of more than 20
+**When** the tab renders on desktop
+**Then** the table shows the first 20 rows and every excluded row, in the list's order, then «Vis alle {n}» (`peers.showAll`), which shows the rest in place and moves focus to the first row it reveals; the phone keeps its 8 cards and its own «Vis alle {n}»
+**And** the order is unchanged: revenue descending, orgnr ascending on ties (the pool's sort in `src/engine/peers.ts`), so the first 20 are the 20 largest by revenue and the list ranks nothing on a benchmarked measure (PRD §5, FR-13)
+**And** an excluded peer is always among the rows shown, wherever it falls, so «Ta med igjen» stays reachable (FR-17); the count, the funnel and every aggregate still use the whole group (FR-15)
+**And** the PR states demo B's tab height at 1280 px before and after
+
+**Given** the funnel with both signals off (`V1_FUNNEL`)
+**When** the tab renders
+**Then** one sentence beside the existing note says that the group is therefore every company in the same industry and size band with comparable accounts and legal form AS; it holds no figure, and the note (FR-15's text) is unchanged
+**And** a test reads `analysis/output/layer-measurement-62100.md` and fails when the sentence is shown while the report does not say that stage 5 is not kept and stage 4 is off in v1 (its "Verdict" and "The decision"), or while either signal in `V1_FUNNEL` is on; a figure from the measurement belongs on Story 5.6's page, read from the same report
+
+**Given** Nøkkeltall og gap
+**When** it renders
+**Then** «Hva forklarer marginavviket?» is open by default, on desktop and phone, while «Margin eller kapitalbruk?» and «Lønnsnivå eller produktivitet?» stay closed; Oversikt shows no waterfall (Meinich, 2026-12-04: beside the hero card a decomposition would read as an amount to add to the profit uplift, FR-30)
+**And** it still closes and reopens from the keyboard, and where no decomposition can be shown the open fold-out shows its reason (FR-30)
+**And** what reaches the page is unchanged (`e2e/payload-scan.ts`)
+
+**Given** Oversikt (cut first if time runs short)
+**When** it renders
+**Then** the beeswarm's edge labels say what they count (for example «{k} utenfor skalaen» on each side), and the summary and legend keep the true values
+**And** «Mangler grunnlag» names the other figures without a basis, or its link says where it leads, instead of «og {n} til» alone
+**And** on desktop the hero card is as tall as its content, not stretched to the beeswarm card's height (e2e on geometry, through a retried assertion)
+
+**Given** demo A's driftsmargin row, «midtre halvdel −13,3 til 13,3 %»
+**When** the story is checked (a check, not a known defect)
+**Then** its lower and upper quartile are computed by hand from the group's sorted values by the rule in `docs/key-figures.md`, and the result is recorded in the PR; only a difference becomes a defect, fixed with a test
+
+**Given** the planning documents
+**When** the PR is written
+**Then** EXPERIENCE.md, epics.md's UX-DR lines and `nb.json` match what was built, and the PR's «Planning documents:» line names them; the PRD is not expected to change
+
+**Out of scope** (issue #105, "Explicitly not in this issue"):
+- Several named companies side by side on the computed figures: PRD §5, "named rankings and league tables" and "screening … find companies like this".
+- Industry charts on the front page (for example the driftsmargin distribution in 62.100, no names): FR-61, stage 3. Only after Story 5.7, and as a recorded decision.
+- Five years of figures, year by year and as sparklines: FR-28, stage 2, although the data is already extracted. AGENTS.md admits no stage-2 work until v1 runs from a fresh clone, so after Story 5.7, or named as the next step in the report.
+- Each company's model classification in the peer list: the measurement found it too weak to select peers (Story 5.2), and showing it anyway would undercut that result (issue #105, second comment).
 
 ## Epic 6 (backlog, no stories): Stage 2 and stage 3
 

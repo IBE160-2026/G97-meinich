@@ -2,9 +2,9 @@
 // its manifest, and the digest both `pnpm dump:explanations` and
 // `pnpm restore:explanations` compute over the rows.
 //
-// `pnpm seed` truncates register.explanation, and the committed seed holds
-// none of its rows until Story 5.5b, so the rows a model run paid for live
-// only in the local database. A dump is one directory under
+// `pnpm seed` truncates register.explanation and loads the committed
+// full-run rows (since Story 5.5b), so a sample run's rows, and full-run
+// rows newer than the seed, live only in the local database. A dump is one directory under
 // `.local/explanation-dumps/<UTC yyyymmddThhmmssZ>/` holding:
 //
 //   - explanation.csv: `COPY (SELECT * … ORDER BY orgnr, sample) TO STDOUT

@@ -1058,8 +1058,8 @@ test.describe('the explanation card (Story 4.4)', () => {
   const LINKS: readonly (readonly [string, RegExp, (page: Page) => Locator])[] = [
     ['driftsmargin.egen', /\/nokkeltall#kf-driftsmargin$/, row('driftsmargin')],
     ['driftsmargin.median', /\/nokkeltall#kf-driftsmargin$/, row('driftsmargin')],
-    ['antall', /\/peers$/, (page) => page.locator(`#${PANEL_HEADING_ID}`)],
     ['driftsmargin.plassering', /\/nokkeltall#kf-driftsmargin$/, row('driftsmargin')],
+    ['antall', /\/peers$/, (page) => page.locator(`#${PANEL_HEADING_ID}`)],
     ['driftsmargin.beste', /\/nokkeltall#kf-driftsmargin$/, row('driftsmargin')],
     ['driftsmargin.gap', /\/oversikt#hero-prov-trigger$/, (page) => page.locator('#hero-prov-trigger')],
     ['oml.egen', /\/nokkeltall#kf-oml$/, row('oml')],

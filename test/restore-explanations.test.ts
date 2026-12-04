@@ -86,7 +86,7 @@ function fake(options: { readonly url?: string | undefined; readonly restoreErro
           events.push('restore');
           restored.push(d);
           if (options.restoreError !== undefined) throw options.restoreError;
-          return DIGESTS;
+          return { ...DIGESTS, inserted: 2, skipped: 1 };
         },
         end: async () => {
           events.push('end');
@@ -239,7 +239,7 @@ describe('restore, the transaction', () => {
     const f = fake();
     expect(await restoreExplanations([], f.deps)).toBe(0);
     expect(f.out.slice(1)).toEqual([
-      `restore: restored ${path.join(DUMP_ROOT, '20261201T000000Z')} as loader.`,
+      `restore: restored ${path.join(DUMP_ROOT, '20261201T000000Z')} as loader: 2 rows inserted, 1 identical to the stored row, skipped.`,
       `restore: full run explained: 1 rows, md5 ${'b'.repeat(32)}`,
       `restore: full run failed: 1 rows, md5 ${'c'.repeat(32)}`,
       `restore: sample explained: 1 rows, md5 ${'d'.repeat(32)}`,
@@ -276,7 +276,7 @@ describe('restore, the transaction', () => {
     const f = fake({ restoreError: Object.assign(new Error('duplicate key value violates unique constraint "explanation_pkey"'), { code: '23505' }) });
     expect(await restoreExplanations([], f.deps)).toBe(1);
     expect(f.err).toEqual([
-      `restore: rolled back, nothing restored: a row of ${path.join(DUMP_ROOT, '20261201T000000Z')} is already stored. Run \`pnpm seed\` first, then restore.`,
+      `restore: rolled back, nothing restored: a row of ${path.join(DUMP_ROOT, '20261201T000000Z')} is already stored with other values. Run \`pnpm seed\` first, then restore; a full-run row newer than the seed cannot be restored over it (export it with \`pnpm seed:export\` instead).`,
     ]);
     expect(f.events).toContain('end');
   });

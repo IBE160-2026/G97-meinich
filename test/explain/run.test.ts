@@ -26,6 +26,7 @@ import {
   PROMPT_FRAGMENTS,
   REQUEST_SETTINGS,
   SYSTEM_PROMPT,
+  openingOf,
   parseTemplate,
   promptHash,
   requestParams,
@@ -41,6 +42,7 @@ import {
   Refusal,
   type Store,
   type StoredExplanation,
+  ceilingDollars,
   planLines,
   runExplain,
   storedResponses,
@@ -52,7 +54,7 @@ import { digest } from '../../src/engine/digest.ts';
 import { figureTest } from '../../src/explanation/figure-test.ts';
 import { phraseTest } from '../../src/explanation/phrase-test.ts';
 import { narrow } from '../narrow.ts';
-import { CENTRAL, costPlan, payloadKind, sampleOrder } from '../../scripts/explain/plan.ts';
+import { CENTRAL, READING_SEED, costPlan, payloadKind, readingDraw, readingOrder, sampleOrder } from '../../scripts/explain/plan.ts';
 import { seedInput } from './seed-analysis.ts';
 import { storedRow as fixtureRow } from '../explanation/figure-fixture.ts';
 import { MINIMAL } from '../explanation/phrase-fixture.ts';
@@ -84,7 +86,7 @@ type BatchRow = { record: BatchRecord | { readonly batchId: string; readonly req
  * scripts/explain.ts, tested against Postgres in test/db/explanation.test.ts),
  * except a final refusal's (Story 5.5a, decision 6).
  */
-function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo' | 'full' | null = 'demo') {
+function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo' | 'full' | null = 'demo', outsideSeed = 0) {
   const rows = new Map<string, ExplanationRow>();
   const sampleRows = new Map<string, ExplanationRow>();
   const batches = new Map<string, BatchRow>();
@@ -99,6 +101,7 @@ function fakeStore(computed: Readonly<Record<string, Computed>>, dataset: 'demo'
       return Promise.resolve(found);
     },
     dataset: () => Promise.resolve(dataset),
+    documentCompaniesOutsideManifest: () => Promise.resolve(outsideSeed),
     stored: () => Promise.resolve([...rows.values(), ...sampleRows.values()] as StoredExplanation[]),
     write: (written, batch, finalRefusals = new Set()) => {
       const entry = batches.get(batch.batchId);
@@ -270,6 +273,8 @@ describe('a run', () => {
       'lgd.rang',
       'oml.egen',
       'oml.plassering',
+      // Story 5.5b, 2026-12-04: the stored response's placement is followed by «av {{antall}}» (placement_without_count).
+      'antall',
     ]);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -612,7 +617,7 @@ describe('a run', () => {
     const options: Options = { selection, labelled: () => new Set() };
     const plan = await planLines(store, options, () => AT);
     expect(plan).toContain('  would send 1; unchanged 0; pending 0');
-    expect(plan.filter((line) => line.startsWith(`  ceiling over all 3 attempts, checked against --max-usd: $${costPlan([demoA]).ceiling.usd.mul(MAX_ATTEMPTS).toFixed(4)};`))).toHaveLength(1);
+    expect(plan.filter((line) => line.startsWith(`  ceiling over all 3 attempts, checked against --max-usd: $${costPlan([demoA]).ceiling.usd.mul(MAX_ATTEMPTS).toFixed(4, Decimal.ROUND_UP)};`))).toHaveLength(1);
     const model = resuming([GOOD]);
     expect(await runExplain(deps(store, () => model), options, CAP)).toBe(0);
     expect(batches.get('left-batch')).toMatchObject({ collectedAt: null, lostReason: null });
@@ -695,6 +700,96 @@ describe('the run record', () => {
     await expect(runExplain(deps(store, noModel), ALL, CAP)).rejects.toBeInstanceOf(Refusal);
     expect(runs).toHaveLength(1);
     expect(runs[0]?.error).toBe('Error: no dataset is loaded; run `pnpm seed` first');
+  });
+});
+
+// Story 5.5b, decision 3: the runs are made on the database as `pnpm seed` leaves it, so their digests are the seed's.
+describe('the local-documents guard (Story 5.5b, decision 3)', () => {
+  const STALE = '100000030';
+  const nothing: ExplanationAnalysis = {
+    ...demoA,
+    payload: { ...demoA.payload, profit_gaps_per_year: [], capital_gaps_one_off: [], strengths: [] },
+  };
+
+  it('a real run refuses when register.document holds companies the seed does not', async () => {
+    // A company to send and a stale explained row a run would set to failed: neither is touched.
+    const { store, rows, batches, runs } = fakeStore({ [GOOD]: explaining(), [STALE]: explaining(nothing) }, 'demo', 837);
+    const stale = storedRow(STALE, 'explained');
+    rows.set(STALE, stale);
+    leftBatch(batches, [request(GOOD)]);
+    const refusal = runExplain(deps(store, noModel), ALL, CAP);
+    await expect(refusal).rejects.toBeInstanceOf(Refusal);
+    await expect(refusal).rejects.toThrow(
+      "register.document holds 837 companies the seed's manifest does not list (document_figure_orgnrs), so the analyses are not the seed's; run `pnpm seed` first. Nothing sent, nothing written",
+    );
+    expect(rows.get(STALE)).toEqual(stale);
+    expect(rows.size).toBe(1);
+    expect([...batches.values()].map((entry) => [entry.collectedAt, entry.lostReason])).toEqual([[null, null]]);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]?.counts).toMatchObject({ document_companies_outside_manifest: 837, subjects: 0, sent: 0, stale_failed: {} });
+    expect(runs[0]?.failures).toEqual([]);
+    expect(runs[0]?.error).toContain('837 companies');
+    expect(runs[0]?.error).not.toContain(GOOD);
+  });
+
+  it('a sample run refuses the same way', async () => {
+    const { store, sampleRows, runs } = fakeStore({ [GOOD]: explaining() }, 'demo', 1);
+    const sample: Options = { selection: { kind: 'sample', size: 1 }, labelled: () => new Set() };
+    await expect(runExplain(deps(store, noModel), sample, CAP)).rejects.toBeInstanceOf(Refusal);
+    expect(sampleRows.size).toBe(0);
+    expect(runs[0]?.counts?.document_companies_outside_manifest).toBe(1);
+  });
+
+  it('--plan prints the local document companies and runs', async () => {
+    const { store, rows, runs } = fakeStore({ [GOOD]: explaining() }, 'demo', 837);
+    const lines = await planLines(store, ALL, () => AT);
+    expect(lines).toContain("  companies in register.document outside the seed's manifest (a real run refuses above 0; run `pnpm seed` first): 837");
+    expect(lines).toContain('  would send 1; unchanged 0; pending 0');
+    expect(runs[0]?.counts).toMatchObject({ plan: true, document_companies_outside_manifest: 837, with_peer_group: 1 });
+    expect(runs[0]?.error).toBeNull();
+    expect(rows.size).toBe(0);
+  });
+
+  it('a seeded database (no company outside the manifest) runs', async () => {
+    const { store, runs } = fakeStore({ [GOOD]: explaining() });
+    expect(await runExplain(deps(store, () => storedResponses(RESPONSES)), ALL, CAP)).toBe(0);
+    expect(runs[0]?.counts).toMatchObject({ document_companies_outside_manifest: 0, explained: 1 });
+  });
+});
+
+// Story 5.5b, decision 9: the 30 texts a person reads.
+describe('the reading draw (Story 5.5b, decision 9)', () => {
+  it('the reading draw follows readingOrder outside the labelled set', () => {
+    const orgnrs = Array.from({ length: 50 }, (_, at) => String(200000000 + at));
+    const labelled = new Set(orgnrs.slice(0, 10));
+    const rows = [
+      ...orgnrs.map((orgnr, at) => ({ orgnr, status: at % 7 === 3 ? ('failed' as const) : ('explained' as const), sample: false })),
+      // A sample row of a company is never drawn, nor a company with only a sample row.
+      { orgnr: orgnrs[20] ?? '', status: 'explained' as const, sample: true },
+      { orgnr: '299999999', status: 'explained' as const, sample: true },
+    ];
+    const eligible = rows.filter((row) => !row.sample && row.status === 'explained' && !labelled.has(row.orgnr)).map((row) => row.orgnr);
+    expect(eligible.length).toBeGreaterThan(30);
+    const expected = eligible
+      .map((orgnr) => ({ orgnr, key: digest([READING_SEED, orgnr]) }))
+      .sort((a, b) => (a.key < b.key ? -1 : 1))
+      .map(({ orgnr }) => orgnr)
+      .slice(0, 30);
+    const drawn = readingDraw(rows, labelled);
+    expect(READING_SEED).toBe('peerless-5.5b-reading');
+    expect(drawn).toEqual(expected);
+    expect(drawn).toHaveLength(30);
+    expect(drawn.filter((orgnr) => labelled.has(orgnr))).toEqual([]);
+    expect(new Set(drawn).size).toBe(30);
+    // Its own order, not the sample order.
+    expect(readingOrder(eligible, labelled)).not.toEqual(sampleOrder(eligible, labelled));
+  });
+
+  it('the reading draw refuses when fewer rows than asked are eligible', () => {
+    const rows = Array.from({ length: 5 }, (_, at) => ({ orgnr: String(200000000 + at), status: 'explained' as const, sample: false }));
+    expect(readingDraw(rows, new Set(), 5)).toHaveLength(5);
+    expect(() => readingDraw(rows, new Set(), 6)).toThrow('the reading draw needs 6 explained full-run rows outside the labelled set; there are 5');
+    expect(() => readingDraw(rows, new Set(['200000000']), 5)).toThrow('there are 4');
   });
 });
 
@@ -788,21 +883,21 @@ describe('the request and the template', () => {
   });
 
   // Story 5.5a, decision 5 (replaces Story 4.3b's "the prompt's worked pattern passes both tests"): one fragment per
-  // kind of item, each taken out of SYSTEM_PROMPT as the model reads it, passes parseTemplate, the figure test and the
-  // phrase test on the fixture analysis.
+  // kind of item, each taken out of SYSTEM_PROMPT as the model reads it, parses on the fixture analysis. Since Story
+  // 5.5b (Spec Change Log 2026-12-04) the three, read one after the other as one text, pass the figure test and the
+  // phrase test: the strength's placement is a later one, followed by «av de sammenlignbare selskapene».
   it('each fragment of the prompt passes both tests', () => {
     const fragments = [...SYSTEM_PROMPT.matchAll(/^ {2}- a (profit gap|capital gap|strength): «(.+)»$/gmu)].map((match) => [match[1], match[2] ?? ''] as const);
     expect(fragments.map(([kind]) => kind)).toEqual(['profit gap', 'capital gap', 'strength']);
     expect(fragments.map(([, text]) => text)).toEqual([PROMPT_FRAGMENTS.profit, PROMPT_FRAGMENTS.capital, PROMPT_FRAGMENTS.strength]);
     // The fragments show the rules; the prompt says they are not sentences to copy.
     expect(SYSTEM_PROMPT).toContain('They are examples of the rules, not sentences to copy');
-    for (const [kind, fragment] of fragments) {
-      const parsed = narrow(parseTemplate(fragment, MINIMAL.slots), 'template', kind);
-      expect(parsed.template, kind).toBe(fragment);
-      const row = fixtureRow(parsed.template, MINIMAL);
-      expect(figureTest(row, MINIMAL, 'demo'), kind).toEqual({ kind: 'pass' });
-      expect(phraseTest(row, MINIMAL), kind).toEqual({ kind: 'pass' });
-    }
+    for (const [kind, fragment] of fragments) expect(narrow(parseTemplate(fragment, MINIMAL.slots), 'template', kind).template, kind).toBe(fragment);
+    const text = fragments.map(([, fragment]) => fragment).join(' ');
+    const parsed = narrow(parseTemplate(text, MINIMAL.slots), 'template');
+    const row = fixtureRow(parsed.template, MINIMAL);
+    expect(figureTest(row, MINIMAL, 'demo')).toEqual({ kind: 'pass' });
+    expect(phraseTest(row, MINIMAL)).toEqual({ kind: 'pass' });
     // {{antall}} and {{aar}} once each, in the first fragment only, as at a text's first key figure.
     const all = fragments.map(([, text]) => text).join(' ');
     expect(all.match(/\{\{antall\}\}/gu)).toHaveLength(1);
@@ -818,6 +913,24 @@ describe('the request and the template', () => {
     const fragments = Object.values(PROMPT_FRAGMENTS);
     expect(fragments).toHaveLength(3);
     expect(fragments.filter((fragment) => SKELETON.test(fragment))).toEqual([]);
+  });
+
+  // Story 5.5b, Spec Change Log 2026-12-03: a text with no profit gap opens with its first item's name, quoted from the
+  // fragments themselves, and the clause that named the missing profit gap is gone.
+  it("a text with no profit gap opens with the first item's name, as the fragments do", () => {
+    // Story 5.5b, Spec Change Log 2026-12-04: the strength fragment now opens «Totalkapitalrentabiliteten er».
+    expect([openingOf(PROMPT_FRAGMENTS.capital), openingOf(PROMPT_FRAGMENTS.strength)]).toEqual(['Omløpshastigheten er', 'Totalkapitalrentabiliteten er']);
+    expect(SYSTEM_PROMPT).toContain(
+      `- If "profit_gaps_per_year" is empty, the text's first sentence is about the item you begin with and opens with that key figure's own name, as the capital-gap fragment below opens with «Omløpshastigheten er» and the strength fragment with «Totalkapitalrentabiliteten er». Write nothing before it: no sentence or clause about what the JSON holds or lacks, or about which item you begin with and why.`,
+    );
+    expect(SYSTEM_PROMPT).not.toMatch(/no profit gap/u);
+  });
+
+  // Story 5.5b, Spec Change Log 2026-12-04: the prompt says what follows each placement, as the phrase test reads it.
+  it('the prompt says what follows the first placement and every later one', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      `Right after the text's first "plassering" slot, write «av {{antall}}»; right after every later one, write «av de sammenlignbare selskapene», and nothing else in its place.`,
+    );
   });
 
   // Story 5.5a, decision 3: the rank slot's text is the whole rank («det nest største kapitalgapet»), so nothing after it
@@ -1021,6 +1134,20 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
 
   const oneSend = costPlan([demoA]).ceiling.usd;
   const dollars = (amount: Decimal) => `$${amount.toFixed(4)}`;
+  // A ceiling is printed rounded up (Story 5.5b, run.step2 id 891); an estimate to the nearest.
+  const up = (amount: Decimal) => `$${amount.toFixed(4, Decimal.ROUND_UP)}`;
+
+  // Story 5.5b (deferred-work, run.step2 id 891): an exact ceiling between two four-decimal figures prints as the upper,
+  // so the printed figure, given as --max-usd, passes the check. Rounded to the nearest it printed $17.3080 and refused.
+  it('a ceiling between two four-decimal figures prints as the upper, and the printed figure passes the check', () => {
+    const exact = new Decimal('17.30801');
+    expect(exact.decimalPlaces()).toBeGreaterThan(4);
+    const shown = ceilingDollars(exact);
+    expect(shown).toBe('$17.3081');
+    expect(exact.gt(new Decimal(shown.slice(1)))).toBe(false);
+    // A ceiling already on four decimals prints as itself.
+    expect(ceilingDollars(new Decimal('17.4065'))).toBe('$17.4065');
+  });
 
   it('refuses when the ceiling over all attempts is above --max-usd', async () => {
     expect(oneSend.gt(0)).toBe(true);
@@ -1030,7 +1157,8 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     await expect(runExplain(deps(store, () => model), ALL, oneSend.mul(MAX_ATTEMPTS - 1))).rejects.toBeInstanceOf(Refusal);
     expect(model.submitted).toEqual([]);
     expect(rows.size).toBe(0);
-    expect(runs[0]?.error).toMatch(/ceiling over all 3 attempts .* is above --max-usd/);
+    // The figures rounded up (Story 5.5b, run.step2 id 891), so the one printed, given back as --max-usd, passes.
+    expect(runs[0]?.error).toContain(`the ceiling over all 3 attempts ${up(oneSend.mul(MAX_ATTEMPTS))} (one send ${up(oneSend)}) is above --max-usd`);
     // At MAX_ATTEMPTS times it, the run goes ahead.
     const ok = fakeStore({ [GOOD]: explaining() });
     expect(await runExplain(deps(ok.store, () => storedResponses(RESPONSES)), ALL, oneSend.mul(MAX_ATTEMPTS))).toBe(0);
@@ -1051,9 +1179,9 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
     const lines = await planLines(store, ALL, () => AT);
     const oneSendLines = lines.filter((line) => line.startsWith('  ceiling of one send (max_tokens on every request):'));
     expect(oneSendLines).toHaveLength(1);
-    expect(oneSendLines[0]?.endsWith(dollars(oneSend))).toBe(true);
+    expect(oneSendLines[0]?.endsWith(up(oneSend))).toBe(true);
     expect(lines).toContain(
-      `  ceiling over all 3 attempts, checked against --max-usd: ${dollars(oneSend.mul(MAX_ATTEMPTS))}; measured central of one send beside it: ${dollars(costPlan([demoA]).central.usd)}`,
+      `  ceiling over all 3 attempts, checked against --max-usd: ${up(oneSend.mul(MAX_ATTEMPTS))}; measured central of one send beside it: ${dollars(costPlan([demoA]).central.usd)}`,
     );
     expect(runs[0]?.counts).toMatchObject({ plan: true, sent: 0, attempts: [] });
   });
@@ -1072,7 +1200,7 @@ describe('attempts and the ceiling (Story 4.2, decision 7)', () => {
       `  central, measured per answer by payload kind (1 with a capital gap, 2 without): ${new Decimal(inTokens).div(1_000_000).toFixed(4)} M in, ${new Decimal(outTokens).div(1_000_000).toFixed(4)} M out, ${dollars(usd)}`,
     );
     const ceiling = costPlan([demoA, plain, plain]).ceiling.usd.mul(MAX_ATTEMPTS);
-    expect(lines).toContain(`  ceiling over all 3 attempts, checked against --max-usd: ${dollars(ceiling)}; measured central of one send beside it: ${dollars(usd)}`);
+    expect(lines).toContain(`  ceiling over all 3 attempts, checked against --max-usd: ${up(ceiling)}; measured central of one send beside it: ${dollars(usd)}`);
   });
 });
 
@@ -1430,7 +1558,7 @@ describe('batch recovery (Story 4.3b: R16, R17, decision 5)', () => {
     const lost = fakeStore({ [GOOD]: explaining() });
     leftBatch(lost.batches, [request(GOOD)]);
     const plan = await planLines(lost.store, ALL, () => AT);
-    expect(plan.filter((line) => line.startsWith(`  ceiling over all 3 attempts, checked against --max-usd: $${oneSend.mul(MAX_ATTEMPTS).toFixed(4)};`))).toHaveLength(1);
+    expect(plan.filter((line) => line.startsWith(`  ceiling over all 3 attempts, checked against --max-usd: $${oneSend.mul(MAX_ATTEMPTS).toFixed(4, Decimal.ROUND_UP)};`))).toHaveLength(1);
     expect(plan).toContain('  would send 0; unchanged 0; pending 1');
     const lostModel = storedResponses(RESPONSES, { 'left-batch': { reason: 'not_found', at: 'ended' } });
     expect(await runExplain(deps(lost.store, () => lostModel), ALL, oneSend.mul(MAX_ATTEMPTS))).toBe(0);
@@ -1748,7 +1876,7 @@ describe('R13 and X1 (Story 5.5a, decisions 6 and 8)', () => {
     expect(lines).toContain('  would send 1; unchanged 0; pending 0');
     expect(lines).toContain('  explained under the same digest, model and prompt, refused by the checks now, sent again: recommending_phrase 1');
     expect(lines).toContain(
-      `  ceiling over all 3 attempts, checked against --max-usd: $${costPlan([demoA]).ceiling.usd.mul(MAX_ATTEMPTS).toFixed(4)}; measured central of one send beside it: $${costPlan([demoA]).central.usd.toFixed(4)}`,
+      `  ceiling over all 3 attempts, checked against --max-usd: $${costPlan([demoA]).ceiling.usd.mul(MAX_ATTEMPTS).toFixed(4, Decimal.ROUND_UP)}; measured central of one send beside it: $${costPlan([demoA]).central.usd.toFixed(4)}`,
     );
     expect(runs[0]?.counts).toMatchObject({ plan: true, withheld_by_checks: { recommending_phrase: 1 } });
     // --plan writes nothing: the row stands.

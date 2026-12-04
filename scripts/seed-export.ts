@@ -134,21 +134,35 @@ async function copyOut(sql: Sql, table: SeedTable, where = ''): Promise<Buffer> 
   return Buffer.concat(chunks);
 }
 
+/**
+ * Whether the export writes register.explanation's rows (Story 5.5b,
+ * decision 5). True since Story 5.5b's seed commit, after its full run
+ * (run.step2 id 901) and Meinich's reading of 30 of its texts: the export
+ * writes `EXPLANATION_EXPORT_WHERE`. Before it, the export wrote
+ * `WHERE false` and the committed file was its header alone.
+ */
+export const EXPLANATIONS_IN_SEED: boolean = true;
+
+/** Every full-run row, explained and failed; never a `sample` row (Story 5.5b, decision 5). */
+export const EXPLANATION_EXPORT_WHERE = 'WHERE NOT sample';
+
 // One seed table's file: register.fingerprint only the rows the licence gate
 // lets through (Story 2.5) and never a labelled-set company's (Story 5.4),
 // register.classification never a sample run's (Story 2.6),
-// register.explanation no row at all until Story 5.5 commits the stored
-// explanations, after Story 4.3 guards the full run with the figure and
-// phrase tests (Story 4.1), every other table whole.
+// register.explanation every full-run row, never a sample run's, once
+// `explanations` is true (Story 5.5b; `EXPLANATIONS_IN_SEED`, no row before),
+// every other table whole. `explanations` is a parameter so a test can run
+// the export either way.
 export async function copyTable(
   sql: Sql,
   table: SeedTable,
   gate: { open: boolean },
   allowList: readonly string[],
   labelled: readonly string[],
+  explanations: boolean = EXPLANATIONS_IN_SEED,
 ): Promise<Buffer> {
   if (table.name === 'classification') return copyOut(sql, table, 'WHERE NOT sample');
-  if (table.name === 'explanation') return copyOut(sql, table, 'WHERE false');
+  if (table.name === 'explanation') return copyOut(sql, table, explanations ? EXPLANATION_EXPORT_WHERE : 'WHERE false');
   return copyOut(sql, table, table.name === 'fingerprint' ? fingerprintWhere(gate, allowList, labelled) : '');
 }
 

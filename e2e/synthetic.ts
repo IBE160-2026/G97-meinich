@@ -15,9 +15,9 @@
 //   company in the committed seed was before Story 5.4 committed the demo
 //   pools' document rows. Since Story 4.4 its subject also has one
 //   hand-written explanation row (SYNTHETIC_EXPLANATION), whose digest is the
-//   default analysis `pnpm explain` computes on the committed rows: no
-//   company in the committed seed has a stored explanation (the export
-//   writes none until Story 5.5).
+//   default analysis `pnpm explain` computes on the committed rows (since
+//   Story 5.5b the committed seed holds the full run's texts too; the
+//   synthetic subject is no seed company, so its row is this one).
 //
 // They are the e2e fixtures that commit rows: the production server reads
 // only committed data, so a rolled-back transaction would show it nothing.
@@ -510,13 +510,15 @@ export async function insertSyntheticDocuments(): Promise<void> {
  * written here by hand for its default analysis, which names the profit gap
  * (driftsmargin), three capital gaps (oml, then the working-capital total,
  * then kfd), no strength and no note. The spec asserts that it passes the
- * figure test and the phrase test before it is stored.
+ * figure test and the phrase test before it is stored. Since Story 5.5b
+ * (Spec Change Log 2026-12-04) its placement is followed by «av {{antall}}»
+ * and its boundary stands after «som er», not between two commas.
  */
 export const SYNTHETIC_EXPLANATION = {
   template:
-    'I {{aar}} er driftsmarginen {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}} blant {{antall}}. ' +
-    'Driftsmarginen ligger {{driftsmargin.retning}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av gruppen. ' +
-    'Om driftsmarginen nådde grensen for beste fjerdedel, {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år. ' +
+    'I {{aar}} er driftsmarginen {{driftsmargin.egen}}, mot en median på {{driftsmargin.median}}. ' +
+    'Driftsmarginen ligger {{driftsmargin.retning}}, og selskapet gjør det bedre enn {{driftsmargin.plassering}} av {{antall}}. ' +
+    'Om driftsmarginen nådde grensen for beste fjerdedel, som er {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år. ' +
     'Omløpshastigheten på driftseiendelene er {{oml.egen}}, og å nå beste fjerdedel ville frigjøre {{oml.gap}} i kapital én gang; ' +
     'det er {{oml.rang}} blant engangsgapene i kapital. ' +
     'Arbeidskapitalen gir et kapitalgap på {{arbeidskapital.gap}} én gang, {{arbeidskapital.rang}}. ' +
@@ -536,6 +538,11 @@ export type SyntheticAnalysis = { readonly analysis: ExplanationAnalysis; readon
  * owner, and the loaded dataset's tag.
  */
 export async function syntheticDocumentsAnalysis(): Promise<SyntheticAnalysis> {
+  return defaultAnalysisOf(SYNTHETIC_DOCUMENTS.subject.orgnr);
+}
+
+/** Any company's default analysis, read the same way (Story 5.5b: demo A's seeded text, e2e/oversikt.spec.ts). */
+export async function defaultAnalysisOf(orgnr: string): Promise<SyntheticAnalysis> {
   const sql = ownerSql();
   try {
     const { runnerImport } = await import('vite');
@@ -545,8 +552,8 @@ export async function syntheticDocumentsAnalysis(): Promise<SyntheticAnalysis> {
       logLevel: 'error',
       resolve: { alias: { 'server-only': path.join(root, 'node_modules', 'server-only', 'empty.js') } },
     });
-    const result = await module.subjectAnalysis(SYNTHETIC_DOCUMENTS.subject.orgnr, sql);
-    if (result.kind !== 'analysis') throw new Error(`the synthetic subject's default analysis is ${result.kind}`);
+    const result = await module.subjectAnalysis(orgnr, sql);
+    if (result.kind !== 'analysis') throw new Error(`the default analysis of ${orgnr} is ${result.kind}`);
     const [loaded] = await sql<{ dataset: string }[]>`select dataset from register.dataset`;
     const dataset = loaded?.dataset;
     if (dataset !== 'demo' && dataset !== 'full') throw new Error('no dataset is loaded; run `pnpm seed`');

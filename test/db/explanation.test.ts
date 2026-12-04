@@ -17,6 +17,7 @@ import { apiOnlySubject, seedInput } from '../explain/seed-analysis.ts';
 import { defaultAnalysis } from '../../src/analysis/explanation-payload.ts';
 import { checksRefusal } from '../../scripts/explain/plan.ts';
 import { MINIMAL } from '../explanation/phrase-fixture.ts';
+import { CANDIDATES_SQL } from '../../src/server/analysis.ts';
 import { narrow } from '../narrow.ts';
 import { root, setting, supabaseDbUrl } from './db-env.ts';
 
@@ -182,6 +183,35 @@ describe('the run record', () => {
         returning mode`;
       expect(record?.mode).toBe('explain');
       await expect(tx.savepoint((sp) => sp`insert into run.step2 (mode, started_at) values ('explanation', now())`)).rejects.toThrow(/check/);
+    });
+  });
+});
+
+// Story 5.5b, decision 3: a real pnpm explain run refuses while register.document holds a company the loaded
+// seed's manifest does not list. The count is read as `reader` through the compute module, here on the test's
+// transaction, so the rows it inserts are seen and rolled back.
+describe('the local-documents guard (Story 5.5b, decision 3)', () => {
+  it('the store counts document companies outside the manifest', async () => {
+    await rolledBack(async (tx) => {
+      const store = postgresStore(tx, { ...compute, documentCompaniesOutsideManifest: () => compute.documentCompaniesOutsideManifest(tx) });
+      const [dataset] = await tx<{ listed: number }[]>`select jsonb_array_length(manifest -> 'document_figure_orgnrs')::int as listed from register.dataset`;
+      expect(dataset?.listed).toBeGreaterThan(0);
+      // Every listed company with a document is not counted: the count is of document companies the list leaves out.
+      const [truth] = await tx<{ n: number }[]>`
+        select count(distinct orgnr)::int as n from register.document
+         where orgnr::text not in (select jsonb_array_elements_text(manifest -> 'document_figure_orgnrs') from register.dataset)`;
+      const before = await store.documentCompaniesOutsideManifest();
+      expect(before).toBe(truth?.n);
+      await company(tx, AS);
+      for (const year of [2024, 2025]) {
+        await tx`
+          insert into register.document (orgnr, filing_year, layout, status, read_at, reader_commit, dataset)
+          values (${AS}, ${year}, 'paper', 'paper', now(), ${'a'.repeat(40)}, 'full')`;
+      }
+      // One company, two documents: counted once.
+      expect(await store.documentCompaniesOutsideManifest()).toBe(before + 1);
+      await tx`update register.dataset set manifest = jsonb_set(manifest, '{document_figure_orgnrs}', (manifest -> 'document_figure_orgnrs') || to_jsonb(${AS}::text))`;
+      expect(await store.documentCompaniesOutsideManifest()).toBe(before);
     });
   });
 });
@@ -487,5 +517,42 @@ describe('the same choice as the page', () => {
     const named = analysis.payload.capital_gaps_one_off.map((item) => item.name);
     expect(named.slice(0, 1)).toEqual(head);
     expect(named.filter((name) => order.includes(name))).toEqual(order);
+  });
+});
+
+// Story 5.5b, the seed time: `pnpm seed` checks each of its rows through `subjectAnalysis` on one transaction, and
+// `pnpm explain` each subject on the reader. Both read the candidates once per industry and year on that client
+// (`candidatesOf`'s map in scripts/explain-compute.ts), not once per row: with the map removed, every subject reads
+// them again. The subjects are the seed's first 40 full-run explained rows in byte order; only their industry and year
+// are compared, never an orgnr.
+describe('the candidate read', () => {
+  it('reads the candidates once per industry and year when several subjects go through the same client', async () => {
+    const reads: string[] = [];
+    const counted = postgres(readerUrl, {
+      max: 1,
+      onnotice: () => {},
+      debug: (_connection, query, parameters) => {
+        if (query === CANDIDATES_SQL) reads.push(`${String(parameters[1])}/${String(parameters[2])}`);
+      },
+    });
+    try {
+      await counted.begin(async (tx) => {
+        const rows = await tx<{ orgnr: string }[]>`
+          select orgnr from register.explanation
+           where not sample and status = 'explained'
+           order by orgnr collate "C" limit 40`;
+        expect(rows).toHaveLength(40);
+        for (const { orgnr } of rows) narrow(await compute.subjectAnalysis(orgnr, tx), 'analysis', orgnr);
+        expect(reads).not.toHaveLength(0);
+        expect(reads.length).toBeLessThan(rows.length);
+        expect(new Set(reads).size).toBe(reads.length);
+        // The same subjects again on the same client read nothing more.
+        const first = [...reads];
+        for (const { orgnr } of rows) await compute.subjectAnalysis(orgnr, tx);
+        expect(reads).toEqual(first);
+      });
+    } finally {
+      await counted.end();
+    }
   });
 });

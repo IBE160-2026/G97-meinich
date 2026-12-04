@@ -19,7 +19,7 @@ corepack enable
 pnpm install --frozen-lockfile
 pnpm db:start         # local Postgres with the roles, schemas and register tables
 pnpm db:roles         # writes the role passwords, READER_DATABASE_URL among them, into .env
-pnpm seed             # loads the committed demo seed
+pnpm seed             # loads the committed demo seed (about 3–4 minutes: it checks every stored explanation)
 pnpm build
 pnpm start            # http://localhost:3000
 ```
@@ -65,7 +65,7 @@ Requires Docker. The Supabase CLI (2.120.0) is a pinned dev dependency, so no gl
 ```sh
 pnpm db:start         # local Postgres; applies supabase/roles.sql and supabase/migrations
 pnpm db:roles         # creates .env from .env.example if missing, generates the role passwords into it, applies them
-pnpm seed             # load the committed demo seed (see "Seed" below)
+pnpm seed             # load the committed demo seed (see "Seed" below; about 3–4 minutes)
 pnpm test:db          # grants, db:roles, seed and search tests against the seeded database (all rolled back)
 pnpm db:reset         # recreate the database from the migrations; run pnpm db:roles again afterwards
 pnpm db:stop
@@ -144,14 +144,14 @@ pnpm analysis:spread   # writes analysis/output/fingerprint-spread-62100.{json,m
 
 ### Seed
 
-The demo seed is the register data from a step-1 run, committed in `seed/demo/`: one CSV file per table (`company.csv`, `filing.csv`, `key_figures.csv`, `document.csv` and `document_column.csv`, which hold the read documents of the allow-listed companies — demo A and B, their peers whose documents are read, and the OCR reference set — `fingerprint.csv`, step 2's fingerprints of those documents, none for a company in the labelled set, and `explanation.csv`, step 2's explanations, which holds only its header until Story 4.3) and `manifest.json`, which records the seed-format version, the latest migration, the dataset, the industry codes fetched, the orgnrs with document figures, the read-date range and each file's SHA-256. Who writes what under `seed/`: `pnpm seed:export` writes `seed/demo/` and `seed/allow-list.json`; `pnpm ingest:document-set` writes `seed/document-run.json`; `pnpm ingest:document-set --allow-list` writes the allow-list's entries for demo A, B and C and every company in A's and B's groups at bands 0, 1 and 2, each with its reason, which the export then writes back with the OCR reference entries; `seed/coverage.json` declares the covered industries and is the only hand-edited file. The allow-list names the orgnrs whose document figures the seed may hold, and a reviewer approves it in the pull request.
+The demo seed is the register data from a step-1 run, committed in `seed/demo/`: one CSV file per table (`company.csv`, `filing.csv`, `key_figures.csv`, `document.csv` and `document_column.csv`, which hold the read documents of the allow-listed companies — demo A and B, their peers whose documents are read, and the OCR reference set — `fingerprint.csv`, step 2's fingerprints of those documents, none for a company in the labelled set, and `explanation.csv`, the full run's explanations, explained and failed, never a `sample` row, since Story 5.5b) and `manifest.json`, which records the seed-format version, the latest migration, the dataset, the industry codes fetched, the orgnrs with document figures, the read-date range and each file's SHA-256. Who writes what under `seed/`: `pnpm seed:export` writes `seed/demo/` and `seed/allow-list.json`; `pnpm ingest:document-set` writes `seed/document-run.json`; `pnpm ingest:document-set --allow-list` writes the allow-list's entries for demo A, B and C and every company in A's and B's groups at bands 0, 1 and 2, each with its reason, which the export then writes back with the OCR reference entries; `seed/coverage.json` declares the covered industries and is the only hand-edited file. The allow-list names the orgnrs whose document figures the seed may hold, and a reviewer approves it in the pull request.
 
 ```sh
 pnpm db:start && pnpm db:roles   # the database and LOADER_DATABASE_URL in .env
 pnpm seed             # check everything, then truncate and replace every register table, as loader
 ```
 
-`pnpm seed` checks the manifest version, that the manifest's migration is the latest file in `supabase/migrations`, that every file in `seed/demo/` is listed with a matching checksum, the shape of `seed/coverage.json`, that every declared industry was fetched, and that a `measured: true` entry cites an existing report under `analysis/output/` with a matching SHA-256. Any failure exits non-zero, names the entry and the check, and loads nothing. Then it loads in one transaction, writes `register.covered_industry` from `seed/coverage.json` and stores the manifest in `register.dataset`. Running it twice leaves the same state. CI runs it twice on a freshly migrated database on every pull request.
+`pnpm seed` checks the manifest version, that the manifest's migration is the latest file in `supabase/migrations`, that every file in `seed/demo/` is listed with a matching checksum, the shape of `seed/coverage.json`, that every declared industry was fetched, and that a `measured: true` entry cites an existing report under `analysis/output/` with a matching SHA-256. Any failure exits non-zero, names the entry and the check, and loads nothing. Then it loads in one transaction, writes `register.covered_industry` from `seed/coverage.json` and stores the manifest in `register.dataset`. Each explained row of `explanation.csv` is checked in the same transaction with the figure test and then the phrase test against the analysis of the rows just loaded, and inserted only when both pass; a withheld row is printed with its orgnr and reason, never its text, and the count line reads `explanations: N explained loaded, M failed loaded, K withheld`. Computing those analyses is most of the load's time, about three minutes. Running it twice leaves the same state. CI runs it twice on a freshly migrated database on every pull request.
 
 **Exporting.** After a step-1 run, `pnpm seed:export` writes `seed/demo/` and `seed/allow-list.json` from the local database as `reader`. It is deterministic: rows in primary-key order with `COLLATE "C"`, so the bytes never depend on the database's collation, and dates and `read_at` in UTC ISO form. Running it twice on the same database gives byte-identical files. It never writes `seed/coverage.json`. It writes fingerprints only for the companies on the allow-list unless `docs/licence-gate.json` records the licence gate as open; Story 5.4 committed it closed, with the assessment in `docs/licence-gate.md` (an absent or unreadable file is closed too, and the export says so on stderr). Gate open or closed, it writes no fingerprint of a company in the labelled set (`analysis/labelled-set/document-run.json`). It refuses, before writing anything, when `register.document_column` holds a figure for an orgnr not on `seed/allow-list.json`, and when a labelled-set company outside the OCR reference draw has a document row, naming a count only. It writes the allow-list back as it read it, plus each orgnr of the committed OCR reference draw (`analysis/ocr-reference/drawn.json`) not already listed, with the reason "OCR-referansesett"; the refusal checks that merged list. Before exporting after the acceptance run, `pnpm seed` restores the committed state.
 
@@ -200,7 +200,7 @@ pnpm classify --sample 300 --max-usd 0.20     # a real run: needs ANTHROPIC_API_
 
 `--all` takes every AS in a covered industry in place of `--sample`. A real run refuses when its ceiling is above `--max-usd`.
 
-**Explanations (Story 4.1).** Step 2's `pnpm explain` writes the explanation of each covered AS's default analysis through the Batch API. The app needs no key, and the seed holds no explanation yet:
+**Explanations (Story 4.1).** Step 2's `pnpm explain` writes the explanation of each covered AS's default analysis through the Batch API. The app needs no key: the committed seed holds the texts of Story 5.5b's full run, and `pnpm seed` checks each with the figure test and the phrase test before it loads it (about three minutes more than a load without them).
 
 ```sh
 pnpm explain --plan --sample 20               # what it would send and cost: no key, writes only its run record
@@ -210,18 +210,18 @@ pnpm explain --all --max-usd <ceiling>        # the full run (Story 4.3b); print
 pnpm explain --all --retry-failed --max-usd <ceiling>   # also sends failed rows whose analysis, model and prompt are unchanged
 ```
 
-A run refuses before any call when its ceiling over all three attempts is above `--max-usd`. A batch that an interrupted run left uncollected is collected by the next run, so stop it and run it again rather than starting over. Texts refused at their last attempt go to `.local/explain-refused/run-<id>.jsonl`, without an orgnr. The full run's rows stay in the local database: `pnpm seed:export` writes no explanation until Story 5.5b, so `pnpm seed` empties the table.
+A run refuses before any call when its ceiling over all three attempts is above `--max-usd`. It also refuses, before it writes or sends anything, while `register.document` holds companies the loaded seed does not list (after `pnpm restore:documents`): run `pnpm seed` first, so the texts are written against the seed's own analyses (Story 5.5b). `--plan` prints that count. A batch that an interrupted run left uncollected is collected by the next run, so stop it and run it again rather than starting over. Texts refused at their last attempt go to `.local/explain-refused/run-<id>.jsonl`, without an orgnr. `pnpm seed:export` writes every full-run row, never a `sample` row, and `pnpm seed` loads them again; a sample run's rows are kept only by a dump.
 
-**Keeping the explanation rows across `pnpm seed` (issue #100).** The rows stay local until Story 5.5b, and they cost a model run to make, so dump them before a seed load and restore them after. A fresh clone has none and needs none: the restore says so and exits 0.
+**Keeping the explanation rows across `pnpm seed` (issue #100).** `pnpm seed` empties the table and loads the committed full-run rows. The `sample` rows cost a model run to make, so dump them before a seed load and restore them after: the restore skips the rows the seed already holds as identical and inserts the rest. A full-run row newer than the seed (a later `pnpm explain --all`) has the same key as the seed's row with other values, so its restore rolls back with 23505; keep such rows by exporting them into the seed (`pnpm seed:export`) before the load, not by a dump. A fresh clone has no dump and needs none: the restore says so and exits 0.
 
 ```sh
 pnpm dump:explanations       # a new .local/explanation-dumps/<UTC time>/ with explanation.csv and manifest.json
-pnpm seed                    # empties register.explanation
-pnpm restore:documents       # the companies' documents first, if you have the dump
+pnpm seed                    # empties register.explanation and loads the committed rows
 pnpm restore:explanations    # the newest dump, or name a directory
+pnpm restore:documents       # the companies' documents last, if you have the dump
 ```
 
-`pnpm dump:explanations` reads the table as `reader` in one read-only transaction and writes counts and md5 per (sample, status) into the manifest, with the CSV's sha256. It refuses an empty table, fewer rows than the newest dump unless `--allow-fewer` is given, and a directory that exists; a table identical to the newest dump writes nothing. `pnpm restore:explanations [dir]` names the dump and its count before it connects, checks the sha256, and inserts the rows as `loader` in one transaction: an orgnr not in `register.company` (it prints the count only) or a key already stored rolls back, and so does a restored digest that differs from the manifest. Both refuse a host other than `localhost` and `127.0.0.1`, print totals only, and never delete or overwrite a row or a file.
+`pnpm dump:explanations` reads the table as `reader` in one read-only transaction and writes counts and md5 per (sample, status) into the manifest, with the CSV's sha256. It refuses an empty table, fewer rows than the newest dump unless `--allow-fewer` is given, and a directory that exists; a table identical to the newest dump writes nothing. `pnpm restore:explanations [dir]` names the dump and its count before it connects, checks the sha256, and inserts the rows as `loader` in one transaction, skipping a row identical to the one already stored under its key (Story 5.5b): an orgnr not in `register.company` (it prints the count only) or a key already stored with another row rolls back, and so does a restored digest that differs from the manifest. Both refuse a host other than `localhost` and `127.0.0.1`, print totals only, and never delete or overwrite a row or a file.
 
 **Recovering an empty local database without a new step-1 run.** If the seed matches the latest migration, `pnpm seed` restores the data. If a new migration is already in the tree and the seed has not been re-exported, load the old seed with the old loader on the old schema, then migrate and export:
 

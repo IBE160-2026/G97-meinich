@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { copyTable, exportSeed } from '../../scripts/seed-export.ts';
+import { EXPLANATIONS_IN_SEED, copyTable, exportSeed } from '../../scripts/seed-export.ts';
 import {
   ALLOW_LIST_FILE,
   COVERAGE_FILE,
@@ -32,7 +32,8 @@ import {
   stableJson,
   withReferenceOrgnrs,
 } from '../../scripts/seed-format.ts';
-import { assertTableSet, loadSeed, main as seedMain, registerTables } from '../../scripts/seed-load.ts';
+import { type ExplanationCheck, assertTableSet, loadSeed, main as seedMain, registerTables } from '../../scripts/seed-load.ts';
+import { fullAnalysis } from '../explanation/phrase-fixture.ts';
 import { root, setting, supabaseDbUrl } from './db-env.ts';
 
 type Tx = postgres.TransactionSql;
@@ -50,6 +51,18 @@ const loaderUrl = setting('LOADER_DATABASE_URL');
 if (loaderUrl === undefined) throw new Error('LOADER_DATABASE_URL is not set; run `pnpm db:roles`');
 const loader = postgres(loaderUrl, { max: 1, onnotice: () => {} });
 const admin = postgres(supabaseDbUrl(), { max: 1, onnotice: () => {} });
+
+// The explanation rows' checks (the figure test, the phrase test, `namesSomething`) are test/db/seed-explanations.test.ts's
+// and "every committed explanation loads with no row withheld" below. These tests load the committed seed for its other
+// tables, so the explanation rows load here with every check passing: computing 4 573 analyses takes minutes a load.
+const FIXTURE_ANALYSIS = fullAnalysis();
+const UNCHECKED: ExplanationCheck = () =>
+  Promise.resolve({
+    subjectAnalysis: () => Promise.resolve({ kind: 'analysis' as const, analysis: FIXTURE_ANALYSIS }),
+    figureTest: () => ({ kind: 'pass' as const }),
+    phraseTest: () => ({ kind: 'pass' as const }),
+    namesSomething: () => true,
+  });
 
 let scratch: string;
 let committed: SeedPlan;
@@ -116,7 +129,7 @@ describe('loader login', () => {
 describe('the committed seed', () => {
   it('loads 17 883 companies, 22 522 filings, the allow-listed documents and their fingerprints, the coverage rows and one dataset row', async () => {
     await rolledBack(loader, async (tx) => {
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       const [counts] = await tx<
         {
           company: number;
@@ -176,7 +189,7 @@ describe('the committed seed', () => {
   it('round-trips: an export inside the same transaction is byte-identical, read_at included', async () => {
     const out = path.join(scratch, 'roundtrip');
     await rolledBack(loader, async (tx) => {
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       await exportSeed(tx, root, out);
     });
     const exported = readdirSync(path.join(out, SEED_DIR)).sort();
@@ -211,10 +224,10 @@ describe('the committed seed', () => {
 
   it('is idempotent: two loads give the same table digests and dataset row', async () => {
     await rolledBack(loader, async (tx) => {
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       const first = await digests(tx);
       const [firstDataset] = await tx`select * from register.dataset`;
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       expect(await digests(tx)).toEqual(first);
       const [secondDataset] = await tx`select * from register.dataset`;
       expect(secondDataset).toEqual(firstDataset);
@@ -228,7 +241,7 @@ describe('the committed seed', () => {
       reportRoot: fixtures,
     });
     await rolledBack(loader, async (tx) => {
-      await loadSeed(tx, plan);
+      await loadSeed(tx, plan, UNCHECKED);
       const rows = await tx`select code, measured, report, sha256 from register.covered_industry`;
       expect([...rows]).toEqual([
         {
@@ -303,10 +316,10 @@ describe('refusals', () => {
     it(`refuses ${name} and leaves the table digests unchanged`, async () => {
       const paths = make();
       await rolledBack(loader, async (tx) => {
-        await loadSeed(tx, committed);
+        await loadSeed(tx, committed, UNCHECKED);
         const before = await digests(tx);
-        await expect(async () => loadSeed(tx, prepareSeed(paths))).rejects.toThrow(SeedRefusal);
-        await expect(async () => loadSeed(tx, prepareSeed(paths))).rejects.toThrow(message);
+        await expect(async () => loadSeed(tx, prepareSeed(paths), UNCHECKED)).rejects.toThrow(SeedRefusal);
+        await expect(async () => loadSeed(tx, prepareSeed(paths), UNCHECKED)).rejects.toThrow(message);
         expect(await digests(tx)).toEqual(before);
       });
     });
@@ -314,14 +327,14 @@ describe('refusals', () => {
 
   it('rolls back a load that fails after TRUNCATE, leaving the digests unchanged', async () => {
     await rolledBack(loader, async (tx) => {
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       const before = await digests(tx);
       // Bytes changed after the checks: key_figures references a filing that
       // does not exist, so COPY fails after company and filing are replaced.
       const files = new Map(committed.files);
       const header = (committed.files.get('key_figures.csv') ?? Buffer.alloc(0)).toString('utf8').split('\n')[0];
       files.set('key_figures.csv', Buffer.from(`${header}\n-1${','.repeat((header ?? '').split(',').length - 1)}\n`));
-      await expect(tx.savepoint((sp) => loadSeed(sp, { ...committed, files }))).rejects.toMatchObject({ code: '23503' });
+      await expect(tx.savepoint((sp) => loadSeed(sp, { ...committed, files }, UNCHECKED))).rejects.toMatchObject({ code: '23503' });
       expect(await digests(tx)).toEqual(before);
     });
   });
@@ -338,9 +351,9 @@ describe('checks inside the load', () => {
     writeFileSync(coverageFile, JSON.stringify([...declared, { code: '62.010', measured: false }]));
     const plan = prepareSeed({ ...paths, coverageFile });
     await rolledBack(loader, async (tx) => {
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       const before = await digests(tx);
-      await expect(tx.savepoint((sp) => loadSeed(sp, plan))).rejects.toThrow(
+      await expect(tx.savepoint((sp) => loadSeed(sp, plan, UNCHECKED))).rejects.toThrow(
         /entry 62\.010: declared but no loaded company has it as naeringskode1/,
       );
       expect(await digests(tx)).toEqual(before);
@@ -353,7 +366,7 @@ describe('checks inside the load', () => {
     const [header = '', ...rest] = company.split('\n');
     files.set('company.csv', Buffer.from([header.replace(',read_at', ''), ...rest].join('\n')));
     await rolledBack(loader, async (tx) => {
-      await expect(tx.savepoint((sp) => loadSeed(sp, { ...committed, files }))).rejects.toThrow(
+      await expect(tx.savepoint((sp) => loadSeed(sp, { ...committed, files }, UNCHECKED))).rejects.toThrow(
         /^company\.csv: header \(.*\) does not match register\.company columns \(.*read_at, .*slettedato, aktivitet, vedtektsfestet_formaal\)$/,
       );
     });
@@ -399,7 +412,7 @@ describe('the export and document figures', () => {
   it('refuses to export a document column for an orgnr not on the allow-list, writing nothing', async () => {
     const out = path.join(scratch, 'unlisted-document');
     await rolledBack(loader, async (tx) => {
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       const [company] = await tx<{ orgnr: string }[]>`select orgnr from register.company order by orgnr limit 1`;
       const orgnr = company?.orgnr ?? '';
       await tx`
@@ -428,7 +441,7 @@ describe('the export and document figures', () => {
     let manifest: { document_figure_orgnrs: string[] } | undefined;
     let allowList = '';
     await rolledBack(loader, async (tx) => {
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       const [company] = await tx<{ orgnr: string }[]>`
         select orgnr from register.company where orgnr <> all(${committedOrgnrs}::text[]) order by orgnr limit 1`;
       const orgnr = company?.orgnr ?? '';
@@ -467,7 +480,7 @@ describe('the export and document figures', () => {
     const out = path.join(scratch, 'withdrawn-drawn-out');
     const withdrawn = drawn[0]?.orgnr ?? '';
     await rolledBack(admin, async (tx) => {
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       await tx`delete from register.company where orgnr = ${withdrawn}`;
       await expect(exportSeed(tx, scratchRoot, out, () => {})).rejects.toThrow(
         `${REFERENCE_DRAW_FILE}: drawn orgnrs that are not stored companies (withdrawn?): ${withdrawn}`,
@@ -483,7 +496,7 @@ describe('the export and document figures', () => {
     let manifest: { document_figure_orgnrs: string[] } | undefined;
     let withdrawn = '';
     await rolledBack(admin, async (tx) => {
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       // A company with filings and key figures, outside the reference draw,
       // given a document and an allow-list entry, then deleted.
       const [company] = await tx<{ orgnr: string }[]>`
@@ -541,7 +554,7 @@ describe('the export and document figures', () => {
     const out = path.join(scratch, 'labelled-document-out');
     let orgnr = '';
     await rolledBack(loader, async (tx) => {
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       const [company] = await tx<{ orgnr: string }[]>`
         select orgnr from register.company
          where orgnr <> all(${committedOrgnrs}::text[])
@@ -572,7 +585,7 @@ describe('the export and document figures', () => {
     rmSync(path.join(scratchRoot, LABELLED_SET_FILE));
     const out = path.join(scratch, 'no-labelled-out');
     await rolledBack(loader, async (tx) => {
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       await expect(exportSeed(tx, scratchRoot, out, () => {})).rejects.toThrow(`${LABELLED_SET_FILE}: missing`);
     });
     expect(existsSync(out)).toBe(false);
@@ -584,7 +597,7 @@ describe('the export and document figures', () => {
     cpSync(path.join(root, COVERAGE_FILE), path.join(scratchRoot, COVERAGE_FILE));
     const out = path.join(scratch, 'no-draw-out');
     await rolledBack(loader, async (tx) => {
-      await loadSeed(tx, committed);
+      await loadSeed(tx, committed, UNCHECKED);
       await expect(exportSeed(tx, scratchRoot, out)).rejects.toThrow(`${REFERENCE_DRAW_FILE}: missing`);
     });
     expect(existsSync(out)).toBe(false);
@@ -610,7 +623,7 @@ describe('the export order', () => {
     ]);
     const out = path.join(scratch, 'order');
     await rolledBack(loader, async (tx) => {
-      await loadSeed(tx, { ...committed, files });
+      await loadSeed(tx, { ...committed, files }, UNCHECKED);
       await exportSeed(tx, root, out);
     });
     const [exportedHeader, ...exported] = parseCsv(readFileSync(path.join(out, SEED_DIR, 'company.csv'), 'utf8'));
@@ -741,35 +754,88 @@ describe('the licence gate', () => {
   });
 });
 
-// Story 4.1: no explanation reaches the committed seed before Story 5.5
-// commits them, after Story 4.3 guards the full run with the figure and
-// phrase tests. The export writes
-// `WHERE false`: a stored row, sample or not, stays out, and the committed
-// file is its header alone.
+// Story 5.5b, decision 5: since its seed commit the committed seed holds the
+// full run's rows (run.step2 id 901), explained and failed, and no sample
+// row; `pnpm seed` checks each explained row with the figure test and the
+// phrase test and withholds none of them.
 describe('the explanation export', () => {
   const explanationTable = SEED_TABLES.find((table) => table.name === 'explanation');
+  const committed = () => {
+    const [header = [], ...rows] = parseCsv(readFileSync(path.join(root, SEED_DIR, 'explanation.csv'), 'utf8'));
+    return { header, rows };
+  };
 
-  it('the committed seed holds no explanation', async () => {
+  // Run 901's full run (run.step2 id 901): 4 541 explained and 32 failed, one row per company sent, the labelled set's
+  // 845 among them (decision 4). Counts only: the test names no orgnr.
+  it('the committed seed holds every full-run row and no sample row', () => {
+    const { header, rows } = committed();
+    const sampleAt = header.indexOf('sample');
+    const statusAt = header.indexOf('status');
+    const orgnrAt = header.indexOf('orgnr');
+    expect([sampleAt, statusAt, orgnrAt].every((at) => at >= 0)).toBe(true);
+    expect(rows.filter((row) => row[sampleAt] !== 'f')).toEqual([]);
+    expect(rows.filter((row) => row[statusAt] === 'explained')).toHaveLength(4541);
+    expect(rows.filter((row) => row[statusAt] === 'failed')).toHaveLength(32);
+    expect(rows).toHaveLength(4573);
+    expect(new Set(rows.map((row) => row[orgnrAt])).size).toBe(4573);
+    const labelled = (JSON.parse(readFileSync(path.join(root, 'analysis/labelled-set/document-run.json'), 'utf8')) as { orgnr: string }[]).map(
+      (entry) => entry.orgnr,
+    );
+    expect(labelled).toHaveLength(845);
+    const seeded = new Set(rows.map((row) => row[orgnrAt]));
+    expect(labelled.filter((orgnr) => !seeded.has(orgnr))).toHaveLength(0);
+  });
+
+  // The database as `pnpm seed` left it: every committed row is stored, so none was withheld (a withheld row is
+  // missing here, and the export would then write one row fewer).
+  it('every committed explanation loads with no row withheld', async () => {
+    const { header, rows } = committed();
+    const at = (name: string) => header.indexOf(name);
+    expect(['orgnr', 'status', 'analysis_digest'].every((name) => at(name) >= 0)).toBe(true);
+    expect(rows).not.toHaveLength(0);
+    const key = (orgnr: string, status: string, digest: string) => `${orgnr}|${status}|${digest}`;
+    const committedKeys = rows.map((row) => key(row[at('orgnr')] ?? '', row[at('status')] ?? '', row[at('analysis_digest')] ?? '')).sort();
+    const stored = await admin<{ orgnr: string; status: string; analysis_digest: string }[]>`
+      select orgnr, status, analysis_digest from register.explanation where not sample`;
+    expect(stored.map((row) => key(row.orgnr, row.status, row.analysis_digest)).sort()).toEqual(committedKeys);
+  });
+
+  // Story 5.5b, decision 5: the export writes every full-run row, explained and failed, and never a sample row.
+  it('the export writes every full-run row and no sample row', async () => {
     if (explanationTable === undefined) throw new Error('explanation is not a seed table');
-    const [committedHeader, ...committedRows] = parseCsv(readFileSync(path.join(root, SEED_DIR, 'explanation.csv'), 'utf8'));
-    expect(committedHeader).toContain('analysis_digest');
-    expect(committedRows).toEqual([]);
+    expect(EXPLANATIONS_IN_SEED).toBe(true);
     let exported: string[][] = [];
     await rolledBack(admin, async (tx) => {
-      for (const sample of [false, true]) {
-        await tx`insert into register.company (orgnr, read_at) values (${sample ? '000000025' : '000000033'}, now())`;
+      const rows = [
+        { orgnr: '000000033', status: 'explained', sample: false },
+        { orgnr: '000000041', status: 'failed', sample: false },
+        { orgnr: '000000025', status: 'explained', sample: true },
+        { orgnr: '000000041', status: 'failed', sample: true },
+      ] as const;
+      for (const orgnr of new Set(rows.map((row) => row.orgnr))) {
+        await tx`insert into register.company (orgnr, read_at) values (${orgnr}, now())`;
+      }
+      for (const row of rows) {
+        const explained = row.status === 'explained';
         await tx`
           insert into register.explanation (orgnr, status, template, slot_ids, filing_year, analysis_digest, prompt_hash,
                  model_id, dataset, sample, batch_id, generated_at)
-          values (${sample ? '000000025' : '000000033'}, 'explained', 'Marginen er {{driftsmargin.egen}}.', ${['driftsmargin.egen']},
-                  2025, ${'0'.repeat(64)}, ${'0'.repeat(64)}, 'claude-haiku-5-5', 'demo', ${sample}, 'msgbatch_test', now())`;
+          values (${row.orgnr}, ${row.status}, ${explained ? 'Marginen er {{driftsmargin.egen}}.' : null},
+                  ${explained ? ['driftsmargin.egen'] : null}, 2025, ${'0'.repeat(64)}, ${'0'.repeat(64)}, 'claude-haiku-5-5', 'demo',
+                  ${row.sample}, 'msgbatch_test', now())`;
       }
-      // Its own two rows: a local database also holds the sample rows of a `pnpm explain --sample` run.
-      expect(await tx`select 1 from register.explanation where orgnr in ('000000025', '000000033')`).toHaveLength(2);
-      const [, ...rows] = parseCsv((await copyTable(tx, explanationTable, { open: true }, [], [])).toString('utf8'));
-      exported = rows;
+      const ours = new Set<string>(rows.map((row) => row.orgnr));
+      const [, ...all] = parseCsv((await copyTable(tx, explanationTable, { open: true }, [], [])).toString('utf8'));
+      // A local database may hold other rows; only these four are this test's.
+      exported = all.filter((fields) => ours.has(fields[0] ?? ''));
+      // With `explanations` false the export writes `WHERE false`, the committed file's form before Story 5.5b.
+      const [, ...none] = parseCsv((await copyTable(tx, explanationTable, { open: true }, [], [], false)).toString('utf8'));
+      expect(none).toEqual([]);
     });
-    expect(exported).toEqual([]);
+    expect(exported.map((fields) => [fields[0], fields[1], fields[9]])).toEqual([
+      ['000000033', 'explained', 'f'],
+      ['000000041', 'failed', 'f'],
+    ]);
   });
 });
 

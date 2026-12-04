@@ -4,11 +4,14 @@
 // rolled back; the dump's read runs as `reader` through READER_DATABASE_URL
 // in its own read-only transaction, which writes nothing. Synthetic orgnrs
 // only: the companies are inserted inside the rolled-back transactions.
+import { createHash } from 'node:crypto';
+import path from 'node:path';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
 import { copyExplanationsOut, dumpTransaction, readExplanations } from '../../scripts/dump-explanations.ts';
 import {
   type Digests,
+  type DumpFs,
   type ExplanationKey,
   type ExplanationManifest,
   csvKeys,
@@ -21,6 +24,8 @@ import {
   type ExplanationDump,
   MissingCompanies,
   missingCompanies,
+  type Restored,
+  restoreExplanations,
   restoreExplanationsInto,
 } from '../../scripts/restore-explanations.ts';
 import { parseCsv } from '../../scripts/seed-format.ts';
@@ -274,15 +279,97 @@ describe('restoreExplanationsInto', () => {
     expect((thrown as MissingCompanies).count).toBe(2);
   });
 
-  it('a second restore of the same rows fails with 23505', async () => {
+  // Story 5.5b, decision 6: the seed holds the full run's rows, so a dump taken after the run holds them too.
+  it('a row identical to the stored one is skipped', async () => {
+    const [manifest, first, second, partly, count] = await rolledBack(async (tx) => {
+      await companies(tx);
+      const m = await manifestOf(tx);
+      await tx.unsafe('SAVEPOINT once');
+      const once = await restoreExplanationsInto(tx, dumpOf(m));
+      // The same dump again: every row is stored as it is, so every row is skipped.
+      const twice = await restoreExplanationsInto(tx, dumpOf(m));
+      await tx.unsafe('ROLLBACK TO SAVEPOINT once');
+      // One row stored as the seed would hold it: that one is skipped, the other two inserted.
+      const [header, first, ...rest] = CSV.split('\n');
+      expect([header, first]).toEqual([HEADER, expect.stringMatching(new RegExp(`^${A},explained,`))]);
+      expect(rest).toHaveLength(4);
+      await copyIn(tx, 'explanation', columns, Buffer.from(`${HEADER}\n${first ?? ''}\n`));
+      const some = await restoreExplanationsInto(tx, dumpOf(m));
+      const [stored] = await tx<{ n: number }[]>`select count(*)::int as n from register.explanation where orgnr in (${A}, ${B})`;
+      return [m, once, twice, some, stored?.n] as const;
+    });
+    expect([first.inserted, first.skipped]).toEqual([3, 0]);
+    expect([second.inserted, second.skipped]).toEqual([0, 3]);
+    expect(sameDigests(second, manifest)).toBe(true);
+    expect([partly.inserted, partly.skipped]).toEqual([2, 1]);
+    expect(sameDigests(partly, manifest)).toBe(true);
+    expect(count).toBe(3);
+  });
+
+  // Review fix: step 7 after a seed that holds explanations: the seeded full-run explained and failed rows are in the
+  // dump too and skipped as identical; the dump's sample row is inserted; the command prints those counts.
+  it('after a seed with explanations, the seeded rows are skipped and the sample row inserted, with the counts printed', async () => {
+    const [restored, code, out, err, stored] = await rolledBack(async (tx) => {
+      await companies(tx);
+      const m = await manifestOf(tx);
+      // The seed's rows: A's full-run explained row and B's failed row, not A's sample row.
+      const records = CSV.split('\n');
+      expect(records).toHaveLength(6);
+      expect(records[1]).toMatch(new RegExp(`^${A},explained,.*,f,`));
+      expect(records[4]).toMatch(new RegExp(`^${B},failed,.*,f,`));
+      await copyIn(tx, 'explanation', columns, Buffer.from(`${HEADER}\n${records[1] ?? ''}\n${records[4] ?? ''}\n`));
+      // The CLI's own path, on this transaction: a dump directory held in memory.
+      const dir = path.resolve('/repo', 'dump');
+      const files = new Map<string, Buffer>([
+        [path.join(dir, 'manifest.json'), Buffer.from(JSON.stringify({ ...m, sha256: createHash('sha256').update(bytes).digest('hex') }))],
+        [path.join(dir, 'explanation.csv'), bytes],
+      ]);
+      const fs: DumpFs = {
+        exists: (file) => file === dir || files.has(file),
+        isDirectory: (file) => file === dir,
+        list: () => [],
+        readFile: (file) => files.get(file) ?? Buffer.alloc(0),
+      };
+      let result: Restored | undefined;
+      const lines: string[] = [];
+      const errors: string[] = [];
+      const exit = await restoreExplanations(['dump'], {
+        root: '/repo',
+        setting: () => 'postgresql://loader:x@127.0.0.1:54322/postgres',
+        fs,
+        openDb: () => ({
+          restore: async (dump) => {
+            result = await restoreExplanationsInto(tx, dump);
+            return result;
+          },
+          end: async () => {},
+        }),
+        out: (line) => lines.push(line),
+        err: (line) => errors.push(line),
+      });
+      const [n] = await tx<{ n: number }[]>`select count(*)::int as n from register.explanation where orgnr in (${A}, ${B})`;
+      return [result, exit, lines, errors, n?.n] as const;
+    });
+    expect(code).toBe(0);
+    expect(err).toEqual([]);
+    expect([restored?.inserted, restored?.skipped]).toEqual([1, 2]);
+    expect(out).toContain('restore: restored dump as loader: 1 rows inserted, 2 identical to the stored row, skipped.');
+    expect(stored).toBe(3);
+  });
+
+  it('a stored key with another row still fails with 23505', async () => {
     const code = await rolledBack(async (tx) => {
       await companies(tx);
       const m = await manifestOf(tx);
-      await restoreExplanationsInto(tx, dumpOf(m));
+      // A's full-run row stored with another batch: the same key, another row.
+      const [header, first] = CSV.split('\n');
+      const other = (first ?? '').replace('msgbatch_test_1', 'msgbatch_test_9');
+      expect(other).not.toBe(first);
+      await copyIn(tx, 'explanation', columns, Buffer.from(`${header ?? ''}\n${other}\n`));
       await tx.unsafe('SAVEPOINT again');
       try {
         await restoreExplanationsInto(tx, dumpOf(m));
-        return 'restored twice';
+        return 'restored over another row';
       } catch (error) {
         await tx.unsafe('ROLLBACK TO SAVEPOINT again');
         return String((error as { code?: unknown }).code);

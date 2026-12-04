@@ -31,6 +31,7 @@ import {
   parseAllowList,
   parseAllowListEntries,
   parseCsv,
+  parseCsvCells,
   parseDrawn,
   prepareSeed,
   readCoverage,
@@ -337,6 +338,26 @@ describe('measured: true', () => {
 describe('the allow-list check', () => {
   it('parses CSV the way COPY writes it, quotes and all', () => {
     expect(parseCsv('a,b\n1,"x,""y"""\n,\n')).toEqual([['a', 'b'], ['1', 'x,"y"'], ['', '']]);
+  });
+
+  // Story 5.5b, decision 5: COPY writes NULL as an empty field and an empty text as "", and only the quotes tell them apart.
+  it('keeps whether each field was quoted: "" is an empty text, an empty field NULL', () => {
+    expect(parseCsvCells('a,"",b\n,"x",""')).toEqual([
+      [
+        { value: 'a', quoted: false },
+        { value: '', quoted: true },
+        { value: 'b', quoted: false },
+      ],
+      [
+        { value: '', quoted: false },
+        { value: 'x', quoted: true },
+        { value: '', quoted: true },
+      ],
+    ]);
+    expect(parseCsv('a,"",b\n,"x",""')).toEqual([
+      ['a', '', 'b'],
+      ['', 'x', ''],
+    ]);
   });
 
   // A document figure is a row of register.document_column (Story 2.1b).

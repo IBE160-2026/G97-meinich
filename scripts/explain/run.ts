@@ -148,6 +148,13 @@ export interface Store {
   analysis(orgnr: string): Promise<Computed>;
   /** `register.dataset`'s tag, or null when no seed is loaded. */
   dataset(): Promise<'demo' | 'full' | null>;
+  /**
+   * How many companies `register.document` holds that the loaded seed's manifest does not list
+   * (`document_figure_orgnrs`): above 0, a real run refuses (Story 5.5b, decision 3). A count, never an orgnr. It
+   * counts `register.document` companies only, no other table. The Postgres store reads it as `reader` on the
+   * reader's own connection, in its own snapshot.
+   */
+  documentCompaniesOutsideManifest(): Promise<number>;
   /** Every stored row, of both `sample` values. */
   stored(): Promise<StoredExplanation[]>;
   /**
@@ -199,6 +206,11 @@ export type Options = {
 export type Counts = {
   /** A --plan run: nothing sent, no explanation written. */
   plan: boolean;
+  /**
+   * Companies in register.document that the loaded seed's manifest does not list (Story 5.5b, decision 3): a real run
+   * refuses above 0, before any write and before the model; --plan prints the count and runs.
+   */
+  document_companies_outside_manifest: number;
   /** Subjects whose analysis was computed. */
   subjects: number;
   with_peer_group: number;
@@ -251,6 +263,7 @@ export class Refusal extends Error {}
 
 const emptyCounts = (plan: boolean): Counts => ({
   plan,
+  document_companies_outside_manifest: 0,
   subjects: 0,
   with_peer_group: 0,
   without_capital_gap: 0,
@@ -382,8 +395,14 @@ async function workOf(store: Store, options: Options, counts: Counts, dataset: '
 
 const millions = (n: number) => new Decimal(n).div(1_000_000).toFixed(4);
 const dollars = (amount: Decimal) => `$${amount.toFixed(4)}`;
-const planLine = (name: string, estimate: CostPlan['high']) =>
-  `  ${name}: ${millions(estimate.inputTokens)} M in, ${millions(estimate.outputTokens)} M out, ${dollars(estimate.usd)}`;
+/**
+ * A ceiling as --plan and the refusal print it: rounded up to four decimals, so the figure shown, given as --max-usd,
+ * always passes the check against the exact ceiling (Story 5.5b, deferred-work; run.step2 id 891 printed $17.3080 for
+ * an exact ceiling just above it and refused that figure).
+ */
+export const ceilingDollars = (amount: Decimal) => `$${amount.toFixed(4, Decimal.ROUND_UP)}`;
+const planLine = (name: string, estimate: CostPlan['high'], shown: (amount: Decimal) => string = dollars) =>
+  `  ${name}: ${millions(estimate.inputTokens)} M in, ${millions(estimate.outputTokens)} M out, ${shown(estimate.usd)}`;
 const tally = (counts: Partial<Record<string, number>>) =>
   Object.keys(counts).length === 0 ? 'none' : Object.entries(counts).map(([key, n]) => `${key} ${n ?? 0}`).join(', ');
 const words = (counts: Record<string, number>) => Object.entries(counts).map(([word, n]) => `«${word}» ${n}`).join(', ');
@@ -405,6 +424,7 @@ async function recorded<T>(store: Store, now: () => Date, counts: Counts, failur
 export async function planLines(store: Store, options: Options, now: () => Date = () => new Date()): Promise<string[]> {
   const counts = emptyCounts(true);
   return recorded(store, now, counts, [], async () => {
+    counts.document_companies_outside_manifest = await store.documentCompaniesOutsideManifest();
     const { work, plan, oneSend, allAttempts } = await workOf(store, options, counts, await store.dataset());
     const { selection } = options;
     const name =
@@ -415,6 +435,7 @@ export async function planLines(store: Store, options: Options, now: () => Date 
           : 'every AS in a covered industry';
     return [
       `explain plan (${name}), nothing sent, no explanation written. Model ${MODEL_ID}, Batch API, $${PRICE_PER_MTOK.input.toString()} in / $${PRICE_PER_MTOK.output.toString()} out per MTok (read ${PRICE_DATE}).`,
+      `  companies in register.document outside the seed's manifest (a real run refuses above 0; run \`pnpm seed\` first): ${counts.document_companies_outside_manifest}`,
       `  subjects ${counts.subjects}: with a peer group ${counts.with_peer_group}; empty group, no call: ${tally(counts.empty)}; no filing, no peer group ${counts.no_peer_group}`,
       ...(selection.kind === 'sample_capital' ? [`  passed over, a peer group but no capital gap: ${counts.without_capital_gap}`] : []),
       `  nothing to explain (no gap and no strength), no call: ${counts.nothing_to_explain}`,
@@ -427,8 +448,8 @@ export async function planLines(store: Store, options: Options, now: () => Date 
         plan.central,
       ),
       planLine('high', plan.high),
-      planLine('ceiling of one send (max_tokens on every request)', oneSend),
-      `  ceiling over all ${MAX_ATTEMPTS} attempts, checked against --max-usd: ${dollars(allAttempts)}; measured central of one send beside it: ${dollars(plan.central.usd)}`,
+      planLine('ceiling of one send (max_tokens on every request)', oneSend, ceilingDollars),
+      `  ceiling over all ${MAX_ATTEMPTS} attempts, checked against --max-usd: ${ceilingDollars(allAttempts)}; measured central of one send beside it: ${dollars(plan.central.usd)}`,
       `  direction words: ${words(counts.wording.direction)}`,
       `  rank words: ${words(counts.wording.rank)}`,
     ];
@@ -735,6 +756,15 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
     withRefusedFile(deps, runId, refused, options.labelled, counts, async () => {
       const dataset = await store.dataset();
       if (dataset === null) throw new Refusal('no dataset is loaded; run `pnpm seed` first');
+      // Story 5.5b, decision 3: the runs are made on the database as `pnpm seed` leaves it, so their digests are the
+      // seed's. Checked before anything is computed or written (the stale rows' markFailed included) and before the
+      // model is reached; the run record is the only write, and it holds the count and the refusal.
+      counts.document_companies_outside_manifest = await store.documentCompaniesOutsideManifest();
+      if (counts.document_companies_outside_manifest > 0) {
+        throw new Refusal(
+          `register.document holds ${counts.document_companies_outside_manifest} companies the seed's manifest does not list (document_figure_orgnrs), so the analyses are not the seed's; run \`pnpm seed\` first. Nothing sent, nothing written`,
+        );
+      }
       const sample = isSample(options.selection);
       const { work, stale, pending, oneSend, allAttempts, explained } = await workOf(store, options, counts, dataset);
       // A stale row is set to failed with its reason, before anything is sent and with no model call,
@@ -748,7 +778,7 @@ export async function runExplain(deps: Deps, options: Options, maxUsd: Decimal):
       // Once, before anything is sent: the most this run can spend, every company sent MAX_ATTEMPTS times (decision 7).
       if (allAttempts.gt(maxUsd)) {
         throw new Refusal(
-          `the ceiling over all ${MAX_ATTEMPTS} attempts ${dollars(allAttempts)} (one send ${dollars(oneSend.usd)}) is above --max-usd ${maxUsd.toString()}; nothing sent`,
+          `the ceiling over all ${MAX_ATTEMPTS} attempts ${ceilingDollars(allAttempts)} (one send ${ceilingDollars(oneSend.usd)}) is above --max-usd ${maxUsd.toString()}; nothing sent`,
         );
       }
       // An uncollected batch whose every request is a stale company's holds nothing to store: it is marked

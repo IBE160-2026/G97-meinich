@@ -66,6 +66,28 @@ export async function datasetTag(): Promise<'demo' | 'full' | null> {
   return row.dataset;
 }
 
+/**
+ * How many companies `register.document` holds that the loaded seed's
+ * manifest does not list (`register.dataset.manifest`'s
+ * `document_figure_orgnrs`, the loaded copy of seed/demo/manifest.json, which
+ * the synthetic e2e keeps current while it runs). It counts
+ * `register.document` companies only: it does not compare key figures,
+ * document columns or any other table with the seed, so it is not a check of
+ * the whole seed state. Above 0, local document rows are loaded (a
+ * `pnpm restore:documents`), so the analyses, and their digests, are not the
+ * seed's: a real `pnpm explain` run refuses (Story 5.5b, decision 3). With no
+ * dataset loaded, every document company counts. A count only, never an
+ * orgnr.
+ */
+export async function documentCompaniesOutsideManifest(sql: AnalysisSql = readerSql()): Promise<number> {
+  const [row] = await sql<{ n: number }[]>`
+    select count(distinct d.orgnr)::int as n
+      from register.document d
+     where not coalesce((select ds.manifest -> 'document_figure_orgnrs' @> to_jsonb(d.orgnr::text) from register.dataset ds), false)`;
+  if (row === undefined) throw new Error('the count of document companies returned no row');
+  return row.n;
+}
+
 export type SubjectAnalysis = { readonly kind: 'no_peer_group' } | DefaultAnalysis<Candidate>;
 
 /** One subject's default analysis, or `no_peer_group` when it has no filing (or is not a covered AS). */

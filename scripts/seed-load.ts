@@ -23,8 +23,12 @@
 //      which covers the dataset, the digest and the year, and then, on the
 //      same row and analysis, the phrase test (src/explanation/phrase-test.ts,
 //      Story 4.3a). Only the rows that pass both are inserted; the loader holds no DELETE on the table, and
-//      deletes nothing. Each withheld row is reported on stderr with its
-//      orgnr and reason, never its text.
+//      deletes nothing. An explained row whose analysis names no gap and no
+//      strength is withheld as `nothing_to_explain`. Each withheld row is
+//      reported on stderr with its orgnr and reason, never its text. A
+//      failed row with no template and no slot ids is inserted unchecked;
+//      a failed row holding either, a `sample` row, an unknown status and a
+//      quoted empty field ("") refuse the load (Story 5.5b, decision 5).
 //    Any failure rolls the whole transaction back.
 //
 // Running it twice leaves the same state. It runs no DDL.
@@ -48,9 +52,9 @@ import {
   defaultSeedPaths,
   prepareSeed,
   seedFileName,
-  parseCsv,
+  parseCsvCells,
 } from './seed-format.ts';
-import type { ExplanationAnalysis } from '../src/analysis/explanation-payload.ts';
+import type { ExplanationAnalysis, ExplanationPayload } from '../src/analysis/explanation-payload.ts';
 import type { FigureTestReason, FigureTestResult, StoredTemplate } from '../src/explanation/figure-test.ts';
 import type { PhraseTestReason, PhraseTestResult } from '../src/explanation/phrase-test.ts';
 import type { AnalysisSql } from '../src/server/analysis.ts';
@@ -147,25 +151,51 @@ export type ExplanationCheck = () => Promise<{
   ) => Promise<{ readonly kind: 'no_peer_group' } | { readonly kind: 'empty' } | { readonly kind: 'analysis'; readonly analysis: ExplanationAnalysis }>;
   readonly figureTest: (row: StoredTemplate, analysis: ExplanationAnalysis | null, dataset: 'demo' | 'full') => FigureTestResult;
   readonly phraseTest: (row: StoredTemplate, analysis: ExplanationAnalysis) => PhraseTestResult;
+  /** Whether a payload names a gap or a strength (src/analysis/explanation-payload.ts; Story 5.5b, decision 5). */
+  readonly namesSomething: (payload: ExplanationPayload) => boolean;
 }>;
 
+/** The reason a row whose analysis names no gap and no strength is withheld, as pnpm explain counts it (Story 5.5b). */
+export const NOTHING_TO_EXPLAIN = 'nothing_to_explain';
+
 /** An explanation row the loader did not insert, and why. Never its text. */
-export type Withheld = { readonly orgnr: string; readonly reason: FigureTestReason | PhraseTestReason };
+export type Withheld = { readonly orgnr: string; readonly reason: FigureTestReason | PhraseTestReason | typeof NOTHING_TO_EXPLAIN };
 
 /** The stderr line for a withheld explanation: orgnr and reason only, never its text (decision 8). */
 export const withheldLine = (entry: Withheld): string => `seed: explanation withheld, not loaded: ${entry.orgnr} (${entry.reason})`;
 
-export type LoadResult = { readonly explanationsLoaded: number; readonly withheld: readonly Withheld[] };
+/** The explanation rows loaded, explained and failed apart, and those withheld (Story 5.5b). */
+export type LoadResult = { readonly explainedLoaded: number; readonly failedLoaded: number; readonly withheld: readonly Withheld[] };
+
+/** The stdout line for the explanation rows: explained and failed loaded, and withheld, apart. */
+export const explanationsLine = (result: LoadResult): string =>
+  `seed: explanations: ${result.explainedLoaded} explained loaded, ${result.failedLoaded} failed loaded, ${result.withheld.length} withheld`;
 
 const EXPLANATION_TABLE = 'explanation';
 const EXPLANATION_FILE = `${EXPLANATION_TABLE}.csv`;
 const STATUSES: readonly string[] = ['explained', 'failed'];
 
+/** Inserts one checked row of explanation.csv, its columns from the file's header. */
+async function insertExplanation(tx: postgres.TransactionSql, record: Record<string, string | null>): Promise<void> {
+  await tx`
+    insert into register.explanation
+    select * from json_populate_record(null::register.explanation, ${JSON.stringify(record)}::text::json)
+  `;
+}
+
 /**
  * Checks each row of explanation.csv against the analysis computed on `tx`
  * and inserts only those the figure test and then the phrase test pass
- * (decision 8; Story 4.3a). A row's empty
- * field is NULL, as COPY csv writes it.
+ * (decision 8; Story 4.3a). A row's unquoted empty field is NULL, as COPY
+ * csv writes it. Since Story 5.5b (decision 5), the load is refused, before
+ * anything is checked, by a `sample` row (the seed holds full-run rows only),
+ * by a quoted empty field (`""`, an empty text, which COPY would load as
+ * such but this loader cannot tell from NULL without refusing), by an
+ * unknown status, by a failed row that holds a text or slot ids, and by a
+ * failed row of another dataset than the manifest's. A failed row with
+ * neither text nor slot ids is inserted unchecked: it holds nothing to check.
+ * An explained row whose analysis names no gap and no strength is withheld as
+ * `nothing_to_explain`, as pnpm explain gives such a company no text.
  */
 async function loadExplanations(
   tx: postgres.TransactionSql,
@@ -175,20 +205,47 @@ async function loadExplanations(
   check: ExplanationCheck | undefined,
 ): Promise<LoadResult> {
   const file = EXPLANATION_FILE;
-  const rows = parseCsv(bytes.toString('utf8')).slice(1);
-  if (rows.length === 0) return { explanationsLoaded: 0, withheld: [] };
+  const rows = parseCsvCells(bytes.toString('utf8')).slice(1);
+  if (rows.length === 0) return { explainedLoaded: 0, failedLoaded: 0, withheld: [] };
   if (check === undefined) throw new SeedRefusal(`${file}: ${rows.length} rows and no figure test to check them; load through pnpm seed`);
-  const { subjectAnalysis, figureTest, phraseTest } = await check();
+  const { subjectAnalysis, figureTest, phraseTest, namesSomething } = await check();
   const dataset = plan.manifest.dataset;
   if (dataset !== 'demo' && dataset !== 'full') throw new SeedRefusal(`${MANIFEST_FILE}: dataset ${JSON.stringify(dataset)} is not demo or full`);
   const withheld: Withheld[] = [];
-  let loaded = 0;
-  for (const [at, fields] of rows.entries()) {
-    if (fields.length !== header.length) throw new SeedRefusal(`${file} row ${at + 1}: ${fields.length} fields, the header has ${header.length}`);
-    const record = Object.fromEntries(header.map((column, i) => [column, fields[i] === '' ? null : (fields[i] ?? null)])) as Record<string, string | null>;
+  let explainedLoaded = 0;
+  let failedLoaded = 0;
+  for (const [at, cells] of rows.entries()) {
+    if (cells.length !== header.length) throw new SeedRefusal(`${file} row ${at + 1}: ${cells.length} fields, the header has ${header.length}`);
+    const quotedEmpty = cells.findIndex((cell) => cell.quoted && cell.value === '');
+    if (quotedEmpty !== -1) {
+      throw new SeedRefusal(`${file} row ${at + 1}: ${header[quotedEmpty] ?? 'a field'} is a quoted empty text (""); NULL is an unquoted empty field`);
+    }
+    const record = Object.fromEntries(header.map((column, i) => [column, cells[i]?.value === '' ? null : (cells[i]?.value ?? null)])) as Record<
+      string,
+      string | null
+    >;
+    if (record.sample !== 'f') {
+      throw new SeedRefusal(`${file} row ${at + 1}: sample is ${JSON.stringify(record.sample)}, not f; the seed holds no sample row`);
+    }
     const orgnr = record.orgnr ?? '';
     const filingYear = record.filing_year ?? '';
     if (!/^\d{4}$/.test(filingYear)) throw new SeedRefusal(`${file} row ${at + 1}: filing_year is not a year`);
+    const status = record.status ?? '';
+    if (!STATUSES.includes(status)) throw new SeedRefusal(`${file} row ${at + 1}: status ${JSON.stringify(status)} is not explained or failed`);
+    if (status === 'failed') {
+      // A failed row holds no text and no slot ids: nothing to check, so it is inserted as it is. One that holds
+      // either is not a row pnpm explain writes.
+      if (record.template !== null || record.slot_ids !== null) {
+        throw new SeedRefusal(`${file} row ${at + 1}: a failed row holds a template or slot ids`);
+      }
+      // Unchecked, but of the loaded dataset: an explained row of another is withheld as dataset_mismatch.
+      if (record.dataset !== dataset) {
+        throw new SeedRefusal(`${file} row ${at + 1}: a failed row of dataset ${JSON.stringify(record.dataset)}; the manifest's is ${dataset}`);
+      }
+      await insertExplanation(tx, record);
+      failedLoaded += 1;
+      continue;
+    }
     // slot_ids as Postgres reads a text[] (`{a,b}`), so the loader parses no array syntax itself.
     const slotText = record.slot_ids ?? null;
     let slotIds: string[] | null = null;
@@ -196,10 +253,8 @@ async function loadExplanations(
       const [parsed] = await tx<{ ids: string[] }[]>`select ${slotText}::text[] as ids`;
       slotIds = parsed?.ids ?? null;
     }
-    const status = record.status ?? '';
     const row: StoredTemplate = {
-      // An unknown status is no explained row: the figure test gives not_explained.
-      status: (STATUSES.includes(status) ? status : 'failed') as StoredTemplate['status'],
+      status: 'explained',
       template: record.template ?? null,
       slot_ids: slotIds,
       filing_year: Number(filingYear),
@@ -216,19 +271,21 @@ async function loadExplanations(
     }
     // The figure test passes only a row with an analysis (no_analysis otherwise); a null here is a defect, never a pass.
     if (analysis === null) throw new SeedRefusal(`${file} row ${at + 1}: the figure test passed a row without an analysis`);
+    // An analysis that names no gap and no strength gets no text from pnpm explain (Story 5.5b, decision 5).
+    if (!namesSomething(analysis.payload)) {
+      withheld.push({ orgnr, reason: NOTHING_TO_EXPLAIN });
+      continue;
+    }
     // Then the phrase test (Story 4.3a), on the same row and analysis.
     const phrases = phraseTest(row, analysis);
     if (phrases.kind === 'fail') {
       withheld.push({ orgnr, reason: phrases.reason });
       continue;
     }
-    await tx`
-      insert into register.explanation
-      select * from json_populate_record(null::register.explanation, ${JSON.stringify(record)}::text::json)
-    `;
-    loaded += 1;
+    await insertExplanation(tx, record);
+    explainedLoaded += 1;
   }
-  return { explanationsLoaded: loaded, withheld };
+  return { explainedLoaded, failedLoaded, withheld };
 }
 
 // Writes a checked plan in the caller's transaction. The CLI wraps it in
@@ -309,7 +366,16 @@ export function moduleRunnerCheck(root: string): ExplanationCheck {
       path.join(root, 'src', 'explanation', 'phrase-test.ts'),
       config,
     );
-    return { subjectAnalysis: compute.module.subjectAnalysis, figureTest: figures.module.figureTest, phraseTest: phrases.module.phraseTest };
+    const payload = await runnerImport<{ namesSomething: Awaited<ReturnType<ExplanationCheck>>['namesSomething'] }>(
+      path.join(root, 'src', 'analysis', 'explanation-payload.ts'),
+      config,
+    );
+    return {
+      subjectAnalysis: compute.module.subjectAnalysis,
+      figureTest: figures.module.figureTest,
+      phraseTest: phrases.module.phraseTest,
+      namesSomething: payload.module.namesSomething,
+    };
   };
 }
 
@@ -332,6 +398,7 @@ export async function main(root: string): Promise<number> {
     const result = await sql.begin((tx) => loadSeed(tx, plan, moduleRunnerCheck(root)));
     // Orgnr and reason only, never a template's text (decision 8).
     for (const entry of result.withheld) process.stderr.write(`${withheldLine(entry)}\n`);
+    process.stdout.write(`${explanationsLine(result)}\n`);
     const counts = await sql<{ name: string; n: string }[]>`
       select 'company' as name, count(*)::text as n from register.company
       union all select 'filing', count(*)::text from register.filing

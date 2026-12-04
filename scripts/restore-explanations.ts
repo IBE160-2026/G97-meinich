@@ -15,11 +15,16 @@
 //   4. As `loader`, in one transaction with TimeZone UTC, in this order:
 //      the dump's orgnrs missing from register.company are counted, and any
 //      rolls back ("run `pnpm seed` … first", the count only, never an
-//      orgnr); the CSV is copied with its own header as the column list, and
-//      a key already stored (23505) rolls back and says to run `pnpm seed`
-//      first; the count and md5 per (sample, status) of the restored keys are
-//      recomputed, and any difference from the manifest rolls back.
-//   5. Then each group's count and md5, and the total, are printed.
+//      orgnr); the CSV's rows are inserted with its own header as the column
+//      list, except a row identical, in every column of that header, to the
+//      stored row of its key, which is skipped (Story 5.5b, decision 6: the
+//      seed holds the full run's rows, so a dump taken after it holds them
+//      too); a stored key whose row differs (23505) rolls back and says to
+//      run `pnpm seed` first; the count and md5 per (sample, status) of the
+//      restored keys are recomputed, and any difference from the manifest
+//      rolls back.
+//   5. Then how many rows were inserted and skipped, each group's count and
+//      md5, and the total, are printed.
 //
 // It only inserts: it deletes, updates and truncates nothing, and never
 // deletes or writes a file.
@@ -48,8 +53,7 @@ import {
 } from './explanation-dump-format.ts';
 import { assertLocal, headerColumns } from './restore-documents.ts';
 import { setting } from './run-ingest.ts';
-import { copyIn } from './seed-load.ts';
-import { parseCsv } from './seed-format.ts';
+import { parseCsv, parseCsvCells } from './seed-format.ts';
 
 /** A dump as the transaction restores it. */
 export type ExplanationDump = {
@@ -71,9 +75,12 @@ export class MissingCompanies extends Error {
 /** Thrown, the transaction rolled back, when the restored rows' digests differ from the manifest's. */
 export class DigestMismatch extends Error {}
 
+/** The restored rows' digests, and how many of the dump's rows were inserted and how many skipped as identical. */
+export type Restored = Digests & { readonly inserted: number; readonly skipped: number };
+
 export type RestoreExplanationsDb = {
   /** Restores in one transaction and returns the restored rows' digests; throws, having rolled back, on any failure. */
-  readonly restore: (dump: ExplanationDump) => Promise<Digests>;
+  readonly restore: (dump: ExplanationDump) => Promise<Restored>;
   readonly end: () => Promise<void>;
 };
 
@@ -146,7 +153,7 @@ export async function restoreExplanations(args: readonly string[], deps: Restore
     const keys = refusing(() => csvKeys(parseCsv(bytes.toString('utf8'))));
 
     const db = deps.openDb(url);
-    let digests: Digests;
+    let digests: Restored;
     try {
       digests = await db.restore({ columns, bytes, keys, manifest });
     } catch (error) {
@@ -156,7 +163,7 @@ export async function restoreExplanations(args: readonly string[], deps: Restore
         return 1;
       }
       if (codeOf(error) === '23505') {
-        err(`restore: rolled back, nothing restored: a row of ${relative} is already stored. Run \`pnpm seed\` first, then restore.`);
+        err(`restore: rolled back, nothing restored: a row of ${relative} is already stored with other values. Run \`pnpm seed\` first, then restore; a full-run row newer than the seed cannot be restored over it (export it with \`pnpm seed:export\` instead).`);
         return 1;
       }
       if (error instanceof DigestMismatch) {
@@ -169,7 +176,7 @@ export async function restoreExplanations(args: readonly string[], deps: Restore
     } finally {
       await db.end();
     }
-    out(`restore: restored ${relative} as loader.`);
+    out(`restore: restored ${relative} as loader: ${digests.inserted} rows inserted, ${digests.skipped} identical to the stored row, skipped.`);
     for (const line of digestLines('restore', digests)) out(line);
     return 0;
   } catch (error) {
@@ -193,18 +200,59 @@ export async function missingCompanies(tx: postgres.TransactionSql, keys: readon
   return row.n;
 }
 
+const quoteIdent = (name: string): string => `"${name.replaceAll('"', '""')}"`;
+
 /**
- * The restore in the caller's transaction: missing companies, the copy, the
- * digest check. The CLI wraps it in one sql.begin; the database test in a
- * transaction it rolls back (test/db/restore-explanations.test.ts).
+ * The dump's records as the table's columns read them, as COPY … (FORMAT csv)
+ * would: an unquoted empty field is NULL, a quoted one (`""`) an empty text.
  */
-export async function restoreExplanationsInto(tx: postgres.TransactionSql, dump: ExplanationDump): Promise<Digests> {
+function dumpRecords(dump: ExplanationDump): Record<string, string | null>[] {
+  const [header, ...rows] = parseCsvCells(dump.bytes.toString('utf8'));
+  if (header === undefined || header.map((cell) => cell.value).join(',') !== dump.columns.join(',')) {
+    throw new Error('restore: the header of the dump is not its columns');
+  }
+  return rows.map((cells, at) => {
+    if (cells.length !== dump.columns.length) throw new Error(`restore: row ${at + 1} has ${cells.length} fields, the header ${dump.columns.length}`);
+    return Object.fromEntries(dump.columns.map((column, i) => [column, cells[i]?.value === '' && cells[i]?.quoted !== true ? null : (cells[i]?.value ?? null)]));
+  });
+}
+
+/**
+ * Inserts the dump's rows, each with only the dump's columns, except a row
+ * identical in every one of them to the stored row of its key (Story 5.5b,
+ * decision 6). A stored key whose row differs is inserted too, so the
+ * primary key refuses it with 23505. Returns how many were inserted.
+ */
+async function insertNew(tx: postgres.TransactionSql, dump: ExplanationDump): Promise<number> {
+  const columns = dump.columns.map(quoteIdent);
+  const stored = columns.map((column) => `s.${column}`).join(', ');
+  const dumped = columns.map((column) => `d.${column}`).join(', ');
+  const inserted = await tx.unsafe(
+    `with d as (select * from json_populate_recordset(null::register.explanation, $1::text::json))
+     insert into register.explanation (${columns.join(', ')})
+     select ${dumped} from d
+      where not exists (
+        select 1 from register.explanation s
+         where s.orgnr = d.orgnr and s.sample = d.sample and (${stored}) is not distinct from (${dumped}))`,
+    [JSON.stringify(dumpRecords(dump))],
+  );
+  return inserted.count;
+}
+
+/**
+ * The restore in the caller's transaction: missing companies, the insert of
+ * every row not already stored as it is, the digest check. The CLI wraps it
+ * in one sql.begin; the database test in a transaction it rolls back
+ * (test/db/restore-explanations.test.ts).
+ */
+export async function restoreExplanationsInto(tx: postgres.TransactionSql, dump: ExplanationDump): Promise<Restored> {
   await tx.unsafe(`SET LOCAL TimeZone = 'UTC'`);
   await tx.unsafe(`SET LOCAL client_encoding = 'UTF8'`);
   const missing = await missingCompanies(tx, dump.keys);
   if (missing > 0) throw new MissingCompanies(missing);
+  let inserted: number;
   try {
-    await copyIn(tx, 'explanation', [...dump.columns], dump.bytes);
+    inserted = await insertNew(tx, dump);
   } catch (error) {
     if (codeOf(error) === '23503') throw new MissingCompanies(undefined);
     throw error;
@@ -215,14 +263,14 @@ export async function restoreExplanationsInto(tx: postgres.TransactionSql, dump:
       `the restored rows differ from the manifest: ${digests.total.count} rows, md5 ${digests.total.md5}; the manifest ${dump.manifest.total.count} rows, md5 ${dump.manifest.total.md5}`,
     );
   }
-  return digests;
+  return { ...digests, inserted, skipped: dump.keys.length - inserted };
 }
 
 /** The local database as `loader`. */
 function loaderDb(url: string): RestoreExplanationsDb {
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   return {
-    restore: (dump) => sql.begin((tx) => restoreExplanationsInto(tx, dump)) as Promise<Digests>,
+    restore: (dump) => sql.begin((tx) => restoreExplanationsInto(tx, dump)) as Promise<Restored>,
     end: () => sql.end(),
   };
 }

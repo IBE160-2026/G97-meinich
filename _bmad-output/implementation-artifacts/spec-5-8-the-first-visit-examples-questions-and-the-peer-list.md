@@ -1,0 +1,125 @@
+---
+title: 'Story 5.8: The first visit — examples, questions and the peer list'
+type: 'feature'
+created: '2026-12-04'
+status: 'in-progress'
+baseline_commit: '23de45e76ae1eebd0a679c733f3e143f399e8098'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-5-context.md'
+  - '{project-root}/_bmad-output/planning-artifacts/ux-designs/ux-Peerless-2026-10-04/EXPERIENCE.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** A first-time visitor (issue #105, a fresh clone of `b1c3f9c` read on 2026-12-03, rechecked on `main` at `9431279` on 2026-12-04) sees nothing until they search. The tab headings repeat the tab names, and one tab is labelled in English («Peers»). Peer names cannot be clicked. Demo B's Peers tab lists all 296 peers (12 904 px tall at 1280 px), and nothing says the group is the whole size band because stages 4 and 5 were measured and switched off. The best chart, «Hva forklarer marginavviket?», starts closed. On Oversikt the edge labels read as axis values, «og 1 til» names nothing, and the hero card is 693 px tall around 346 px of content.
+
+**Approach:** Copy and layout only. No engine, query, migration or seed change. Demo links on the front page; each tab's question as its `h2`; «Sammenlignbare» as the label, with the URL segment `peers` kept; peer names linked through `serialize` with no prefetch; 20 rows, then «Vis alle {n}» on the desktop; one sentence on the whole band, held to the committed layer report; the waterfall open by default; the three Oversikt points (cut first). Demo A's quartiles are checked by hand (Design Notes).
+
+## Decisions (epics.md Story 5.8 and the checkpoint before this spec, Meinich 2026-12-04)
+
+1. The tab is labelled «Sammenlignbare». The URL segment and the `fane` value stay `peers`.
+2. The waterfall is open by default on Nøkkeltall og gap, on desktop and phone. Oversikt gets no waterfall.
+3. Built after 5.5b and before 5.6, in one PR. The Oversikt points (the 7th AC) are cut first if time runs short.
+4. Demo C becomes `DEMO_COMPANY_C` in `src/demo-companies.ts`, apart from `DEMO_COMPANIES`, so the search's two states keep linking A and B only. `test/db/demo-companies.test.ts` holds it equal to `[demo_company_c]` in `ingest/config.toml` and to the loaded seed. Step 1 and `scripts/document-set.ts` keep reading `config.toml`.
+5. The peer list's order is unchanged: revenue descending, orgnr ascending (`src/engine/peers.ts:420`). The first 20 are the largest by revenue, never a ranking on a benchmarked measure (PRD §5, FR-13).
+6. Peer links never prefetch, like the tab links (AD-10: each prefetch is a database read and spends the analysis budget in `src/proxy.ts`).
+7. **The `h2` questions** (checkpoint 1, Meinich 2026-12-04): Oversikt «Hvor står {selskap}?», Sammenlignbare «Hvem sammenlignes {selskap} med, og hvorfor?», Nøkkeltall og gap «Hvor er gapene?», Verdi «Hva er det verdt å lukke gapet?» (Verdi values a share of the gap at a multiple; «gapet verdt i kroner» is the hero's amount). `{selskap}` is `displayName`, as in the page title.
+8. **Point 7 copy** (checkpoint 1): the edge labels «‹ {k} utenfor» and «{k} utenfor ›», on their own line below the tick labels (the beeswarm's bottom margin grows by one line; on the tick line they would collide with the outer ticks in the 320-unit phone viewBox); the legend line «Prikkene ved kantene ligger utenfor skalaen.» stays. «Mangler grunnlag»: «Også uten grunnlag: {figurer}» (every other figure without a basis, in the table's order, through `joinList`), and the link «Se alle i Nøkkeltall og gap» to that tab.
+9. **The front page examples** (checkpoint 1): the heading «Prøv et eksempel», then A, B, C in that order, each name as `src/demo-companies.ts` writes it, linked, with one line:
+   - A, to its Nøkkeltall og gap: «Et konsulentselskap nær medianen: se hva som forklarer avviket i driftsmargin.» («konsulentselskap» and «nær medianen» rest on `src/demo-companies.ts`: "A … a typical IT consultancy … its 2025 driftsmargin is close to its band-0 group's median", Story 5.4, decision 1.)
+   - B, to Oversikt: «Et selskap med underskudd: se gapet i kroner og hva det kan være verdt.» (`src/demo-companies.ts`: "B … a loss-making software product company".)
+   - C, to its own page: «Et selskap i en bransje Peerless ikke dekker ennå: tre nøkkeltall, uten sammenligning.»
+   No industry is named in a literal (AGENTS.md).
+10. **The prefetch guard must be shown to fail** (checkpoint 1, review session): the implementation report shows the output of `e2e/peers.spec.ts` "peer links prefetch nothing" with `prefetch={false}` removed from the peer link, and the test fails there. If it does not fail reliably with a fixed wait, the guard is strengthened (for example waiting for the prefetch request itself with a bound) before the work goes on.
+11. The spec is kept whole (about 3 000 tokens, over the 1 600 guideline; Meinich, checkpoint 1).
+
+## Boundaries & Constraints
+
+**Always:** every href to an analysis comes from `serialize` (`/analyse/` in no other `src/` file). Copy lives in `nb.json`. Every number goes through `format.ts`. The body never scrolls horizontally at 375 and 320 px. AGENTS.md, EXPERIENCE.md and epics.md's UX-DR lines are updated in the same PR. E2e runs with one worker, one project at a time, `synthetic` last; an existing test is adapted (for example opening «Vis alle» to reach row 21+), never split or skipped. Commits come in logical steps, with the review fixes in their own commit.
+
+**Never:** a model call. Rows changed other than through `pnpm seed`, `restore:documents`, `restore:explanations` or `explain`'s own writes (`pnpm dump:explanations` before any `pnpm seed` while `register.explanation` has rows). Several named companies side by side, a sort on a computed figure, or "find companies like this" (PRD §5). Any orgnr or text of a labelled-set company in an output. Industry charts on the front page (FR-61, stage 3). Five years of figures (FR-28, stage 2). Showing a model classification in the peer list (Story 5.2's measurement).
+
+## I/O & Edge-Case Matrix
+
+Each row names the test that fails when its code is removed. The implementation report shows the guard removed and that test's output.
+
+| # | Scenario | Expected | Fails if removed |
+|---|---|---|---|
+| 1 | `/` | Links to A, B and C under the search, each with its line, hrefs from `serialize`; no horizontal scroll at 375/320 | `e2e/search.spec.ts` "the front page links demo A, B and C with what each shows" |
+| 2 | C's constant | Equal to `[demo_company_c]` and stored under that name with an uncovered primary code | `test/db/demo-companies.test.ts` "demo company C matches ingest/config.toml and the seed" |
+| 3 | Any tab | `h2` = the tab's question with `displayName`; focus on it after a tab change | `e2e/analysis-states.spec.ts` "each panel's heading is the question its tab answers" |
+| 4 | 375 px, any tab | Tab bar and body: `scrollWidth ≤ clientWidth` | `e2e/shell.spec.ts` "the tab bar with Sammenlignbare does not scroll at 375 px" |
+| 5 | Peers, desktop and phone | Each name links to `serialize({orgnr: peer})`, the excluded included | `e2e/peers.spec.ts` "each peer's name opens its own analysis" |
+| 6 | Peers loaded, list scrolled, first link hovered, 1 s | No request to any `/analyse/{peer}` | `e2e/peers.spec.ts` "peer links prefetch nothing" |
+| 7 | 296 peers, desktop | 20 rows + «Vis alle 296»; pressing it shows all in order and focuses row 21's link | `e2e/peers.spec.ts` "the table shows 20 rows, then all in order" |
+| 8 | `ekskl` = peer #50 | Its row is shown among the first, «Ta med igjen» reachable | `e2e/peer-adjust.spec.ts` "an excluded peer past row 20 stays shown" |
+| 9 | `V1_FUNNEL` both off | Sentence `peers.funnel.wholeBand` under the funnel | `e2e/peers.spec.ts` "the funnel says the group is the whole band" |
+| 10 | The report | `reportSaysBothOff` requires the exact lines `**Verdict: stage 5 is not kept.**` and `2. **Stage 4 off, by Meinich's decision.**` of `analysis/output/layer-measurement-62100.md`, and `V1_FUNNEL` with both signals false | `test/analysis/whole-band-report.test.ts` (committed report passes; a text without either line, and a funnel with a signal on, fail) |
+| 11 | Nøkkeltall og gap | Waterfall fold-out `aria-expanded="true"` on load (desktop and phone); the other two `false` | `e2e/key-figures.spec.ts` "the waterfall is open on load, the other fold-outs closed" |
+| 12 | Oversikt, B | Edge labels per decision 8; «Mangler grunnlag» per decision 8; hero card height = its content | `e2e/oversikt.spec.ts` "edge labels say what they count", "Mangler grunnlag names the others", "the hero card is as tall as its content" |
+| 13 | `peers` in a URL | Opens Sammenlignbare; title "{Selskap} – Sammenlignbare – Peerless" | `test/analysis/view.test.ts` (row 109 updated) |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/demo-companies.ts` -- add `DEMO_COMPANY_C`; `DEMO_COMPANIES` (A, B) unchanged, used by `search-field.tsx:488` and `not-found-body.tsx:56`.
+- `src/components/front-page-body.tsx` -- the example block under the search. It also renders on the invalid-orgnr page, so the block shows there too. No hooks; `serialize` imports only from `src/engine`.
+- `src/url/analysis-state.ts` -- `serialize`; reuse it, write no new path builder.
+- `src/components/analysis/analysis-page.tsx:312` -- the `h2` shows `t(\`tabs.${fane}\`)`; switch it to a new `analysis.question.{fane}` key. Keep `PANEL_HEADING_ID` and `tabIndex`.
+- `src/analysis/view.ts:246` -- the title uses the tab label (follows the rename).
+- `src/messages/nb.json` -- `tabs.peers` → «Sammenlignbare»; new keys for the questions, the examples, `peers.funnel.wholeBand` and point 7; `oversikt.missing.more` changes.
+- `src/analysis/peer-rows.ts` -- `PeerDisplayRow` gains `href` (from `serialize`, built on the server; the orgnr is already on the page as `data-peer-action`, AD-4 as amended 2026-11-13).
+- `src/components/analysis/peer-card.tsx:29` `PeerName` -- the name as `<Link href prefetch={false}>`; the excluded tag unchanged.
+- `src/components/analysis/peer-list.tsx` -- the desktop table renders every row (as today); rows past the shown set (the first 20 plus every excluded row) carry `data-rest` and are hidden until a new client wrapper beside `show-all-toggle.tsx` opens it, with the open state in the provider's `showAllBand` (shared with the phone toggle). The order is untouched, and payload and HTML stay as today.
+- `src/components/analysis/peer-funnel.tsx:121` -- the sentence goes beside `peers.funnel.notApplied`, under the same condition.
+- `src/components/analysis/fold-out.tsx` -- `defaultOpen` prop; `key-figure-table.tsx:346` passes it for `which === 'waterfall'` (both `DesktopFoldOut` and `PhoneFoldOuts`).
+- `src/analysis/beeswarm.ts:360-362`, `beeswarm-chart.tsx:189-193` -- edge labels; the bottom margin (`BELOW`) grows by one line (decision 8).
+- `src/analysis/oversikt-cards.ts:152-165`, `oversikt.tsx:262` -- «Mangler grunnlag».
+- `src/components/analysis/oversikt.tsx:240` -- hero card `md:self-start` (or equivalent).
+- `src/components/analysis/tab-links.tsx`, `analysis-link.tsx:48` -- the no-prefetch precedent.
+- Tests that name «Peers» through `nb['tabs.peers']` follow the key. `e2e/analysis-states.spec.ts:73,82` expect the `h2` to be the tab label, and change to the question. `test/analysis/view.test.ts:109`.
+- AGENTS.md -- the demo-company sentence (C's constant), «the tab links do not prefetch» → «the tab links and the peer links», the funnel sentence.
+- EXPERIENCE.md rows 46/48/58/186/194/199/293 (done on main), plus point 7 copy. epics.md UX-DR19 wording (Design Notes).
+- Deferred work: no entry names 5.8, #105 or the first visit. Two are near and stay where they are. #7 (rate limit per `X-Forwarded-For`) is the AD-10 deployment gate's, stage 2, and the no-prefetch rule keeps this story from adding to it. Q26's unrendered stage-4/5 copy (`peers.funnel.stage4` …) is owned by PRD question 26, and the new sentence does not touch it.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `src/demo-companies.ts`, `test/db/demo-companies.test.ts` -- C's constant and its test (row 2).
+- [ ] `src/messages/nb.json`, `src/components/front-page-body.tsx` -- examples (row 1).
+- [ ] `nb.json`, `analysis-page.tsx`, `view.ts` -- rename and questions; adapt the tests that read `tabs.peers` (rows 3, 4, 13).
+- [ ] `peer-rows.ts`, `peer-card.tsx`, `peer-list.tsx`, new client wrapper -- links, no prefetch, 20 + «Vis alle» (rows 5–8).
+- [ ] `peer-funnel.tsx`, `nb.json`, `test/analysis/whole-band-report.test.ts` -- the sentence and its report test (rows 9, 10).
+- [ ] `fold-out.tsx`, `key-figure-table.tsx` -- waterfall open (row 11).
+- [ ] `beeswarm.ts`, `beeswarm-chart.tsx`, `oversikt-cards.ts`, `oversikt.tsx` -- point 7 (row 12; cut first).
+- [ ] AGENTS.md, EXPERIENCE.md, epics.md UX-DR19 -- documents follow; PR line «Planning documents:».
+
+**Acceptance Criteria:**
+- Given epics.md Story 5.8's eight criteria, when the PR is reviewed, then each holds as the matrix row that implements it shows, and the PR records demo B's Peers height at 1280 px before (12 904 px) and after, and Design Notes' quartile check.
+
+## Design Notes
+
+**UX-DR19 wording (review session, point 3):** "…all three open to everyone in v1, with no account wall (FR-26); each closed by default except «Hva forklarer marginavviket?», which opens by default (Story 5.8)." The same split for EXPERIENCE.md's Fold-out row ("All open to everyone in v1").
+
+**Point 8: demo A's driftsmargin quartiles by hand** (2026-12-04, the local seeded database read as `reader`, read-only). The group is the 434 orgnrs of the built page's Peers tab (`data-peer-action`), matching «434 sammenlignbare brukt · 0 utelatt». Each value is `driftsresultat_ore / sum_driftsinntekter_ore` of the 2025 SELSKAP filing (2025-01-01–2025-12-31), all 434 defined, sorted ascending, Decimal at 40 digits. `PERCENTILE.INC` (docs/key-figures.md): h = (n − 1) × p, k = ⌊h⌋ + 1, f = h − ⌊h⌋, Q = x_k + f × (x_{k+1} − x_k).
+- Q1: h = 433 × 0,25 = 108,25 → k = 109, f = 0,25; x₁₀₉ = −0,134887…, x₁₁₀ = −0,127580…; Q1 = −0,134887 + 0,25 × 0,007308 = **−0,133060** → −13,3 %.
+- Median: h = 216,5 → x₂₁₇ = 0,030268…, x₂₁₈ = 0,031325…; M = **0,030797** → 3,1 %.
+- Q3: h = 324,75 → x₃₂₅ = 0,132763…, x₃₂₆ = 0,133334…; Q3 = 0,132763 + 0,75 × 0,000571 = **0,133191** → 13,3 %.
+- Own 3,4 %; 222 of 434 worse, 0 equal → 51,2 % → «bedre enn 51 %».
+
+The page's «midtre halvdel −13,3 til 13,3 %», median 3,1 % and «bedre enn 51 %» are right. The symmetry is a coincidence (13,306 % against 13,319 %), so this is no defect and no test follows.
+
+## Verification
+
+**Commands** (AGENTS.md "Full verification", in order): `pnpm check:pins`, `check:env`, `lint`, `typecheck`; `pnpm test --maxWorkers=2`; `pnpm dump:explanations` (rows exist), `pnpm seed` ×2, `seed:export`, `git status seed/` clean; `pnpm test:db`, `test:ingest`; `pnpm build`, `check:routes`; `pnpm test:e2e --project=chromium`, `--project=db-down`, `--project=synthetic --no-deps`; then step 7 (`restore:explanations`, `explain --plan --all`, `restore:documents`).
+
+## Implementation Notes
+
+## Spec Change Log
+
+## Review Triage Log

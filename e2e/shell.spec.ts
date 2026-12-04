@@ -57,10 +57,18 @@ test('the header link stays on one line on desktop', async ({ page }) => {
 
 // Story 5.8, decision 1: the tab is «Sammenlignbare», longer than «Peers».
 // At 375 px the four labels may wrap, but neither the tab bar nor the body
-// scrolls sideways, on any tab; no label is marked as English any more.
+// scrolls sideways, on any tab; no label is marked as English any more. The
+// labels fit on one line at 375 px, so 320 px, the reflow floor, is checked
+// too: there they must wrap.
 test('the tab bar with Sammenlignbare does not scroll at 375 px', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
-  for (const fane of ['oversikt', 'peers', 'nokkeltall', 'verdi'] as const) {
+  for (const [width, fane] of [
+    [375, 'oversikt'],
+    [375, 'peers'],
+    [375, 'nokkeltall'],
+    [375, 'verdi'],
+    [320, 'peers'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
     await page.goto(`/analyse/${A.orgnr}/${fane}`);
     const bar = tabs(page);
     await expect(bar.getByRole('link')).toHaveText([nb['tabs.oversikt'], 'Sammenlignbare', nb['tabs.nokkeltall'], nb['tabs.verdi']]);

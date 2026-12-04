@@ -153,6 +153,14 @@
   }
 
   /*
+   * The desktop peer table's rows past the shown set (Story 5.8): hidden
+   * until "Vis alle {n}" opens the table (table-show-all.tsx).
+   */
+  [data-rest-hidden] tr[data-rest] {
+    display: none;
+  }
+
+  /*
    * A register field name in the provenance drill-down (Story 3.7; DESIGN.md
    * "Provenance drill-down"): monospace slate. The theme has no monospace
    * token, so the system's is used. A long name ("ordinaertResultatFoerSkatte-

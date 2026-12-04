@@ -15,6 +15,14 @@
 // while the page body never scrolls sideways. Below `md` it is one card per
 // peer, the first PHONE_CARDS shown and the rest sent as strings to
 // "Vis alle {n}", which draws them in the client only when pressed.
+//
+// Story 5.8: the table renders every row, as before, but shows only the
+// first DESKTOP_ROWS and every excluded row, in the list's order; the rest
+// carry `data-rest` and stay hidden until "Vis alle {n}" (table-show-all.tsx)
+// shows them in place. The order is never changed: the first rows are the
+// largest by revenue, not a ranking on a benchmarked measure (PRD §5,
+// FR-13). Count, funnel and aggregates still use the whole group. Each
+// peer's name links to its own analysis (peer-card.tsx, `PeerName`).
 // A subject that cannot have peers shows its sentence and no funnel: the
 // zeros would only repeat it. A group stage 2 emptied for the subject's own
 // fields (Story 2.10) shows its sentence in the empty-group block, where
@@ -43,14 +51,25 @@ import { DEFAULT_BAND, type AnalysisState } from '@/url/analysis-state';
 import { EXCLUSION_CAP_ID, PeerAction, PeerChangeLink } from './peer-action';
 import { CARD_LIST_CLASS, PeerCard, PeerName, type PeerCardLabels } from './peer-card';
 import { PeerFunnel } from './peer-funnel';
-import { PHONE_CARDS } from './phone-cards';
+import { DESKTOP_ROWS, PHONE_CARDS } from './phone-cards';
 import { ShowAllToggle } from './show-all-toggle';
 import { SizeBandControl } from './size-band';
 import { StateBlock } from './state-block';
+import { TableShowAll } from './table-show-all';
 
-export { PHONE_CARDS };
+export { DESKTOP_ROWS, PHONE_CARDS };
 
 const HIDDEN_CARDS_ID = 'flere-sammenlignbare';
+const PEER_TABLE_ID = 'sammenlignbare-tabell';
+
+/**
+ * Whether the desktop table hides `row` until "Vis alle" (Story 5.8): a row
+ * past the first DESKTOP_ROWS that is not excluded. An excluded row is
+ * always shown, so "Ta med igjen" stays within reach.
+ */
+export function isRestRow(row: PeerDisplayRow, index: number): boolean {
+  return index >= DESKTOP_ROWS && !row.excluded;
+}
 
 /** What an empty group's sentence names besides its reason. */
 export type EmptyContext = {
@@ -135,46 +154,74 @@ const TABLE_CLASS =
   '[&_:is(td,th):is(:nth-child(2),:nth-child(3))]:text-right [&_:is(td,th):is(:nth-child(2),:nth-child(3))]:whitespace-nowrap ' +
   '[&_td:is(:nth-child(2),:nth-child(3))]:figure [&_td:nth-child(4)]:min-w-56';
 
-function PeerTable({ rows, capReached }: { readonly rows: readonly PeerDisplayRow[]; readonly capReached: boolean }) {
+function PeerTable({
+  rows,
+  band,
+  capReached,
+}: {
+  readonly rows: readonly PeerDisplayRow[];
+  readonly band: AnalysisState['band'];
+  readonly capReached: boolean;
+}) {
   const excludedTag = t('peers.excluded');
   return (
-    <div
-      role="region"
-      tabIndex={0}
-      aria-label={t('peers.regionLabel')}
-      className="scroll-region mt-4 hidden md:block"
+    <TableShowAll
+      key={band}
+      band={band}
+      label={t('peers.showAll', { n: formatCount(rows.length) })}
+      controls={PEER_TABLE_ID}
+      hasRest={rows.some(isRestRow)}
     >
-      <table className={TABLE_CLASS}>
-        <caption className="sr-only">{t('peers.regionLabel')}</caption>
-        <thead>
-          <tr className="border-b border-divider text-slate">
-            <th scope="col">{t('peers.col.selskap')}</th>
-            <th scope="col">{t('peers.col.omsetning')}</th>
-            <th scope="col">{t('fig.driftsmargin')}</th>
-            <th scope="col">{t('peers.col.reason')}</th>
-            <th scope="col">
-              <span className="sr-only">{t('peers.col.action')}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            // The position is the key: the list is static per render.
-            <tr key={index} data-excluded={row.excluded ? 'true' : undefined} className={row.excluded ? 'text-slate' : undefined}>
-              <td>
-                <PeerName row={row} excludedTag={excludedTag} />
-              </td>
-              <td>{row.omsetning}</td>
-              <td>{row.driftsmargin}</td>
-              <td>{row.hvorforMed}</td>
-              <td>
-                <PeerAction orgnr={row.orgnr} navn={row.navn} excluded={row.excluded} capReached={capReached} />
-              </td>
+      <div
+        id={PEER_TABLE_ID}
+        role="region"
+        tabIndex={0}
+        aria-label={t('peers.regionLabel')}
+        className="scroll-region mt-4 hidden md:block"
+      >
+        <table className={TABLE_CLASS}>
+          <caption className="sr-only">{t('peers.regionLabel')}</caption>
+          <thead>
+            <tr className="border-b border-divider text-slate">
+              <th scope="col">{t('peers.col.selskap')}</th>
+              <th scope="col">{t('peers.col.omsetning')}</th>
+              <th scope="col">{t('fig.driftsmargin')}</th>
+              <th scope="col">{t('peers.col.reason')}</th>
+              <th scope="col">
+                <span className="sr-only">{t('peers.col.action')}</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              // The position is the key: the list is static per render.
+              <tr
+                key={index}
+                data-excluded={row.excluded ? 'true' : undefined}
+                data-rest={isRestRow(row, index) ? '' : undefined}
+                className={row.excluded ? 'text-slate' : undefined}
+              >
+                <td>
+                  <PeerName row={row} excludedTag={excludedTag} />
+                </td>
+                <td>{row.omsetning}</td>
+                <td>{row.driftsmargin}</td>
+                <td>{row.hvorforMed}</td>
+                <td>
+                  <PeerAction
+                    orgnr={row.orgnr}
+                    navn={row.navn}
+                    excluded={row.excluded}
+                    capReached={capReached}
+                    openOnRestore={row.excluded && index >= DESKTOP_ROWS ? band : null}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </TableShowAll>
   );
 }
 
@@ -340,7 +387,7 @@ export function PeerList({
                   {t('peers.exclusionCap')}
                 </p>
               ) : null}
-              <PeerTable rows={rows} capReached={capReached} />
+              <PeerTable rows={rows} band={state.band} capReached={capReached} />
               <PeerCards rows={rows} band={state.band} capReached={capReached} />
             </>
           )}

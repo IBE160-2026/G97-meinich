@@ -9,7 +9,7 @@
 import type { Page, Route } from '@playwright/test';
 import nb from '../src/messages/nb.json' with { type: 'json' };
 import { bandFactors } from '../src/analysis/size-band.ts';
-import { PHONE_CARDS } from '../src/components/analysis/phone-cards.ts';
+import { DESKTOP_ROWS, PHONE_CARDS } from '../src/components/analysis/phone-cards.ts';
 import { PANEL_HEADING_ID } from '../src/analysis/view.ts';
 import { BUDGETS } from '../src/rate-limit/budgets.ts';
 import { expect, test } from './fixtures.ts';
@@ -284,6 +284,29 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
       await expect(factor).not.toContainText(nb['keyFigures.col.median']);
       await expect(factor.getByTestId('distribution-strip')).toHaveCount(0);
     }
+  });
+
+  // Story 5.8: the desktop table shows the first DESKTOP_ROWS and every
+  // excluded row; an excluded peer past them keeps its row in place, with
+  // "Ta med igjen" in reach, and restoring it opens "Vis alle" so the row and
+  // the focus on its button stay.
+  test('an excluded peer past row 20 stays shown', async ({ page }) => {
+    const peer = group0[49];
+    if (peer === undefined) throw new Error('demo A has fewer than 50 peers');
+    await open(page, `${PEERS}?ekskl=${peer.orgnr}`);
+    const visible = desktopRows(page).filter({ visible: true });
+    await expect(visible).toHaveCount(DESKTOP_ROWS + 1);
+    await expect(visible.nth(DESKTOP_ROWS)).toHaveAttribute('data-excluded', 'true');
+    await expect(visible.nth(DESKTOP_ROWS).locator('td').first()).toHaveText(`${peer.navn} ${nb['peers.excluded']}`);
+    await expect(visible.nth(DESKTOP_ROWS - 1).locator('td').first()).toHaveText(group0[DESKTOP_ROWS - 1]?.navn ?? '');
+    const restore = action(page, peer.orgnr);
+    await expect(restore).toHaveAccessibleName(fill('peers.action.restoreName', { navn: peer.navn }));
+    await restore.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => shown(page)).toBe(PEERS);
+    await expect(action(page, peer.orgnr)).toHaveAccessibleName(fill('peers.action.excludeName', { navn: peer.navn }));
+    await expect(action(page, peer.orgnr)).toBeFocused();
+    await expect(visible).toHaveCount(group0.length);
   });
 
   test('"Vis alle" at 375 px stays open across an exclusion and closes when the band changes', async ({ page }) => {

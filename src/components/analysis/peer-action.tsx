@@ -20,12 +20,19 @@
 // the 20th is in flight, before the page shows the cap; "Ta med igjen" is
 // never disabled.
 //
+// Story 5.8: the desktop table hides the rows past its first ones until
+// "Vis alle {n}", but always shows an excluded row. Restoring a peer whose
+// row would then be hidden (`openOnRestore`, its band) first opens "Vis
+// alle" at that band, so the row stays in place and focus stays on its
+// button, as for every other restore.
+//
 // The one-off actions are links to the URL of the same change, built by the
 // URL hook (Story 3.5: on the page's state with the live share and
 // multiple), so they work without JavaScript; with it, a click is the same
 // soft navigation as every other change.
 import type { MouseEvent, ReactNode } from 'react';
 import { t } from '@/messages';
+import type { Band } from '@/url/analysis-state';
 import { useAnalysisUrl } from './analysis-url';
 import { usePeerChange, type PeerChange } from './peer-change';
 
@@ -37,6 +44,7 @@ export function PeerAction({
   navn,
   excluded,
   capReached,
+  openOnRestore = null,
 }: {
   readonly orgnr: string;
   /** The peer's name as the row shows it. */
@@ -44,6 +52,8 @@ export function PeerAction({
   readonly excluded: boolean;
   /** The URL holds MAX_EKSKL exclusions: "Ekskluder" is aria-disabled. */
   readonly capReached: boolean;
+  /** The band at which a restore opens the desktop table's "Vis alle", or null (Story 5.8). */
+  readonly openOnRestore?: Band | null;
 }) {
   const peerChange = usePeerChange();
   const capped = capReached && !excluded;
@@ -57,6 +67,7 @@ export function PeerAction({
       onClick={() => {
         // At the cap a press does nothing; the provider refuses it too.
         if (capped) return;
+        if (excluded && openOnRestore !== null) peerChange?.openShowAll(openOnRestore);
         peerChange?.change(excluded ? { kind: 'restore', orgnr, navn } : { kind: 'exclude', orgnr, navn });
       }}
       className="inline-flex min-h-11 min-w-6 items-center px-1 whitespace-nowrap text-link underline aria-disabled:cursor-not-allowed aria-disabled:text-slate aria-disabled:no-underline md:min-h-6"

@@ -7,6 +7,7 @@ import type { SubjectKeyFigures } from '../../src/analysis/view.ts';
 import type { BandRange, Fingerprint } from '../../src/engine/fingerprint.ts';
 import type { FunnelSubject } from '../../src/engine/peers.ts';
 import nb from '../../src/messages/nb.json' with { type: 'json' };
+import { defaultState, serialize } from '../../src/url/analysis-state.ts';
 
 const NBSP = ' ';
 const known = (band: BandRange['lo']): BandRange => ({ lo: band, hi: band });
@@ -72,11 +73,13 @@ describe('peerRows', () => {
   it('a row has only the shown fields', () => {
     const [row] = peerRows(subject, 'ADMMIT AS', [peer('900000001')], 'NOK');
     expect(Object.keys(row ?? {}).sort()).toEqual(
-      ['driftsmargin', 'excluded', 'hvorforMed', 'navn', 'omsetning', 'orgnr'].sort(),
+      ['driftsmargin', 'excluded', 'href', 'hvorforMed', 'navn', 'omsetning', 'orgnr'].sort(),
     );
     expect(row).toEqual({
       orgnr: '900000001',
       excluded: false,
+      // Story 5.8: the peer's own analysis in its default state, by serialize.
+      href: serialize(defaultState('900000001')),
       navn: 'PEER 900000001 AS',
       omsetning: `15,0${NBSP}mill.${NBSP}kr`,
       driftsmargin: `10,0${NBSP}%`,
@@ -85,7 +88,7 @@ describe('peerRows', () => {
     });
   });
 
-  it('carries no øre amount, fingerprint category or business type, and the orgnr only as its own field', () => {
+  it('carries no øre amount, fingerprint category or business type, and the orgnr only as its own field and its link', () => {
     const rows = peerRows(
       subject,
       'ADMMIT AS',
@@ -93,7 +96,9 @@ describe('peerRows', () => {
       'NOK',
     );
     expect(rows.map((row) => row.orgnr)).toEqual(['900000001', '900000002']);
-    const text = JSON.stringify(rows.map((row) => ({ ...row, orgnr: '' })));
+    // Story 5.8: the name's link is the peer's default analysis, nothing more.
+    expect(rows.map((row) => row.href)).toEqual(['/analyse/900000001', '/analyse/900000002']);
+    const text = JSON.stringify(rows.map((row) => ({ ...row, orgnr: '', href: '' })));
     expect(text).not.toMatch(/9000000\d\d/);
     expect(text).not.toMatch(/1500000000|150000000|500000000|200000000/);
     expect(text).not.toMatch(/\b(low|mid|high|produkt|konsulent|forhandler|annet)\b/);

@@ -7,6 +7,9 @@
 // gets a row; a pool peer stage 4 or 5 removed never does.
 //
 //   orgnr         the peer's orgnr, for the exclude and restore actions
+//   href          the peer's own analysis in its default state, from
+//                 `serialize` (Story 5.8): one company at a time, never
+//                 beside the subject
 //   excluded      whether `ekskl` holds it: the row stays, drawn as excluded
 //   navn          the name, or the orgnr grouped 3-3-3 when it has none
 //   omsetning     revenue in millions, or "Ikke i kroner" outside NOK
@@ -25,6 +28,7 @@ import { formatMillions, formatOrgnr, formatPercent } from '../engine/format.ts'
 import { V1_FUNNEL, type CandidateFiling, type FunnelOptions, type FunnelSubject } from '../engine/peers.ts';
 import { absenceText } from './figure-text.ts';
 import { t } from '../messages/index.ts';
+import { defaultState, serialize } from '../url/analysis-state.ts';
 import { inclusionReason } from './inclusion-reason.ts';
 import type { SubjectKeyFigures } from './view.ts';
 
@@ -39,6 +43,8 @@ export type PeerDisplayRow = {
   readonly orgnr: string;
   /** In `ekskl`: shown struck through with "Ekskludert" and "Ta med igjen", left out of every figure. */
   readonly excluded: boolean;
+  /** `serialize` of the peer's default state: its name links there (Story 5.8). */
+  readonly href: string;
   readonly navn: string;
   readonly omsetning: string;
   readonly driftsmargin: string;
@@ -89,6 +95,7 @@ export function peerRows(
     return {
       orgnr: peer.orgnr,
       excluded: isExcluded.has(peer.orgnr),
+      href: serialize(defaultState(peer.orgnr)),
       navn: peer.navn ?? formatOrgnr(peer.orgnr),
       omsetning: peerRevenueText(peer.sumDriftsinntekter, valuta),
       driftsmargin: peerMarginText(peer.keyFigures, subject.filingYear),

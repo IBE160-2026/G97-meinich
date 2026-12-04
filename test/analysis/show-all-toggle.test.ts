@@ -15,6 +15,7 @@ import type { Band } from '../../src/url/analysis-state.ts';
 const row = (i: number): PeerDisplayRow => ({
   orgnr: `90000000${i}`,
   excluded: i === 1,
+  href: `/analyse/90000000${i}`,
   navn: `P${i} AS`,
   omsetning: '1,0 mill. kr',
   driftsmargin: '1,0 %',

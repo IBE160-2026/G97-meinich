@@ -200,7 +200,7 @@ pnpm classify --sample 300 --max-usd 0.20     # a real run: needs ANTHROPIC_API_
 
 `--all` takes every AS in a covered industry in place of `--sample`. A real run refuses when its ceiling is above `--max-usd`.
 
-**Explanations (Story 4.1).** Step 2's `pnpm explain` writes the explanation of each covered AS's default analysis through the Batch API. The app needs no key, and the seed holds no explanation yet:
+**Explanations (Story 4.1).** Step 2's `pnpm explain` writes the explanation of each covered AS's default analysis through the Batch API. The app needs no key: the committed seed holds the texts of Story 5.5b's full run, and `pnpm seed` checks each with the figure test and the phrase test before it loads it (about three minutes more than a load without them).
 
 ```sh
 pnpm explain --plan --sample 20               # what it would send and cost: no key, writes only its run record
@@ -210,13 +210,13 @@ pnpm explain --all --max-usd <ceiling>        # the full run (Story 4.3b); print
 pnpm explain --all --retry-failed --max-usd <ceiling>   # also sends failed rows whose analysis, model and prompt are unchanged
 ```
 
-A run refuses before any call when its ceiling over all three attempts is above `--max-usd`. It also refuses, before it writes or sends anything, while `register.document` holds companies the loaded seed does not list (after `pnpm restore:documents`): run `pnpm seed` first, so the texts are written against the seed's own analyses (Story 5.5b). `--plan` prints that count. A batch that an interrupted run left uncollected is collected by the next run, so stop it and run it again rather than starting over. Texts refused at their last attempt go to `.local/explain-refused/run-<id>.jsonl`, without an orgnr. The full run's rows stay in the local database: `pnpm seed:export` writes no explanation until Story 5.5b, so `pnpm seed` empties the table.
+A run refuses before any call when its ceiling over all three attempts is above `--max-usd`. It also refuses, before it writes or sends anything, while `register.document` holds companies the loaded seed does not list (after `pnpm restore:documents`): run `pnpm seed` first, so the texts are written against the seed's own analyses (Story 5.5b). `--plan` prints that count. A batch that an interrupted run left uncollected is collected by the next run, so stop it and run it again rather than starting over. Texts refused at their last attempt go to `.local/explain-refused/run-<id>.jsonl`, without an orgnr. `pnpm seed:export` writes every full-run row, never a `sample` row, and `pnpm seed` loads them again; a sample run's rows are kept only by a dump.
 
-**Keeping the explanation rows across `pnpm seed` (issue #100).** The rows stay local until Story 5.5b, and they cost a model run to make, so dump them before a seed load and restore them after. A fresh clone has none and needs none: the restore says so and exits 0.
+**Keeping the explanation rows across `pnpm seed` (issue #100).** `pnpm seed` empties the table and loads the committed full-run rows; the `sample` rows, and any full-run rows newer than the seed, cost a model run to make, so dump them before a seed load and restore them after (the restore skips the rows the seed already holds). A fresh clone has no dump and needs none: the restore says so and exits 0.
 
 ```sh
 pnpm dump:explanations       # a new .local/explanation-dumps/<UTC time>/ with explanation.csv and manifest.json
-pnpm seed                    # empties register.explanation
+pnpm seed                    # empties register.explanation and loads the committed rows
 pnpm restore:explanations    # the newest dump, or name a directory
 pnpm restore:documents       # the companies' documents last, if you have the dump
 ```

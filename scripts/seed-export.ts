@@ -136,12 +136,12 @@ async function copyOut(sql: Sql, table: SeedTable, where = ''): Promise<Buffer> 
 
 /**
  * Whether the export writes register.explanation's rows (Story 5.5b,
- * decision 5). False until the 30 texts of Story 5.5b's full run are read:
- * until then the export writes `WHERE false` and the committed file is its
- * header alone. The seed commit sets it true, a one-line change, and the
- * export then writes `EXPLANATION_EXPORT_WHERE`.
+ * decision 5). True since Story 5.5b's seed commit, after its full run
+ * (run.step2 id 901) and Meinich's reading of 30 of its texts: the export
+ * writes `EXPLANATION_EXPORT_WHERE`. Before it, the export wrote
+ * `WHERE false` and the committed file was its header alone.
  */
-export const EXPLANATIONS_IN_SEED: boolean = false;
+export const EXPLANATIONS_IN_SEED: boolean = true;
 
 /** Every full-run row, explained and failed; never a `sample` row (Story 5.5b, decision 5). */
 export const EXPLANATION_EXPORT_WHERE = 'WHERE NOT sample';
@@ -151,8 +151,8 @@ export const EXPLANATION_EXPORT_WHERE = 'WHERE NOT sample';
 // register.classification never a sample run's (Story 2.6),
 // register.explanation every full-run row, never a sample run's, once
 // `explanations` is true (Story 5.5b; `EXPLANATIONS_IN_SEED`, no row before),
-// every other table whole. `explanations` is a parameter so the tests run the
-// export of the rows while the committed seed still holds none.
+// every other table whole. `explanations` is a parameter so a test can run
+// the export either way.
 export async function copyTable(
   sql: Sql,
   table: SeedTable,

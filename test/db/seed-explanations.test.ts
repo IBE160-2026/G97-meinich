@@ -28,9 +28,13 @@ const loader = postgres(loaderUrl, { max: 1, onnotice: () => {} });
 
 const CHECK: ExplanationCheck = () => Promise.resolve({ subjectAnalysis, figureTest, phraseTest, namesSomething });
 
+// The committed seed with its explanation.csv cut to the header: since Story 5.5b's seed commit the file holds the full
+// run's rows, which each test here replaces with its own (`withRows`), or loads none.
 let committed: SeedPlan;
 beforeAll(() => {
-  committed = prepareSeed(defaultSeedPaths(root));
+  const plan = prepareSeed(defaultSeedPaths(root));
+  const [header = ''] = (plan.files.get('explanation.csv') ?? Buffer.alloc(0)).toString('utf8').split('\n');
+  committed = { ...plan, files: new Map([...plan.files, ['explanation.csv', Buffer.from(`${header}\n`)]]) };
 });
 afterAll(async () => {
   await loader.end();
@@ -236,12 +240,12 @@ describe('the loader checks every explanation against the loaded dataset (decisi
     });
   });
 
-  it('the loader holds no DELETE on register.explanation, and the committed seed loads no explanation', async () => {
+  // Since Story 5.5b's seed commit the committed seed holds the full run's rows; that they load with none withheld is
+  // test/db/seed.test.ts "every committed explanation loads with no row withheld", on the database `pnpm seed` loaded.
+  it('the loader holds no DELETE on register.explanation', async () => {
     await rolledBack(async (tx) => {
       const [grant] = await tx<{ ok: boolean }[]>`select has_table_privilege(current_user, 'register.explanation', 'DELETE') as ok`;
       expect(grant?.ok).toBe(false);
-      expect(await loadSeed(tx, committed)).toEqual({ explainedLoaded: 0, failedLoaded: 0, withheld: [] });
-      expect(await stored(tx)).toEqual([]);
     });
   });
 });

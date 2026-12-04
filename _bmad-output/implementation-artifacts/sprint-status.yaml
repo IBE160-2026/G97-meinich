@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-10-2026 21:44
-last_updated: 12-04-2026 13:40
+last_updated: 12-04-2026 14:51
 project: Peerless
 project_key: NOKEY
 tracking_system: file-system
@@ -99,6 +99,7 @@ development_status:
   5-5b-30-explanations-read-by-a-person-and-the-seed: done  # issue #104, PR #106
   5-6-slik-fungerer-peerless-in-full: backlog
   5-7-runs-from-a-fresh-clone: backlog
+  5-8-the-first-visit-examples-questions-and-the-peer-list: backlog  # issue #105; built before 5.6 (Meinich, 2026-12-04)
   epic-5-retrospective: optional
 
   epic-6: backlog
@@ -119,6 +120,7 @@ delivery_order:
     - epic-4    # 4.1 → 4.4
     - 5-5a-the-explanation-input-and-the-new-full-run  # after the issue that restores the explanation rows (Epic 4 retro action 4)
     - 5-5b-30-explanations-read-by-a-person-and-the-seed
+    - 5-8-the-first-visit-examples-questions-and-the-peer-list  # issue #105, before 5.6 so the about page describes the interface as it ends
     - 5-6-slik-fungerer-peerless-in-full
     - 5-3-embeddings-last-and-cut-first  # cut first
     - 5-7-runs-from-a-fresh-clone

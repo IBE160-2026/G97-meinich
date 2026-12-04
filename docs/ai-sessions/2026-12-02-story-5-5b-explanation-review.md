@@ -52,6 +52,13 @@ Failure rate by what the text begins with (runs 770 → 892 → 901): a profit g
 
 **Planning documents:** PRD FR-54 and SM-4 (the three reasons, 48 cases) and open question 28 (a rules-written text after v1), each with a `(change)` line in `.memlog.md`; `epics.md` Story 5.5b's criterion; the technical note's seed sentence.
 
+## Merge
+
+- **CI:** green on `44fef09` (run 47329452999, 18 min 11 s, under the new 30-minute limit) and on `03d6f9c` (run 47339833883).
+- **Review:** the review session drafted it and Meinich posted it on `44fef09`, with nine line comments: https://github.com/IBE160-2026/G97-meinich/pull/106#pullrequestreview-6189401840. One asked for a change before merge (3-P1): SM-4 in the PRD still described run 464. It was fixed in `983f59d`; the triage (pass 3) is in the spec's Review Triage Log (`03d6f9c`). The other eight checked the code with no change.
+- **Merged:** PR #106 by Meinich, 2026-12-04 13:26:59 UTC, as `b9d2c1b`. Issue #104 is closed. The seed now ships run 901's 4 573 full-run rows (4 541 explained, 32 failed).
+- `deferred-work.md`: the seed-load time entry co-owned with Story 5.7 is moved to 5.7.
+
 ## Links
 
 - Spec: Decisions, Implementation Notes («The reading»), Spec Change Log 2026-12-03 and 2026-12-04, Review Triage Log.

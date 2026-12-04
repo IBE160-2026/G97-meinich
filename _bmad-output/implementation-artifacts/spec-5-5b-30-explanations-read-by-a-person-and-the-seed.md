@@ -2,7 +2,7 @@
 title: 'Story 5.5b: 30 explanations read by a person, and the seed'
 type: 'feature'
 created: '2026-12-02'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'f4df58792a26e8f78287e91594b922eef2d59ec3'
 route: 'dispatch'
 review_loop_iteration: 0

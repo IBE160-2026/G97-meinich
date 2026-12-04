@@ -51,7 +51,7 @@ import { DEFAULT_BAND, type AnalysisState } from '@/url/analysis-state';
 import { EXCLUSION_CAP_ID, PeerAction, PeerChangeLink } from './peer-action';
 import { CARD_LIST_CLASS, PeerCard, PeerName, type PeerCardLabels } from './peer-card';
 import { PeerFunnel } from './peer-funnel';
-import { DESKTOP_ROWS, PHONE_CARDS } from './phone-cards';
+import { DESKTOP_ROWS, PHONE_CARDS } from './list-limits';
 import { ShowAllToggle } from './show-all-toggle';
 import { SizeBandControl } from './size-band';
 import { StateBlock } from './state-block';

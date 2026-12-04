@@ -9,7 +9,7 @@ import { formatCount, formatMillions } from '../src/engine/format.ts';
 import type { PeerDisplayRow } from '../src/analysis/peer-rows.ts';
 import { businessType } from '../src/engine/fingerprint.ts';
 import { matchBasis } from '../src/engine/peers.ts';
-import { DESKTOP_ROWS, PHONE_CARDS } from '../src/components/analysis/phone-cards.ts';
+import { DESKTOP_ROWS, PHONE_CARDS } from '../src/components/analysis/list-limits.ts';
 import { DEMO_COMPANIES } from '../src/demo-companies.ts';
 import {
   A,
@@ -414,16 +414,18 @@ test.describe('the first visit: peer links and the shorter list (Story 5.8)', ()
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/analyse/${A.orgnr}/peers?ekskl=${excluded.orgnr}`);
     await expect(nameLinks(page)).toHaveCount(rows.length);
-    await expect.poll(() => nameLinks(page).evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual(rows.map((row) => `/analyse/${row.orgnr}`));
+    await expect.poll(() => nameLinks(page).evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual(rows.map((row) => `/analyse/${row.orgnr}/oversikt`));
     const excludedLink = tableRows(page).and(page.locator('[data-excluded="true"]')).locator('td:first-child a');
     await expect(excludedLink).toHaveText(excluded.navn);
-    await expect(excludedLink).toHaveAttribute('href', `/analyse/${excluded.orgnr}`);
+    await expect(excludedLink).toHaveAttribute('href', `/analyse/${excluded.orgnr}/oversikt`);
 
     // On the phone, every card's name links the same way.
     await page.setViewportSize({ width: 375, height: 800 });
     const cardLinks = page.getByTestId('peer-cards').locator('[data-testid="peer-card"]:visible p a');
     await expect(cardLinks).toHaveCount(PHONE_CARDS);
-    await expect.poll(() => cardLinks.evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual(rows.slice(0, PHONE_CARDS).map((row) => `/analyse/${row.orgnr}`));
+    await expect.poll(() => cardLinks.evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual(rows.slice(0, PHONE_CARDS).map((row) => `/analyse/${row.orgnr}/oversikt`));
+    // A phone target: the name link is at least 44 px tall, as the row action is.
+    await expect.poll(() => cardLinks.first().evaluate((a) => a.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
 
     // One link opens one company: its own analysis, in its default state.
     const first = rows[0];
@@ -488,7 +490,7 @@ test.describe('the first visit: peer links and the shorter list (Story 5.8)', ()
     await expect(visible).toHaveCount(rows.length);
     await expect(visible.locator('td:first-child')).toHaveText(rows.map((row) => row.navn));
     await expect(page.locator(':focus')).toHaveText(rows[DESKTOP_ROWS]?.navn ?? '');
-    await expect(page.locator(':focus')).toHaveAttribute('href', `/analyse/${rows[DESKTOP_ROWS]?.orgnr}`);
+    await expect(page.locator(':focus')).toHaveAttribute('href', `/analyse/${rows[DESKTOP_ROWS]?.orgnr}/oversikt`);
     await expect(more).toHaveCount(0);
   });
 });

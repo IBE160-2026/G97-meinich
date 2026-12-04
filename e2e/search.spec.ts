@@ -84,6 +84,34 @@ test.describe('front page', () => {
     }
   });
 
+  // AD-10: each prefetch would be a database read against the visitor's
+  // analysis budget on every front-page view, so no demo link prefetches, in
+  // view or hovered. Waits a bounded time for the prefetch request itself.
+  test("the front page's demo links prefetch nothing", async ({ page }) => {
+    const demos = new Set([DEMO_A.orgnr, DEMO_B.orgnr, DEMO_COMPANY_C.orgnr]);
+    const isDemoRequest = (url: string) => {
+      const orgnr = /^\/analyse\/(\d{9})/.exec(new URL(url).pathname)?.[1];
+      return orgnr !== undefined && demos.has(orgnr);
+    };
+    const requested: string[] = [];
+    page.on('request', (request) => {
+      if (isDemoRequest(request.url())) requested.push(request.url());
+    });
+    await page.goto('/');
+    const links = examples(page).getByRole('link');
+    await expect(links).toHaveCount(3);
+    for (const index of [0, 1, 2]) {
+      await links.nth(index).scrollIntoViewIfNeeded();
+      await links.nth(index).hover();
+    }
+    const prefetched = await page.waitForRequest((request) => isDemoRequest(request.url()), { timeout: 3_000 }).then(
+      (request) => request.url(),
+      () => null,
+    );
+    expect(prefetched).toBeNull();
+    expect(requested).toEqual([]);
+  });
+
   test('the footer links "Kilder og lisens" to the sources section', async ({ page }) => {
     await page.goto('/');
     const footer = page.getByRole('contentinfo');

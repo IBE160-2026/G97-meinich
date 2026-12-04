@@ -41,6 +41,21 @@ describe.each(DEMO_COMPANIES.map((company) => [company.navn, company] as const))
   });
 });
 
+// Story 5.8, decision 9 (review pass 1): the front page says of B «Et
+// selskap med underskudd», so B's 2025 SELSKAP filing has a negative
+// driftsresultat. A's «nær medianen» was checked by hand in the spec's Design
+// Notes (3,4 % against a median of 3,1 %, from the 434 peers of band 0).
+describe('the front page line on demo B', () => {
+  it('demo B has a negative 2025 driftsresultat', async () => {
+    const [, b] = DEMO_COMPANIES;
+    const rows = await reader<{ negative: boolean }[]>`
+      select k.driftsresultat_ore < 0 as negative
+        from register.filing f join register.key_figures k using (brreg_id)
+       where f.orgnr = ${b.orgnr}::char(9) and f.regnskapstype = 'SELSKAP' and f.filing_year = 2025`;
+    expect(rows).toEqual([{ negative: true }]);
+  });
+});
+
 // Story 5.8, decision 4: demo company C, linked from the front page, is the
 // [demo_company_c] that step 1 reads from ingest/config.toml, and the loaded
 // seed stores it under that name with a primary code Peerless does not cover.

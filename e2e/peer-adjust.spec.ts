@@ -9,7 +9,7 @@
 import type { Page, Route } from '@playwright/test';
 import nb from '../src/messages/nb.json' with { type: 'json' };
 import { bandFactors } from '../src/analysis/size-band.ts';
-import { DESKTOP_ROWS, PHONE_CARDS } from '../src/components/analysis/phone-cards.ts';
+import { DESKTOP_ROWS, PHONE_CARDS } from '../src/components/analysis/list-limits.ts';
 import { PANEL_HEADING_ID } from '../src/analysis/view.ts';
 import { BUDGETS } from '../src/rate-limit/budgets.ts';
 import { expect, test } from './fixtures.ts';
@@ -328,6 +328,33 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await page.locator('[data-band-step="1"]').click();
     await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${revealed?.orgnr ?? ''}&band=1`);
     await expect(cards).toHaveCount(PHONE_CARDS);
+    await expect(page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group1.length) }) })).toBeVisible();
+  });
+
+  // Story 5.8 (review pass 1): the desktop table's «Vis alle» shares the open
+  // state with the phone cards, held by the provider at the band it was
+  // opened at.
+  test('"Vis alle" at 1280 px stays open across an exclusion and closes when the band changes', async ({ page }) => {
+    await open(page, PEERS);
+    const rows = desktopRows(page).filter({ visible: true });
+    await expect(rows).toHaveCount(DESKTOP_ROWS);
+    await page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group0.length) }) }).click();
+    await expect(rows).toHaveCount(group0.length);
+    const revealed = group0[DESKTOP_ROWS + 5];
+    if (revealed === undefined) throw new Error('demo A has too few peers');
+    await action(page, revealed.orgnr).click();
+    await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${revealed.orgnr}`);
+    await expect(status(page)).toHaveText(fill('peers.announce.excluded', { navn: revealed.navn, m: formatCount(group0.length - 1) }));
+    await expect(rows).toHaveCount(group0.length);
+    await expect(action(page, revealed.orgnr)).toBeFocused();
+    await noSidewaysScroll(page);
+
+    await page.locator('[data-band-step="1"]').click();
+    await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${revealed.orgnr}&band=1`);
+    // Closed again: the first rows and the excluded one wherever it falls.
+    const at = group1.findIndex((peer) => peer.orgnr === revealed.orgnr);
+    expect(at).toBeGreaterThanOrEqual(0);
+    await expect(rows).toHaveCount(DESKTOP_ROWS + (at >= DESKTOP_ROWS ? 1 : 0));
     await expect(page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group1.length) }) })).toBeVisible();
   });
 

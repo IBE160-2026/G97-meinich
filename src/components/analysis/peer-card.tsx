@@ -12,7 +12,8 @@
 // Story 5.8: the name links to the peer's own analysis (`row.href`, built by
 // `serialize` on the server), excluded or not. It never prefetches (decision
 // 6, AD-10): each prefetch would be a database read against the visitor's
-// analysis budget, as for the tab links.
+// analysis budget, as for the tab links. It is 44 px tall on the phone and
+// 24 px from `md`, as the row action is (DESIGN.md target-phone).
 import Link from 'next/link';
 import type { PeerDisplayRow } from '@/analysis/peer-rows';
 import { PeerAction } from './peer-action';
@@ -42,7 +43,7 @@ export function PeerName({ row, excludedTag }: { readonly row: PeerDisplayRow; r
       href={row.href}
       prefetch={false}
       data-peer-link=""
-      className={`inline-flex min-h-6 items-center${row.excluded ? ' line-through' : ''}`}
+      className={`inline-flex min-h-11 items-center md:min-h-6${row.excluded ? ' line-through' : ''}`}
     >
       {row.navn}
     </Link>

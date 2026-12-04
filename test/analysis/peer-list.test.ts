@@ -393,7 +393,7 @@ describe('PeerList', () => {
     expect(text(cellsOf(excluded ?? '')[0] ?? '')).toBe(`B AS ${nb['peers.excluded']}`);
     // Story 5.8: the struck-through name is the link to the peer's analysis.
     expect(cellsOf(excluded ?? '')[0]).toContain(
-      '<a data-peer-link="" class="inline-flex min-h-6 items-center line-through" href="/analyse/900000002">B AS</a>',
+      '<a data-peer-link="" class="inline-flex min-h-11 items-center md:min-h-6 line-through" href="/analyse/900000002">B AS</a>',
     );
     expect(excluded).toContain(`aria-label="${nb['peers.action.restoreName'].replace('{navn}', 'B AS')}"`);
     expect(text(cellsOf(excluded ?? '')[4] ?? '')).toBe(nb['peers.action.restore']);

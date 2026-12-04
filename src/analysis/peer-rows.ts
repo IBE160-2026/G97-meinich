@@ -7,9 +7,11 @@
 // gets a row; a pool peer stage 4 or 5 removed never does.
 //
 //   orgnr         the peer's orgnr, for the exclude and restore actions
-//   href          the peer's own analysis in its default state, from
-//                 `serialize` (Story 5.8): one company at a time, never
-//                 beside the subject
+//   href          the peer's own analysis in its default state, on its
+//                 Oversikt tab, from `serialize` (Story 5.8): one company
+//                 at a time, never beside the subject. Straight to the tab:
+//                 the bare path would redirect there, two requests against
+//                 the analysis budget (AD-10) instead of one
 //   excluded      whether `ekskl` holds it: the row stays, drawn as excluded
 //   navn          the name, or the orgnr grouped 3-3-3 when it has none
 //   omsetning     revenue in millions, or "Ikke i kroner" outside NOK
@@ -43,7 +45,7 @@ export type PeerDisplayRow = {
   readonly orgnr: string;
   /** In `ekskl`: shown struck through with "Ekskludert" and "Ta med igjen", left out of every figure. */
   readonly excluded: boolean;
-  /** `serialize` of the peer's default state: its name links there (Story 5.8). */
+  /** `serialize` of the peer's default state on Oversikt: its name links there (Story 5.8). */
   readonly href: string;
   readonly navn: string;
   readonly omsetning: string;
@@ -95,7 +97,7 @@ export function peerRows(
     return {
       orgnr: peer.orgnr,
       excluded: isExcluded.has(peer.orgnr),
-      href: serialize(defaultState(peer.orgnr)),
+      href: serialize({ ...defaultState(peer.orgnr), fane: 'oversikt' }),
       navn: peer.navn ?? formatOrgnr(peer.orgnr),
       omsetning: peerRevenueText(peer.sumDriftsinntekter, valuta),
       driftsmargin: peerMarginText(peer.keyFigures, subject.filingYear),

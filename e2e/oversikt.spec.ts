@@ -37,6 +37,7 @@ import { slotLink } from '../src/analysis/explanation-card.ts';
 import { fillParts, fillTemplate } from '../src/explanation/template.ts';
 import { defaultAnalysisOf, type SyntheticAnalysis } from './synthetic.ts';
 import { DEMO_COMPANIES } from '../src/demo-companies.ts';
+import { DESKTOP, PHONE } from '../src/analysis/beeswarm.ts';
 import { keyFigureRows } from '../src/analysis/key-figure-rows.ts';
 import { expectedDocumentBenchmark } from './seed-documents.ts';
 
@@ -639,8 +640,8 @@ test.describe('Oversikt on a first visit (Story 5.8)', () => {
 
   test('edge labels say what they count', async ({ page }) => {
     for (const [width, layout, low, high] of [
-      [1280, 'desktop', 8, 632],
-      [375, 'phone', 6, 314],
+      [1280, 'desktop', DESKTOP.edgeLow, DESKTOP.edgeHigh],
+      [375, 'phone', PHONE.edgeLow, PHONE.edgeHigh],
     ] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/analyse/${B.orgnr}/oversikt`);

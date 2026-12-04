@@ -7,7 +7,6 @@ import type { SubjectKeyFigures } from '../../src/analysis/view.ts';
 import type { BandRange, Fingerprint } from '../../src/engine/fingerprint.ts';
 import type { FunnelSubject } from '../../src/engine/peers.ts';
 import nb from '../../src/messages/nb.json' with { type: 'json' };
-import { defaultState, serialize } from '../../src/url/analysis-state.ts';
 
 const NBSP = ' ';
 const known = (band: BandRange['lo']): BandRange => ({ lo: band, hi: band });
@@ -78,8 +77,8 @@ describe('peerRows', () => {
     expect(row).toEqual({
       orgnr: '900000001',
       excluded: false,
-      // Story 5.8: the peer's own analysis in its default state, by serialize.
-      href: serialize(defaultState('900000001')),
+      // Story 5.8: the peer's own analysis in its default state, straight to Oversikt (no redirect).
+      href: '/analyse/900000001/oversikt',
       navn: 'PEER 900000001 AS',
       omsetning: `15,0${NBSP}mill.${NBSP}kr`,
       driftsmargin: `10,0${NBSP}%`,
@@ -97,7 +96,7 @@ describe('peerRows', () => {
     );
     expect(rows.map((row) => row.orgnr)).toEqual(['900000001', '900000002']);
     // Story 5.8: the name's link is the peer's default analysis, nothing more.
-    expect(rows.map((row) => row.href)).toEqual(['/analyse/900000001', '/analyse/900000002']);
+    expect(rows.map((row) => row.href)).toEqual(['/analyse/900000001/oversikt', '/analyse/900000002/oversikt']);
     const text = JSON.stringify(rows.map((row) => ({ ...row, orgnr: '', href: '' })));
     expect(text).not.toMatch(/9000000\d\d/);
     expect(text).not.toMatch(/1500000000|150000000|500000000|200000000/);

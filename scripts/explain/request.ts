@@ -50,14 +50,20 @@ export const MAX_ATTEMPTS = 3;
  * write «{{x.retning}} med {{x.egen|median|beste}}», and 3 112 with the comma form «{{x.retning}}, med …» added. The
  * phrase test now refuses both (`value_after_direction`), and this fragment's words may change only to
  * pass parseTemplate, both tests and the skeleton test.
+ * Story 5.5b, Spec Change Log 2026-12-04 (Meinich's reading of 30 texts, the third and last change to the prompt):
+ * all three rewritten. Of run 892's 4 518 stored templates, 3 113 write «på grensen for beste fjerdedel», 4 085 an
+ * `egen` or `beste` slot between two commas right after a name or a phrase, and 1 287 a placement without its count;
+ * the fragments write «som er grensen for beste fjerdedel», no value between commas, and the first placement with «av
+ * {{antall}}», the strength's with «av de sammenlignbare selskapene». Read one after the other, they are one text
+ * that passes parseTemplate and both tests (test/explain/run.test.ts).
  */
 export const PROMPT_FRAGMENTS = {
   profit:
-    'I {{aar}} er driftsmarginen {{driftsmargin.egen}}, den ligger {{driftsmargin.retning}} og er bedre enn {{driftsmargin.plassering}} av {{antall}}. Med en driftsmargin på grensen for beste fjerdedel, {{driftsmargin.beste}}, ville driftsresultatet øke med {{driftsmargin.gap}} per år.',
+    'I {{aar}} er driftsmarginen {{driftsmargin.egen}}, den ligger {{driftsmargin.retning}} og er bedre enn {{driftsmargin.plassering}} av {{antall}}. Hvis driftsmarginen hadde vært {{driftsmargin.beste}}, som er grensen for beste fjerdedel, ville driftsresultatet økt med {{driftsmargin.gap}} per år.',
   capital:
-    'Omløpshastigheten er {{oml.egen}} og ligger {{oml.retning}}; om den nådde grensen for beste fjerdedel, {{oml.beste}}, ville den frigjøre {{oml.gap}} i kapital én gang, {{oml.rang}}.',
+    'Omløpshastigheten er {{oml.egen}} og ligger {{oml.retning}}. Hvis den hadde vært {{oml.beste}}, som er grensen for beste fjerdedel, ville den frigjort {{oml.gap}} i kapital én gang, {{oml.rang}}.',
   strength:
-    'Totalkapitalrentabiliteten, {{totalkapitalrentabilitet.egen}}, er bedre enn {{totalkapitalrentabilitet.plassering}} og ligger {{totalkapitalrentabilitet.retning}}.',
+    'Totalkapitalrentabiliteten er {{totalkapitalrentabilitet.egen}}, den ligger {{totalkapitalrentabilitet.retning}} og er bedre enn {{totalkapitalrentabilitet.plassering}} av de sammenlignbare selskapene.',
 } as const;
 
 /** A fragment's words before its first slot, as the prompt quotes them: the key figure's name opens them. */
@@ -87,7 +93,7 @@ Rules:
 - Every "gap" is measured to the boundary of beste fjerdedel, never to the median: never say it is a gap to the median.
 - Never repeat a slot's own words beside it: a "retning" slot's text already ends in «medianen», so never write «medianen» right after it.
 - A "retning" slot says the direction by itself: never write a word of direction, comparison or negation (such as «ikke», «høyere» or «under») in the words leading up to it. Never write the direction or the comparison with the median or an average in your own words; never write «snitt» or «gjennomsnitt».
-- A "plassering" slot's text is only the percent: always write «bedre enn» right before it, with a verb in the same part of the sentence, as in «varekostnadsandelen er bedre enn {{vare.plassering}}» or «og den ligger bedre enn {{vare.plassering}}». After a comma or «og», write the verb again.
+- A "plassering" slot's text is only the percent: always write «bedre enn» right before it, with a verb in the same part of the sentence, as in «varekostnadsandelen er bedre enn {{vare.plassering}} av {{antall}}» or «og den ligger bedre enn {{vare.plassering}} av de sammenlignbare selskapene». After a comma or «og», write the verb again. Right after the text's first "plassering" slot, write «av {{antall}}»; right after every later one, write «av de sammenlignbare selskapene», and nothing else in its place.
 - Use rank words only through the rank slots ({{…rang}}): never write a rank word such as «største» yourself. Use a rank slot only for the capital gap it belongs to.
 - Write each {{…rang}} right after its own {{…gap}}, in the same sentence, as in «… frigjøre {{oml.gap}} i kapital én gang, {{oml.rang}}.». A rank slot's text is the whole rank, such as «det nest største kapitalgapet»: write nothing after it that says what it ranks among. It ranks the company's own capital gaps, never the company among the comparable companies.
 - Do not calculate, add, subtract, round or compare amounts yourself. Name only what the JSON names. Never write a sum or a total.

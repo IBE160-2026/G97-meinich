@@ -880,21 +880,21 @@ describe('the request and the template', () => {
   });
 
   // Story 5.5a, decision 5 (replaces Story 4.3b's "the prompt's worked pattern passes both tests"): one fragment per
-  // kind of item, each taken out of SYSTEM_PROMPT as the model reads it, passes parseTemplate, the figure test and the
-  // phrase test on the fixture analysis.
+  // kind of item, each taken out of SYSTEM_PROMPT as the model reads it, parses on the fixture analysis. Since Story
+  // 5.5b (Spec Change Log 2026-12-04) the three, read one after the other as one text, pass the figure test and the
+  // phrase test: the strength's placement is a later one, followed by «av de sammenlignbare selskapene».
   it('each fragment of the prompt passes both tests', () => {
     const fragments = [...SYSTEM_PROMPT.matchAll(/^ {2}- a (profit gap|capital gap|strength): «(.+)»$/gmu)].map((match) => [match[1], match[2] ?? ''] as const);
     expect(fragments.map(([kind]) => kind)).toEqual(['profit gap', 'capital gap', 'strength']);
     expect(fragments.map(([, text]) => text)).toEqual([PROMPT_FRAGMENTS.profit, PROMPT_FRAGMENTS.capital, PROMPT_FRAGMENTS.strength]);
     // The fragments show the rules; the prompt says they are not sentences to copy.
     expect(SYSTEM_PROMPT).toContain('They are examples of the rules, not sentences to copy');
-    for (const [kind, fragment] of fragments) {
-      const parsed = narrow(parseTemplate(fragment, MINIMAL.slots), 'template', kind);
-      expect(parsed.template, kind).toBe(fragment);
-      const row = fixtureRow(parsed.template, MINIMAL);
-      expect(figureTest(row, MINIMAL, 'demo'), kind).toEqual({ kind: 'pass' });
-      expect(phraseTest(row, MINIMAL), kind).toEqual({ kind: 'pass' });
-    }
+    for (const [kind, fragment] of fragments) expect(narrow(parseTemplate(fragment, MINIMAL.slots), 'template', kind).template, kind).toBe(fragment);
+    const text = fragments.map(([, fragment]) => fragment).join(' ');
+    const parsed = narrow(parseTemplate(text, MINIMAL.slots), 'template');
+    const row = fixtureRow(parsed.template, MINIMAL);
+    expect(figureTest(row, MINIMAL, 'demo')).toEqual({ kind: 'pass' });
+    expect(phraseTest(row, MINIMAL)).toEqual({ kind: 'pass' });
     // {{antall}} and {{aar}} once each, in the first fragment only, as at a text's first key figure.
     const all = fragments.map(([, text]) => text).join(' ');
     expect(all.match(/\{\{antall\}\}/gu)).toHaveLength(1);
@@ -915,11 +915,19 @@ describe('the request and the template', () => {
   // Story 5.5b, Spec Change Log 2026-12-03: a text with no profit gap opens with its first item's name, quoted from the
   // fragments themselves, and the clause that named the missing profit gap is gone.
   it("a text with no profit gap opens with the first item's name, as the fragments do", () => {
-    expect([openingOf(PROMPT_FRAGMENTS.capital), openingOf(PROMPT_FRAGMENTS.strength)]).toEqual(['Omløpshastigheten er', 'Totalkapitalrentabiliteten,']);
+    // Story 5.5b, Spec Change Log 2026-12-04: the strength fragment now opens «Totalkapitalrentabiliteten er».
+    expect([openingOf(PROMPT_FRAGMENTS.capital), openingOf(PROMPT_FRAGMENTS.strength)]).toEqual(['Omløpshastigheten er', 'Totalkapitalrentabiliteten er']);
     expect(SYSTEM_PROMPT).toContain(
-      `- If "profit_gaps_per_year" is empty, the text's first sentence is about the item you begin with and opens with that key figure's own name, as the capital-gap fragment below opens with «Omløpshastigheten er» and the strength fragment with «Totalkapitalrentabiliteten,». Write nothing before it: no sentence or clause about what the JSON holds or lacks, or about which item you begin with and why.`,
+      `- If "profit_gaps_per_year" is empty, the text's first sentence is about the item you begin with and opens with that key figure's own name, as the capital-gap fragment below opens with «Omløpshastigheten er» and the strength fragment with «Totalkapitalrentabiliteten er». Write nothing before it: no sentence or clause about what the JSON holds or lacks, or about which item you begin with and why.`,
     );
     expect(SYSTEM_PROMPT).not.toMatch(/no profit gap/u);
+  });
+
+  // Story 5.5b, Spec Change Log 2026-12-04: the prompt says what follows each placement, as the phrase test reads it.
+  it('the prompt says what follows the first placement and every later one', () => {
+    expect(SYSTEM_PROMPT).toContain(
+      `Right after the text's first "plassering" slot, write «av {{antall}}»; right after every later one, write «av de sammenlignbare selskapene», and nothing else in its place.`,
+    );
   });
 
   // Story 5.5a, decision 3: the rank slot's text is the whole rank («det nest største kapitalgapet»), so nothing after it

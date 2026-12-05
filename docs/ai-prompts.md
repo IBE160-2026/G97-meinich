@@ -7427,6 +7427,244 @@ Three prompt changes, each from a measurement: the profit fragment no longer wri
 - CI green on `44fef09` (run 47329452999, 18 min 11 s) and on `03d6f9c` (run 47339833883).
 - The review session's review with nine line comments, one asking for a change before merge (SM-4), fixed in `983f59d`: https://github.com/IBE160-2026/G97-meinich/pull/106#pullrequestreview-6189401840.
 
+## Story 5.8: The first visit — examples, questions and the peer list (#105, PR #107)
+
+Every `Fra meg:` prompt below was drafted by the review session and pasted by the human, who made the decisions in it. The story began as issue #105 («UX changes before Story 5.7»), planned on `main` and built before Story 5.6. The BMAD session's transcript was compacted once (2026-12-04 17:21); that summary is not a prompt. The 18:10 prompt is the BMAD session's own report, pasted back into it by the human. Two prompts hold errors of the review session's, each found by the BMAD session: the 09:20 prompt asked for `pnpm test:db` and `pnpm test:ingest` to be listed as run, though neither had run in full on the branch; and the 09:53 prompt gave 68 of demo B's band-0 peers in the labelled set, where the three reason forms in `seed/allow-list.json` that name B at band 0 give 72.
+
+### Prompts to the BMAD session
+
+**2026-12-04 13:34**: the prompt that turned issue #105 into a story.
+```
+Fra meg:
+
+Planlegging på main, ingen kode ennå: gjør issue #105 («UX changes before Story 5.7», https://github.com/IBE160-2026/G97-meinich/issues/105) til en story. Issuet sier selv at planleggingen legger den til i epics.md eller i en eksisterende story. Review-sesjonen har lest issuet og de to kommentarene, og sjekket at epics.md ikke har noen story for det (Story 5.1–5.7, linje 2538–2816). sprint-status.yaml har 5.6 og 5.7 i backlog, og 5.5b er done (PR #106, b9d2c1b).
+
+1. Les issuet og begge kommentarene selv. Funnene er fra en ren klone av b1c3f9c, før 5.5b. Sjekk hvert punkt mot main i dag (9431279) og si hvilke som fortsatt gjelder. Tallene i punktene (296 selskaper, siden er 12 900 px høy, «midtre halvdel −13,3 til 13,3 %») skal leses på nytt, ikke tas for gitt.
+
+2. Foreslå en ny story før 5.6, med nummer og tittel. Punkt 1–8 i «In scope before 5.7» er omfanget. Hvert punkt skal ha et akseptkriterium og være koblet til FR-ene det gjelder: forsiden er FR-61, fanene FR-62, og peer-lista og trakten er FR-10 og FR-15. Sjekk koblingen i PRD-en selv. Ta med:
+   - punkt 3: lenken bygges med serialize i src/url/analysis-state.ts, ingen annen fil i src/ skal inneholde /analyse/, og den åpner ett selskap om gangen, ikke screening (PRD §5);
+   - punkt 5: setningen skal bygge på den committede rapporten analysis/output/layer-measurement-62100.md, ikke på et tall skrevet inn for hånd;
+   - punkt 8 er en kontroll, ikke en kjent feil;
+   - «Explicitly not in this issue» står som utenfor omfanget, med grunnen fra issuet.
+
+3. Spørsmål jeg avgjør ved sjekkpunktet, med din anbefaling for hvert:
+   - Blir fanen «Peers» til «Sammenlignbare»?
+   - Skal fossefallet stå åpent som standard på Nøkkeltall og gap, eller vises på Oversikt?
+   - Lages storyen eller noen av punktene i den før eller etter 5.6?
+
+4. Den andre kommentaren («The AI story») gjelder Story 5.6 og README, ikke denne storyen. Sjekk om Story 5.6 i epics.md allerede har avsnittet «Hvor KI brukes», med klassifiseringsresultatet lest fra den committede rapporten. Foreslå den minste tilføyelsen hvis det mangler. Den første kommentaren (demo-fortellingen) er presentasjonsmateriale og blir ikke kode.
+
+5. Når jeg har godkjent: storyen i epics.md, en ny rad i sprint-status.yaml (backlog), og eventuelle endringer i EXPERIENCE.md, hver med (change)-linje i sin .memlog.md. Commit på main i logiske steg. Gi issue #105 en tittel som navngir storyen og FR-ene, slik AGENTS.md krever.
+
+Stopp etter punkt 1–4 og legg frem forslaget. Ingen kode, ingen modellkall, og ingen rader endres.
+```
+*Changed:* no change; the BMAD session checked the issue's points against `main`, read the numbers again from the built app, and put forward Story 5.8 with decisions A–C and the addition to Story 5.6.
+
+**13:48**: A, B and C approved, with three corrections.
+```
+Fra meg: A ja («Sammenlignbare», URL-segmentet peers beholdes), B ja (åpen på Nøkkeltall og gap, ikke på Oversikt), C ja (Story 5.8, bygges før 5.6, i én PR; punkt 7 kuttes først hvis tiden blir knapp). Ja til tilføyelsen i Story 5.6, og ta også med setningen om frasetesten (FR-54).
+
+Review-sesjonen har sjekket forslaget mot repoet. Tre rettelser før du skriver storyen inn:
+
+1. Demo C finnes ikke i src/demo-companies.ts. DEMO_COMPANIES har bare A (922425620) og B (912159329), og C står i [demo_company_c] i ingest/config.toml. Akseptkriterium 1 skal si hvordan C kommer inn på forsiden, for eksempel at C legges til i src/demo-companies.ts og at test/db/demo-companies.test.ts sjekker C mot den lastede seeden og config.toml. Foreslå det du mener er riktigst.
+
+2. Peer-lista er sortert på omsetning, synkende (src/engine/peers.ts:420). De 20 første er altså de 20 største. Skriv i akseptkriterium 4 at rekkefølgen er uendret og ikke rangerer på et resultatmål (PRD §5).
+
+3. FR-73 er «Running locally» (prd.md:1018) og hører ikke til punkt 1. Ta den ut, med mindre du har en grunn. Si i så fall hvilken.
+
+I tillegg: akseptkriterium 2 skal si at fanelinja med «Sammenlignbare» ikke gir sidelengs scrolling i 375 px. Det skal testes i e2e.
+
+Skriv deretter inn storyen i epics.md, raden i sprint-status.yaml (backlog, før 5.6 i leveringsrekkefølgen), endringene i EXPERIENCE.md og tilføyelsen i 5.6, med (change)-linjer, i egne commits på main. Gi issue #105 ny tittel som navngir storyen og FR-ene, og push. Rapporter commitene og den nye tittelen. Ingen kode, ingen modellkall, og ingen rader endres.
+```
+*Changed:* Story 5.8 in `epics.md` (`ec54562`), its sprint-status row (`f091dfc`), EXPERIENCE.md (`ea08793`) and Story 5.6's AI section with the phrase test (`23de45e`), on `main`; issue #105 retitled with the story and its FRs.
+
+**13:55**: `/bmad-build` Story 5.8, stopping at checkpoint 1.
+```
+Fra meg:
+
+/bmad-build Story 5.8: «The first visit — examples, questions and the peer list» (epics.md, Story 5.8, linje 2861 og utover). Issuet finnes: #105, med tittel som navngir storyen og FR-ene. Lag branchen story/5.8-first-visit fra origin/main (23de45e), ikke fra lokal main: lokal main har 18 loggcommits som skal forbli lokale.
+
+Stopp ved sjekkpunktet før du endrer kode. Les tallene og påstandene nedenfor selv, og si fra hvis noe ikke stemmer. Kildene står ved hvert punkt.
+
+(a) Utsatt arbeid. Søk i deferred-work.md etter «5.8», «#105», «first visit» og oppføringer om forsiden, Peers-lista, fold-outs og beeswarm-etikettene. Si for hver treff om specen tar den inn eller flytter den, med grunn.
+
+(b) Spørsmål til sjekkpunktet, med din anbefaling for hvert:
+   - Ordlyden i de fire h2-spørsmålene (epics.md sier at den avgjøres ved sjekkpunktet).
+   - Teksten i punkt 7: kantetikettene og «Mangler grunnlag».
+   - Linjen under hver demolenke på forsiden.
+
+(c) Det review-sesjonen har sett, som specen skal ta stilling til:
+   1. Prefetch. Når peer-navnene blir lenker, kan 20 synlige lenker hente hver sin analyse på forhånd i produksjon. Det treffer databasen og analysebudsjettet i src/proxy.ts (AD-10). AGENTS.md sier at fanelenkene ikke henter på forhånd. Foreslå samme regel for peer-lenkene, og en test som feiler hvis den fjernes.
+   2. AGENTS.md sier «demo A, B and C (src/demo-companies.ts; C is [demo_company_c] in ingest/config.toml)». Det må stemme med den nye konstanten for C, i samme PR.
+   3. UX-DR19 i epics.md:268 slutter med «all open in v1», som kan leses som at alle fold-outs står åpne. Foreslå en ordlyd som sier det du mener.
+   4. Punkt 5: testen som leser analysis/output/layer-measurement-62100.md, skal feile når vakten fjernes. Si i I/O-matrisen hvilken tekst i rapporten den leser.
+   5. Punkt 8: regn ut kvartilene for demo A for hånd fra gruppens sorterte verdier, etter regelen i docs/key-figures.md (PERCENTILE.INC). Skriv utregningen i specen, ikke bare resultatet.
+
+(d) Regler som gjelder hele veien:
+   - Ingen modellkall.
+   - Rader endres bare gjennom pnpm seed, restore:documents, restore:explanations og explain sine egne skrivinger. Spør meg før noe annet. Når register.explanation har rader før pnpm seed, kjører du pnpm dump:explanations først, slik AGENTS.md steg 3 sier.
+   - Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+   - E2e med én worker og ett prosjekt om gangen, synthetic sist. Stopper chromium på minne, stopp og si fra. Ikke del opp eller hopp over tester.
+   - Commit i logiske steg. Review-rettinger i en egen commit.
+   - Hver rad i I/O-matrisen navngir testen som feiler når koden fjernes. Implementeringsrapporten viser vakten som ble fjernet og testens utdata.
+
+Lag issue-kommentar bare hvis noe i issuet er feil. Stopp ved sjekkpunkt 1 med specutkastet.
+```
+*Changed:* the branch `story/5.8-first-visit` from `23de45e` with its upstream removed; the spec draft with eleven decisions, the hand quartile check for demo A and three questions; a correction comment on #105.
+
+**14:03**: approved, with the answers and a sharper prefetch test.
+```
+Fra meg: Godkjenn og fortsett. Svar på spørsmål 1–3:
+
+1. h2-spørsmålene som du anbefaler, med Verdi som «Hva er det verdt å lukke gapet?».
+2. Punkt 7 som du anbefaler: «‹ {k} utenfor» / «{k} utenfor ›» på en egen linje, forklaringslinjen beholdes, og «Også uten grunnlag: {figurer}» med «Se alle i Nøkkeltall og gap».
+3. Demolenkene som du anbefaler: overskriften «Prøv et eksempel», A til Nøkkeltall og gap, B til Oversikt og C til sin egen side. Beskrivelsen «konsulentselskap» om A skal i specen vise til kilden sin, kommentaren i src/demo-companies.ts («a typical IT consultancy»).
+
+Specen holdes samlet.
+
+Review-sesjonen har lest rettelsen på #105 (2026-12-04 14:00 UTC, stemmer med peers() i v1-analysis.html), MAX_EKSKL = 20 i src/url/analysis-state.ts:47 og prefetch={false} i src/components/analysis/analysis-link.tsx:48 og tab-links.tsx.
+
+Én skjerping: e2e-testen «peer links prefetch nothing» venter et fast sekund og krever null forespørsler. En slik test kan bestå selv med prefetch på. Implementeringsrapporten skal vise testens utdata med prefetch={false} fjernet fra peer-lenken, og testen skal feile der. Feiler den ikke pålitelig, foreslå en vakt som gjør det, før du går videre.
+
+Regler som før: ingen modellkall; rader endres bare gjennom pnpm seed, restore:documents, restore:explanations og explain sine egne skrivinger, og pnpm dump:explanations kjøres før pnpm seed når register.explanation har rader; bare totaler for det merkede settet; e2e med én worker og ett prosjekt om gangen, synthetic sist; commit i logiske steg. Stopp før push og PR.
+```
+*Changed:* the spec (`0395f39`); demo C as its own constant (`ca4fd05`); the front page's examples (`31b6451`); «Sammenlignbare» and the h2 questions (`5a0494f`); peer links and the 20-row table (`51602be`); the whole-band sentence (`1586497`); the margin waterfall open by default (`597904e`); Oversikt's edge counts, «Mangler grunnlag» and the hero card (`b1e2422`); the false-refusal guards (`e1fbef9`); the tab bar at 320 px (`739c2d3`); the docs (`fbaaf96`). The prefetch test was changed to wait for the request and failed 3 of 3 times with the guard removed. The first full chromium run stopped on low memory after 79 passed.
+
+**14:58**: the order of the remaining steps, so e2e runs once.
+```
+Fra meg: ta det i denne rekkefølgen, så kjøres hele e2e bare én gang, på den endelige koden.
+
+Review-sesjonen har lest branchen (ca4fd05..fbaaf96 oppå 0395f39, ingenting pushet) og talt tegnene i nb.json: 0 CR på 1586497 og 420 på b1e2422. Fila er ikke -text. git check-attr gir «text: unspecified», og .gitattributes har ingen regel for den. Rettingen til LF er riktig uansett.
+
+1. Rett nb.json tilbake til LF i en egen commit. Diffen mot 1586497 skal bare vise de nye og endrede nøklene.
+2. Mål høyden på demo Bs Sammenlignbare-fane i 1280 px etter endringen, med samme metode som før-tallet på 12 904 px, og skriv begge i specen.
+3. Review-runde med bmad-code-review på alt fra 0395f39. Triagen legges i specens Review Triage Log, og rettingene i en egen commit. Ta med:
+   - de fire tilleggene utenfor specen som du listet. Hvert skal enten inn i specen som en beslutning med test, eller tas ut;
+   - den delte åpen-tilstanden for «Vis alle»: si om de skjulte telefonkortene endrer noe som måles, som payload per fane eller DOM-størrelse, og om det trengs en endring.
+4. Kjør de raske kontrollene på nytt etter rettingene: check:pins, check:env, lint, typecheck, pnpm test --maxWorkers=2, build og check:routes.
+5. Stopp der og si fra, så jeg kan lukke programmer eller starte maskinen på nytt før e2e. Deretter kjører du --project=chromium, --project=db-down og --project=synthetic --no-deps, én worker og ett prosjekt om gangen, og så steg 7.
+
+Regler som før: ingen modellkall; rader endres bare gjennom pnpm seed, restore:documents, restore:explanations og explain sine egne skrivinger; bare totaler for det merkede settet; ikke del opp eller hopp over tester. Stopp før push og PR.
+```
+*Changed:* `nb.json` back to LF (`c4ed05b`); demo B's Sammenlignbare tab measured at 1 663 px against 12 904 px; review pass 1 with 24 findings, fixed in `fa2b8d5` and `78b0c93`, triaged in `7f2bb10`; the fast checks passed.
+
+**15:56**: e2e, step 7, the guards and the docs.
+```
+Fra meg: maskinen er klar, og Docker er oppe. Review-sesjonen har lest branchen: c4ed05b, fa2b8d5, 78b0c93 og 7f2bb10 ligger oppå fbaaf96, nb.json har 0 CR, sprint-status har 5.8 i review, og arbeidstreet er rent.
+
+1. Sjekk at databasen svarer (pnpm db:start om nødvendig) og at .next er bygget fra HEAD. Bygg på nytt hvis du er i tvil.
+2. Kjør e2e med én worker og ett prosjekt om gangen: --project=chromium, så --project=db-down, så --project=synthetic --no-deps. Rapporter antall bestått, feilet og hoppet over for hvert. Stopper chromium på minne igjen, stopp og si fra. Ikke del opp eller hopp over tester.
+3. Steg 7 slik AGENTS.md sier: pnpm restore:explanations (rapporter antall satt inn og hoppet over, og md5 per gruppe mot dumpen), pnpm explain --plan --all (unchanged, failed_unchanged, withheld_by_checks og antall å sende), og pnpm restore:documents til slutt.
+4. Vis at de fire nye vaktene feiler med vakten fjernet: prefetch på forsiden, åpen-tilstanden på desktop, lenkehøyden på telefon og kantetikettene. Ta med testens utdata for hver. Sett koden tilbake etterpå, bygg .next på nytt fra HEAD og kjør check:routes, og vis at arbeidstreet er rent.
+5. Sesjonsfila i docs/ai-sessions/, AI-loggen med en test for hver påstand og «Planning documents:»-linjen. Stopp før push og PR.
+
+Regler som før: ingen modellkall; rader endres bare gjennom pnpm seed, restore:documents, restore:explanations og explain sine egne skrivinger; bare totaler for det merkede settet.
+```
+*Changed:* the first full chromium run on `7f2bb10` had 3 failures in the exclusion-cap tests, which now open «Vis alle» first (`528fbeb`); the rerun was stopped on low memory.
+
+**18:10**: the BMAD session's own report, pasted back.
+```
+Ikke kjørt ennå: db-down, synthetic --no-deps, steg 7 (restore:explanations, explain --plan --all, restore:documents),
+  demonstrasjonen av at de fire nye vaktene feiler når de fjernes, og sesjonsfila med AI-loggen.
+
+  Arbeidstreet er rent, og ingenting er pushet. Ingen modellkall er gjort, og ingen rader er endret i denne delen.
+
+  Kjøringene stoppes bare når minnet er kritisk lavt mens økten står i ro. Det kan derfor hjelpe å lukke flere programmer. Du
+  kan også starte Claude Code med CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1 i miljøet, så stoppes ikke bakgrunnskommandoer
+  automatisk. Den variabelen må settes før Claude Code startes; det har ingen effekt å sette den fra en kommando i økten. Si
+  fra når maskinen er klar, så starter jeg chromium på nytt fra begynnelsen og fortsetter med resten.
+```
+*Changed:* no change.
+
+**18:11**: build `.next` and wait for Meinich's e2e run.
+```
+Fra meg: maskinen er klar. Sjekk at databasen svarer (pnpm db:start om nødvendig), og bygg .next fra HEAD med pnpm build og pnpm check:routes. Ikke start e2e. Jeg kjører de tre prosjektene selv i en egen terminal og limer inn sammendraget. Vent på det før du går videre.
+```
+*Changed:* `.next` built from `528fbeb`, `check:routes` passed, the database answering.
+
+**2026-12-05 09:05**: the e2e results, and on to step 7.
+```
+Fra meg: e2e er kjørt på .next bygget fra 528fbeb, én worker, ett prosjekt om gangen, i fanen "e2e 5.8" i Terminal-panelet (Meinichs terminal, ikke en bakgrunnskommando):
+- pnpm test:e2e --project=chromium: 227 passed (17.9m), 0 failed, 0 skipped. De nye 5.8-testene er med: peers.spec.ts «each peer's name opens its own analysis», «peer links prefetch nothing», «the funnel says the group is the whole band», «the table shows 20 rows, then all in order»; search.spec.ts «the front page links demo A, B and C with what each shows», «the front page's demo links prefetch nothing»; shell.spec.ts «the tab bar with Sammenlignbare does not scroll at 375 px».
+- pnpm test:e2e --project=db-down: 7 passed (1.1m).
+- pnpm test:e2e --project=synthetic --no-deps: 44 passed (2.9m).
+Review-sesjonen sjekket etterpå med psql som postgres: 4 573 rader i register.explanation, 1 595 i register.document og 0 selskaper med navn som begynner på SYNTETISK. git status er rent.
+
+Gå videre med steg 7, demonstrasjonen av de fire vaktene (bygg .next på nytt fra HEAD og kjør check:routes etterpå, og vis at arbeidstreet er rent), sesjonsfila, AI-loggen med en test for hver påstand og «Planning documents:»-linjen. Stopp før push og PR.
+
+Til demonstrasjonen: e2e-vaktene trenger en server bygget uten vakten. Kjør bare den ene testen med --project=chromium -g "<testnavn>", ikke hele prosjektet. Stopper en kjøring på minne, si fra, så kjører Meinich den i terminalen sin.
+```
+*Changed:* step 7 (38 rows restored, 4 573 skipped as identical; the plan would send 0; the document rows back); each new guard shown failing, the open-state test only with both its guards removed (`38940cc`); the session file, the AI log and the guard table in the spec (`353818e`); the session log.
+
+**09:20**: the log number, and push and open the PR.
+```
+Fra meg: review-sesjonen har sjekket 38940cc, 353818e og 90ebe57 mot branchen, og telt med psql: explanation (f, explained) 4 541, (f, failed) 32, (t, explained) 36, (t, failed) 2; document 2 785, document_column 5 556, fingerprint 2 537. Ingen lagt til linje utenfor seed/ har et orgnr fra analysis/labelled-set/document-run.json.
+
+1. Loggnummeret: lokal main har allerede .logs/christian-meinich/931-2026-12-04-14-31-52-story-5-5b-review.md og 930-2026-12-04-14-52-49-story-5-8-planlegging.md (git ls-tree main .logs/christian-meinich/), som ikke er på origin. Gi sesjonsloggen nummer 929 med git mv, og endre 90ebe57 med --amend (den er ikke pushet og holder bare loggfila). Rett lenker til fila hvis noe peker på den.
+2. Push branchen og opprett PR-en mot main:
+   - Closes #105, FR-ene (FR-61, FR-62, FR-15, FR-16, FR-17, FR-27, FR-30), hvordan det er testet (hurtigsjekkene, test:db, test:ingest, de tre e2e-prosjektene med tallene over, og tabellen over vaktene), lenke til docs/ai-sessions/2026-12-04-story-5-8-first-visit.md, «Planning documents:»-linjen og hva review pass 1 fant og rettet i AI-generert kode.
+   - Si fra med PR-nummeret og CI-runnen. Ikke merge.
+```
+*Changed:* the session log renumbered 929 (`264ee35`); the branch pushed and PR #107 opened. The BMAD session did not list `test:db` or `test:ingest` as run, and the PR says CI runs both.
+
+**09:27**: the session file links the PR and credits each finding.
+```
+Fra meg: review-sesjonen har lest PR #107 (gh pr view 107) og commiten 264ee35 (bare 929-loggfila). Oppdater docs/ai-sessions/2026-12-04-story-5-8-first-visit.md i én docs-commit, og push den:
+- lenke til PR #107 og CI-run 47503890221;
+- review-rettingene og de avviste funnene, som i PR-teksten;
+- kreditering av hvert funn. Dette kom fra review-sesjonen:
+  - i planleggingen: demo C finnes ikke i src/demo-companies.ts; rekkefølgen er omsetning synkende (PRD §5); FR-73 hører ikke til punkt 1; e2e-testen for fanelinja på 375 px;
+  - i byggingen: prefetch på peer-lenkene (AD-10); AGENTS.md-setningen om demo C; den tvetydige ordlyden i UX-DR19; at prefetch-testen må vises feilende med vakten fjernet;
+  - loggnummeret 931 → 929;
+  - at e2e ble kjørt i Meinichs terminal i stedet for som bakgrunnskommando.
+- Én feil i review-sesjonens egen prompt: den ba om å liste test:db og test:ingest som kjørt. BMAD-sesjonen påpekte at de ikke var kjørt i sin helhet lokalt, og PR-en sier at CI kjører dem.
+Si fra når den er pushet og hva CI sier. Ikke merge.
+```
+*Changed:* `5271b53`.
+
+**09:53**: the review's findings.
+```
+Fra meg: review-sesjonen har postet reviewen på PR #107 (review 6202153895, 9 linjekommentarer, mot 5271b53; CI 47504423893 grønn). Gjør rettingene i én review-fix-commit og docs i en egen, og push:
+
+1. e2e/peers.spec.ts:401 og :292: premisset «Demo A and B are not in the labelled set, so their peers' names may be printed» er feil. Grunnene i seed/allow-list.json gir 101 av A sine bånd 0-peers og 68 av B sine i settet (bare totaler). Min beslutning: et peer-navn i en testfeil bryter ikke blindingen, fordi blindingen gjelder fingeravtrykksresultater (Story 5.5b, beslutning 4) og v1 viser verken fingeravtrykk eller klassifisering i peer-lista. Skriv det i begge kommentarene, med henvisning til beslutningen. Testene endres ikke. Linje 308 beholder sin regel, for de testene gjelder subjekter der trakten slik den er bygget ville flagget eller snevret inn.
+2. Det utsatte punktet om søkefeltets demolenker: rett det i denne PR-en. I src/components/search-field.tsx:489 skal lenkene ha prefetch={false} og gå rett til Oversikt (serialize med fane 'oversikt'), slik peer-lenkene gjør. Legg til en e2e-test for tilstanden uten treff etter mønster av forsidens prefetch-test, vis at den feiler med vakten fjernet (bare den testen, -g), og marker punktet i deferred-work.md som løst med commit-hash.
+3. Sesjonsfila: rett CI-lenken til 47504423893 (grønn på 5271b53) og legg til reviewen med funnene, kreditert review-sesjonen. Legg reviewens funn i spec-ens Review Triage Log.
+4. Demolenkene på forsiden (24 px) endres ikke. Før det inn som avvist i triage-loggen, med begrunnelsen at minstekravet i DESIGN.md er oppfylt.
+
+Kjør lint, typecheck og pnpm test, bygg .next og kjør de e2e-testene som er berørt. Si fra hvis noe skal kjøres i terminalen min. Ikke merge.
+```
+*Changed:* both comments on the blinding premise carry Meinich's decision, and the search's demo links go straight to Oversikt with `prefetch={false}` and a test that failed with the guard removed (`988b84a`); the review in the spec's triage log, rows 27–36, and the session file (`a9bebca`).
+
+### Prompts to the review session
+
+- `okei, også må vi kanskje fikse isssue?` (2026-12-04 13:32) and, queued, `det nye som er lagt inn før 5.6=` (2026-12-04 13:32): the review session read issue #105 and its two comments, checked that `epics.md` had no story for it, and drafted the 13:34 prompt.
+- The BMAD session's proposal (2026-12-04 13:45): the review session found that demo C is not in `src/demo-companies.ts`, that the peer list is sorted by revenue descending (`src/engine/peers.ts:420`), and that FR-73 is «Running locally», and drafted the 13:48 prompt with Meinich's answers to A–C.
+- The report of the four planning commits (2026-12-04 13:54): the review session checked them on `origin/main` and the new title of #105, and drafted the 13:55 prompt, raising prefetch on the peer links (AD-10), AGENTS.md's sentence on demo C and UX-DR19's wording.
+- The spec at checkpoint 1 (2026-12-04 14:00): the review session checked the correction comment on #105, `MAX_EKSKL` and the tab links' `prefetch={false}`, and drafted the 14:03 prompt, asking for the prefetch test to be shown failing.
+- The report that e2e stopped on low memory, with the CRLF finding (2026-12-04 14:57): the review session counted the CR in `nb.json` on both commits, found that the file is not `-text`, and drafted the 14:58 prompt.
+- The report of steps 1–4 (2026-12-04 15:56): the review session checked the four commits, `nb.json` and the sprint status, and drafted the 15:56 prompt.
+- The report that e2e had stopped again (2026-12-04 18:11): the review session read the free memory and the largest processes, advised against the environment variable the report suggested, and drafted the 18:11 prompt, with e2e run in Meinich's own terminal.
+- The report that the machine was ready (2026-12-04 18:34, pasted again 2026-12-04 22:16): the review session checked HEAD, the build time of `.next` and the row counts, and ran the three e2e projects one at a time in a Terminal panel tab.
+- `sjekk` (2026-12-05 08:59): the review session read the tab (chromium 227 passed, db-down 7, synthetic 44), counted the rows after the run, and drafted the 09:05 prompt.
+- The report of step 7, the guards and the docs (2026-12-05 09:19): the review session checked the three commits, counted the rows by (sample, status) and the document tables, scanned the diff for labelled-set orgnrs, found that the session log's number 931 was taken on local `main`, and drafted the 09:20 prompt.
+- The report of PR #107 (2026-12-05 09:26): the review session read the PR's body and CI, agreed that its own prompt had been wrong about `test:db` and `test:ingest`, and drafted the 09:27 prompt.
+- The report of `5271b53` (2026-12-05 09:31): the review session checked both CI runs and advised folding the CI link into the review's fix commit.
+- `lag review-utkast` (2026-12-05 09:32): the review session read the diff and drafted nine line comments: the blinding premise in `e2e/peers.spec.ts`, the deferred entry with no owning story and the front page's 24 px links, and six checks with no change asked.
+- `post review` (2026-12-05 09:50): the review session posted it on `5271b53` and drafted the 09:53 prompt, with 68 for demo B where 72 is right.
+- The report of `988b84a` and `a9bebca` (2026-12-05 10:02): the review session recounted 72 for demo B and checked the fixes.
+- `ci er grønn` (2026-12-05 10:24): the review session checked CI on `a9bebca` and that the PR could be merged.
+- `merget` (2026-12-05 10:26): the review session reset `main`, deleted the branch, set the spec and the story to `done`, added the session file's Merge section (`d90c947`), and wrote this section.
+
+### Result
+
+Issue #105's points became Story 5.8 and were built before Story 5.6 in one PR. The front page links demo A, B and C under «Prøv et eksempel»; the tab is «Sammenlignbare» and each panel's heading asks its question; peer names link to their own Oversikt with no prefetch; the desktop table shows 20 rows before «Vis alle»; one sentence says the group is the whole band; the margin waterfall is open on Nøkkeltall og gap; Oversikt's edge counts read «utenfor» and «Mangler grunnlag» names the other figures. Demo B's Sammenlignbare tab went from 12 904 px to 1 663 px. E2e was run in Meinich's own terminal after two runs stopped on low memory. The review moved the search's demo links into the story and recorded that a peer's name in a test failure does not break the blinding (Story 5.5b, decision 4). PR #107 was merged on 2026-12-05 as `131e28c` and closed #105.
+
+### Checks before merging
+
+- CI green on `5271b53` (run 47504423893, 19 min 8 s) and on `a9bebca` (run 47507260371, 19 min 2 s).
+- E2e on `528fbeb`: chromium 227 passed, db-down 7, synthetic 44.
+- The review session's review with nine line comments, two asking for a change before merge, fixed in `988b84a`: https://github.com/IBE160-2026/G97-meinich/pull/107#pullrequestreview-6202153895.
+
 ---
 
 ## Going forward

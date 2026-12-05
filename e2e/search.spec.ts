@@ -246,8 +246,9 @@ test.describe('submit', () => {
     await expect(status(page)).toHaveText(
       'Peerless har ikke data for dette organisasjonsnummeret ennå. Foreløpig dekker vi dataprogrammeringstjenester (62.100).',
     );
-    await expect(searchForm(page).getByRole('link', { name: DEMO_A.navn })).toHaveAttribute('href', `/analyse/${DEMO_A.orgnr}`);
-    await expect(searchForm(page).getByRole('link', { name: DEMO_B.navn })).toHaveAttribute('href', `/analyse/${DEMO_B.orgnr}`);
+    // Straight to Oversikt, not the bare path, which redirects (review of PR #107).
+    await expect(searchForm(page).getByRole('link', { name: DEMO_A.navn })).toHaveAttribute('href', `/analyse/${DEMO_A.orgnr}/oversikt`);
+    await expect(searchForm(page).getByRole('link', { name: DEMO_B.navn })).toHaveAttribute('href', `/analyse/${DEMO_B.orgnr}/oversikt`);
     // C is the front page's example only, never the search's (decision 4).
     await expect(searchForm(page).getByRole('link')).toHaveCount(2);
     await expect(page).toHaveURL('/');
@@ -262,6 +263,36 @@ test.describe('submit', () => {
     );
     await expect(searchForm(page).getByRole('link', { name: DEMO_A.navn })).toBeVisible();
     await expect(page.getByRole('option')).toHaveCount(0);
+  });
+
+  // Review of PR #107: the search's own demo links, shown with no match,
+  // prefetch nothing either, in view or hovered, as the front page's examples
+  // do (AD-10). Waits a bounded time for the prefetch request itself.
+  test("the search's demo links prefetch nothing", async ({ page }) => {
+    const demos = new Set([DEMO_A.orgnr, DEMO_B.orgnr]);
+    const isDemoRequest = (url: string) => {
+      const orgnr = /^\/analyse\/(\d{9})/.exec(new URL(url).pathname)?.[1];
+      return orgnr !== undefined && demos.has(orgnr);
+    };
+    const requested: string[] = [];
+    page.on('request', (request) => {
+      if (isDemoRequest(request.url())) requested.push(request.url());
+    });
+    await page.goto('/');
+    await combobox(page).fill('zzqxjvw');
+    await submit(page).click();
+    const links = searchForm(page).getByRole('link');
+    await expect(links).toHaveCount(2);
+    for (const index of [0, 1]) {
+      await links.nth(index).scrollIntoViewIfNeeded();
+      await links.nth(index).hover();
+    }
+    const prefetched = await page.waitForRequest((request) => isDemoRequest(request.url()), { timeout: 3_000 }).then(
+      (request) => request.url(),
+      () => null,
+    );
+    expect(prefetched).toBeNull();
+    expect(requested).toEqual([]);
   });
 
   test('an empty field shows the empty message and makes no request', async ({ page }) => {

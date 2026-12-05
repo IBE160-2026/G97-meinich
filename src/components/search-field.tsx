@@ -484,9 +484,18 @@ export function SearchField({ variant, coverage, initialValue = '', initialError
         ) : null}
       </div>
       {showDemoLinks ? (
+        // The demo companies are covered, so each link goes straight to
+        // Oversikt, not through the bare path's redirect, and prefetches
+        // nothing: either would be a request against the analysis budget
+        // (AD-10), as for the front page's examples and the peer links.
         <p className="m-0 mt-1 flex flex-wrap gap-x-4 text-[14px]">
           {DEMO_COMPANIES.map((company) => (
-            <Link key={company.orgnr} href={analysisHref(company.orgnr)} className="inline-flex min-h-6 items-center">
+            <Link
+              key={company.orgnr}
+              href={serialize({ ...defaultState(company.orgnr), fane: 'oversikt' })}
+              prefetch={false}
+              className="inline-flex min-h-6 items-center"
+            >
               {company.navn}
             </Link>
           ))}

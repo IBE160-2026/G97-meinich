@@ -289,7 +289,12 @@ test.describe('the Peers tab shows why (Story 2.7)', () => {
     await expectNoModelMarks(page, A.orgnr ?? '');
   });
 
-  // Demo A is not in the labelled set: row by row, names and reasons may be compared.
+  // Demo A is not in the labelled set, but many of its peers are (101 of its
+  // 430 band-0 peers, by seed/allow-list.json's reasons). A peer's name in a
+  // test failure does not break the blinding, which covers fingerprint
+  // results (Story 5.5b, decision 4, Meinich), and v1's peer list shows no
+  // fingerprint or classification (Meinich, review of PR #107). So row by
+  // row, names and reasons may be compared.
   test("demo A: each row's figures and reason match the engine on the seed", async ({ page }) => {
     const rows = expectedRows(A.orgnr ?? '', 0);
     expect(rows.length).toBeGreaterThan(0);
@@ -398,8 +403,12 @@ test.describe('the Peers tab shows why (Story 2.7)', () => {
 
 // Story 5.8: each peer's name links to its own analysis, never prefetched,
 // and the desktop table shows the first DESKTOP_ROWS and every excluded row
-// until "Vis alle {n}". Demo A and B are not in the labelled set, so their
-// peers' names may be printed.
+// until "Vis alle {n}". Many of demo A's and B's peers are in the labelled
+// set (101 and 72 of their band-0 peers, by seed/allow-list.json's
+// reasons), but a peer's name in a test failure does not break the
+// blinding, which covers fingerprint results (Story 5.5b, decision 4,
+// Meinich), and v1's peer list shows no fingerprint or classification
+// (Meinich, review of PR #107). So their names may be printed.
 test.describe('the first visit: peer links and the shorter list (Story 5.8)', () => {
   const B = DEMO_COMPANIES[1];
   const tableRows = (page: Page) => page.getByRole('region', { name: nb['peers.regionLabel'] }).locator('tbody tr');

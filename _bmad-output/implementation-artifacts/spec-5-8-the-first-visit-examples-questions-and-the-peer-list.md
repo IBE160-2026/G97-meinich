@@ -204,3 +204,15 @@ Each new e2e guard removed once, `.next` built without it, and only that test ru
 | the edge labels' wording, back to «‹ {k}» / «{k} ›» (`nb.json`) | `e2e/oversikt.spec.ts` "edge labels say what they count" | failed: the page showed «‹ 15» and «15 ›» where «‹ 15 utenfor» and «15 utenfor ›» were expected |
 
 After each run the code was put back with `git checkout`, and after the last `.next` was built again from HEAD (`528fbeb`), `pnpm check:routes` passed (7 app entries, no server action) and `git status` was clean.
+
+### Review of PR #107 (2026-12-05, GitHub review 6202153895 on `5271b53`; drafted by the review session, posted by Meinich; decisions by Meinich)
+
+| # | Finding | Found by | Verdict | Disposition |
+|---|---|---|---|---|
+| 27 | `e2e/peers.spec.ts` (the Story 5.8 describe, and the same premise in Story 2.7's demo A row test) said demo A's and B's peers may be named because A and B are not in the labelled set. Many of their peers are: 101 of A's 430 and 72 of B's 290 band-0 peers, by `seed/allow-list.json`'s reasons (the review said 68 for B; the BMAD session counted 72 over the three reason forms that name B at band 0). A guard run's failure had printed one such name | review session | medium | Fixed in `988b84a`, comments only, by Meinich's decision: a peer's name in a test failure does not break the blinding, which covers fingerprint results (Story 5.5b, decision 4), and v1's peer list shows no fingerprint or classification. The tests are unchanged; the mixed-basis and flagged-subject tests keep their rule that a failure prints no name |
+| 28 | Row 14's deferred entry named no story that owns it (AGENTS.md: deferred v1 work needs an owning story or an open question) | review session | medium | Fixed in this PR by Meinich's decision (`988b84a`): the search's demo links go to Oversikt with `prefetch={false}`; `e2e/search.spec.ts` "the search's demo links prefetch nothing" failed with the guard removed (four `_rsc` requests); `deferred-work.md` marks the entry resolved |
+| 29 | The front page's demo links are 24 px tall on the phone, while the peer links were raised to 44 px | review session | low | Rejected by Meinich: DESIGN.md's minimum (24 px) is met, as for the footer link and «Slik fungerer Peerless» |
+| 30 | The session file linked CI run 47503890221, cancelled by the next push | review session | low | Fixed: it links run 47504423893, green on `5271b53` |
+| 31–36 | Checked with no change asked: demo B's «underskudd» line against 2025's `register.key_figures` (the database test pins driftsresultat, not årsresultat); the whole-band sentence and its test; the peer href to `/oversikt`; the table's CSS hiding and its two guards (row 26); `openOnRestore` set only at index 20 or later; `DEMO_COMPANY_C` against `ingest/config.toml` and the seed | review session | — | No change |
+
+After `988b84a`: lint, typecheck and `pnpm test --maxWorkers=2` (124 files, 2 855 tests) passed; `.next` built from it, `check:routes` passed; `e2e/search.spec.ts` 32 passed and `e2e/peers.spec.ts` 28 passed (`--project=chromium`, one worker).

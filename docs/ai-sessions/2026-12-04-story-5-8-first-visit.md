@@ -3,7 +3,7 @@
 **Date:** 2026-12-04 – 2026-12-05
 **Tool:** Claude Code (Opus 5.5). The BMAD session planned and built the story with `bmad-build`, an implementation subagent and a four-layer `bmad-code-review` in subagents (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor). A separate review session read the branch and checked each state before Meinich's next prompt.
 **Story / issue:** #105, Story 5.8 (FR-61, FR-62, FR-15, FR-16, FR-17, FR-27, FR-30)
-**Result:** branch `story/5.8-first-visit` from `origin/main` at `23de45e`, commits `0395f39`..`264ee35`; PR [#107](https://github.com/IBE160-2026/G97-meinich/pull/107), CI run [47503890221](https://github.com/IBE160-2026/G97-meinich/actions/runs/47503890221). Planning on `main`: `ec54562`, `f091dfc`, `ea08793`, `23de45e`. Spec `_bmad-output/implementation-artifacts/spec-5-8-the-first-visit-examples-questions-and-the-peer-list.md`
+**Result:** branch `story/5.8-first-visit` from `origin/main` at `23de45e`, commits `0395f39`..`988b84a` and the docs after it; PR [#107](https://github.com/IBE160-2026/G97-meinich/pull/107), CI run [47504423893](https://github.com/IBE160-2026/G97-meinich/actions/runs/47504423893), green on `5271b53` (run 47503890221 on `264ee35` was cancelled by the next push). Planning on `main`: `ec54562`, `f091dfc`, `ea08793`, `23de45e`. Spec `_bmad-output/implementation-artifacts/spec-5-8-the-first-visit-examples-questions-and-the-peer-list.md`
 
 ## Goal
 
@@ -59,10 +59,19 @@ Meinich pasted every «Fra meg:» prompt; the review session wrote several of th
   - `pnpm explain --plan --all`: unchanged 4 541, failed_unchanged 32, withheld_by_checks none, would send 0.
   - `pnpm restore:documents`: 2 785 documents, 5 556 columns, 2 537 fingerprints.
   - Each guard was removed once with its test failing; the outputs are in the spec's triage log.
+  - CI run 47504423893 on `5271b53`: green in 19 min, including the database tests and the step-1 tests.
+- **The PR review** (2026-12-05, GitHub review 6202153895 on `5271b53`, nine line comments). The review session drafted it and Meinich posted it. Every finding is the review session's; the decisions are Meinich's. Triage in the spec, rows 27–36:
+  - **The blinding premise in `e2e/peers.spec.ts`.** Two comments said demo A's and B's peers may be named because A and B are not in the labelled set. Many of their peers are in it: 101 of A's and 72 of B's band-0 peers. The review said 68 for B; the BMAD session recounted 72 over the three reason forms in `seed/allow-list.json` that name B at band 0. Meinich decided that a peer's name in a test failure does not break the blinding, which covers fingerprint results (Story 5.5b, decision 4), and v1's peer list shows no fingerprint or classification. Both comments now say that; the tests are unchanged (`988b84a`).
+  - **The deferred search demo links had no owning story.** Meinich decided to fix them in this PR. They now go straight to Oversikt with `prefetch={false}`. The new test «the search's demo links prefetch nothing» failed with the guard removed (four `_rsc` requests), and the entry in `deferred-work.md` is marked resolved (`988b84a`). AGENTS.md follows in the same commit.
+  - **The front page's demo links are 24 px tall on the phone.** Rejected by Meinich: DESIGN.md's minimum is met.
+  - **The session file linked the cancelled CI run.** Fixed here.
+  - **Six checks with no change asked:** demo B's «underskudd» line, the whole-band sentence, the peer href, the table's two guards, `openOnRestore` and demo C.
+  - **After the fix:** lint, typecheck and 2 855 unit tests passed. `.next` was built from `988b84a` and check:routes passed. `e2e/search.spec.ts` 32 passed and `e2e/peers.spec.ts` 28 passed.
 
 ## Links
 
-- PR [#107](https://github.com/IBE160-2026/G97-meinich/pull/107), CI run [47503890221](https://github.com/IBE160-2026/G97-meinich/actions/runs/47503890221)
+- PR [#107](https://github.com/IBE160-2026/G97-meinich/pull/107), CI run [47504423893](https://github.com/IBE160-2026/G97-meinich/actions/runs/47504423893) (green on `5271b53`)
+- The PR review, [6202153895](https://github.com/IBE160-2026/G97-meinich/pull/107#pullrequestreview-6202153895)
 
 - AI-log entry "2026-12-04 — Story 5.8: the first visit, peer links against the analysis budget, and a test with two guards"
 - Spec: Decisions, I/O matrix, Design Notes (the quartile check), Implementation Notes, Spec Change Log (a)–(g), Review Triage Log rows 1–26

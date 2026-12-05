@@ -3,7 +3,7 @@
 **Date:** 2026-12-04 – 2026-12-05
 **Tool:** Claude Code (Opus 5.5). The BMAD session planned and built the story with `bmad-build`, an implementation subagent and a four-layer `bmad-code-review` in subagents (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor). A separate review session read the branch and checked each state before Meinich's next prompt.
 **Story / issue:** #105, Story 5.8 (FR-61, FR-62, FR-15, FR-16, FR-17, FR-27, FR-30)
-**Result:** branch `story/5.8-first-visit` from `origin/main` at `23de45e`, commits `0395f39`..`38940cc`; PR not yet opened. Planning on `main`: `ec54562`, `f091dfc`, `ea08793`, `23de45e`. Spec `_bmad-output/implementation-artifacts/spec-5-8-the-first-visit-examples-questions-and-the-peer-list.md`
+**Result:** branch `story/5.8-first-visit` from `origin/main` at `23de45e`, commits `0395f39`..`264ee35`; PR [#107](https://github.com/IBE160-2026/G97-meinich/pull/107), CI run [47503890221](https://github.com/IBE160-2026/G97-meinich/actions/runs/47503890221). Planning on `main`: `ec54562`, `f091dfc`, `ea08793`, `23de45e`. Spec `_bmad-output/implementation-artifacts/spec-5-8-the-first-visit-examples-questions-and-the-peer-list.md`
 
 ## Goal
 
@@ -13,11 +13,24 @@ Turn issue #105, found by running a fresh clone as a first-time visitor, into a 
 
 Meinich pasted every «Fra meg:» prompt; the review session wrote several of them. They go into `docs/ai-prompts.md` when that section is added.
 
-- **Planning (2026-12-04):** make issue #105 a story with no code, no model call and no row change. Then three corrections from the review session: demo C gets its own constant, not a place in `DEMO_COMPANIES`; the peer list stays sorted by revenue; FR-73 is not listed. Commit on `main` in steps, retitle #105, push.
-- **The build:** start from `origin/main` at `23de45e`, not local `main`, and stop at checkpoint 1. Rules: no model call; rows change only through `pnpm seed`, the two restores and the batch steps' own writes; totals only for the labelled set; e2e one worker, one project at a time; every I/O row names the test that fails without its code.
+- **Planning (2026-12-04):** make issue #105 a story with no code, no model call and no row change. Then four points from the review session (13:48 UTC):
+  - demo C is not in `src/demo-companies.ts`, so it gets its own constant, held to `ingest/config.toml` and the seed;
+  - the peer list stays sorted by revenue, descending, and ranks nothing on a benchmarked measure (PRD §5);
+  - FR-73 does not belong to the front page point;
+  - the tab bar with «Sammenlignbare» must not scroll at 375 px, tested in e2e.
+  Then: commit on `main` in steps, retitle #105, push.
+- **The build:** start from `origin/main` at `23de45e`, not local `main`, and stop at checkpoint 1. The review session added four points (13:55 and 14:03 UTC):
+  - the peer links must not prefetch, since each prefetch reads the database against the analysis budget (AD-10), with a test that fails when it is removed;
+  - AGENTS.md's sentence on demo C must match the new constant, in the same PR;
+  - UX-DR19's «all open in v1» could be read as every fold-out open, so it needed a clear wording;
+  - the prefetch test must be shown failing with its guard removed.
+  The build's rules: no model call; rows change only through `pnpm seed`, the two restores and the batch steps' own writes; totals only for the labelled set; e2e one worker, one project at a time; every I/O row names the test that fails without its code.
 - **Checkpoint 1 («Godkjenn og fortsett»):** Verdi's question «Hva er det verdt å lukke gapet?»; the edge labels «‹ {k} utenfor» and «{k} utenfor ›» on their own line, with the legend kept; «Også uten grunnlag: {figurer}» and «Se alle i Nøkkeltall og gap»; the front page heading «Prøv et eksempel», with A → Nøkkeltall og gap, B → Oversikt and C → its own page; the spec kept whole; the prefetch test shown failing with `prefetch={false}` removed.
 - **After the build:** fix `nb.json`'s line endings, measure demo B's height, run the review with four additions beyond the spec and the shared «Vis alle» state as questions, the fast checks, and stop before e2e so memory could be freed.
-- **2026-12-05:** Meinich ran e2e in their own terminal after two runs in the session were killed on low memory. Then step 7, the four guards shown failing, and these documents; stop before push and PR.
+- **2026-12-05:** e2e ran in Meinich's own terminal instead of as a background command in the session, the review session's proposal after two runs in the session were killed on low memory. Then step 7, the four guards shown failing, and these documents; stop before push and PR.
+- **2026-12-05, push and PR:**
+  - The review session found that 931 was already taken on local `main` (930 and 931 are not on `origin`). The session log was renamed 931 → 929 with `git mv` and the log commit amended (`264ee35`).
+  - The review session's prompt asked for `test:db` and `test:ingest` to be listed as run. That was wrong: the BMAD session pointed out that neither had been run in full locally on this branch, only `test/db/demo-companies.test.ts` on its own. The PR says so and that CI runs both.
 
 ## What came back, and what was done with it
 
@@ -26,22 +39,21 @@ Meinich pasted every «Fra meg:» prompt; the review session wrote several of th
   - `nb.json` was committed with CRLF in `b1e2422`, so every line showed as changed. Fixed in `c4ed05b`.
   - The first full chromium run had 3 failures. The Story 2.10 exclusion-cap tests pressed row 21, which is now behind «Vis alle». Fixed in `528fbeb` by opening it first, as a visitor would.
   - The guard demonstration found that the open-state test passed with the provider's state removed. Either of two guards keeps it green, and the comment claimed only one. Corrected in `38940cc` (spec triage rows 25 and 26).
-- **Review pass 1:** 24 findings, triaged in the spec's Review Triage Log and credited per layer.
-  - Fixed in `fa2b8d5` and `78b0c93`:
-    - the prefetch tests;
-    - the open-state test;
-    - peer links straight to Oversikt instead of the redirecting bare path (Blind Hunter; AD-10's budget);
-    - 44 px phone targets (Blind Hunter);
-    - the edge-label test reading the layout;
-    - `list-limits.ts`;
-    - the four additions recorded as decisions with tests.
+- **Review pass 1** (`bmad-code-review`, four layers in subagents): 24 findings, triaged in the spec's Review Triage Log and credited per layer.
+  - Fixed in `fa2b8d5` (code and tests) and `78b0c93` (docs):
+    - **Peer links went to the bare path** (Blind Hunter). `/analyse/{orgnr}` redirects a covered company to Oversikt, so each click cost two requests against the analysis budget (AD-10). They now link to `/analyse/{orgnr}/oversikt`.
+    - **Peer name links were 24 px tall on the phone** (Blind Hunter), below the 44 px target. Now `min-h-11 md:min-h-6`, and the e2e test checks the height.
+    - **No test held the front page's `prefetch={false}` or the desktop open state** (Verification Gap, Acceptance Auditor). Tests added.
+    - **The edge-label test hard-coded the edge columns' x** (Blind Hunter). It now reads the layout from `src/analysis/beeswarm.ts`.
+    - **Four additions beyond the spec** (Acceptance Auditor): restore opens «Vis alle», the line-through on the link, no prefetch on the front page, and the search tests scoped to the search form. Each is now a recorded decision with a test (spec Change Log (a)–(d)).
+    - **Smaller fixes** (Blind Hunter, Acceptance Auditor): `DESKTOP_ROWS` moved into `list-limits.ts`; a database test for demo B's front-page line; demo B's height and decision 10's evidence recorded in the spec.
   - Rejected:
-    - «rows past 20 unreachable without JavaScript» (all four layers): the panel is a streamed Suspense segment, so no row ever showed without JavaScript;
-    - seven low findings, each with its reason.
+    - **«Rows past 20 unreachable without JavaScript»** (all four layers). The panel is a streamed Suspense segment, so no row ever rendered without JavaScript, before or after this story. The implementation agent showed it with a curl of the built page.
+    - **Seven low findings** (Blind Hunter, Edge Case Hunter, Acceptance Auditor), each with its reason in the triage log (rows 15–18, 20, 21, 24).
   - Deferred: the search field's own demo links (pre-existing since Story 1.6b), in `deferred-work.md`.
-  - Meinich asked whether the shared «Vis alle» state changes anything measured. The payload per tab and the initial HTML are unchanged, so it stays.
+  - Meinich asked whether the shared «Vis alle» state changes anything measured (Acceptance Auditor, row 13). The payload per tab and the initial HTML are unchanged, so it stays.
 - **Verification (2026-12-04 – 2026-12-05):**
-  - Fast checks passed: pins, env, lint, typecheck, and 2 855 unit tests in 124 files. So did build and check:routes.
+  - Fast checks passed: pins, env, lint, typecheck, and 2 855 unit tests in 124 files. So did build and check:routes. `pnpm test:db` and `pnpm test:ingest` were not run in full locally; CI runs both on PR #107.
   - E2e by Meinich on `.next` from `528fbeb`: chromium 227 passed, 0 failed, 0 skipped; db-down 7 passed; synthetic 44 passed.
   - `pnpm restore:explanations`: 38 inserted and 4 573 skipped as identical. The md5 per group equals the dump's manifest (`20261204T081007Z`): full run explained 4 541, `2ddd7225…`; failed 32, `1f3b9f38…`; sample explained 36, `72d15b4e…`; sample failed 2, `b8607a20…`; total 4 611, `484f81d4…`.
   - `pnpm explain --plan --all`: unchanged 4 541, failed_unchanged 32, withheld_by_checks none, would send 0.
@@ -49,6 +61,8 @@ Meinich pasted every «Fra meg:» prompt; the review session wrote several of th
   - Each guard was removed once with its test failing; the outputs are in the spec's triage log.
 
 ## Links
+
+- PR [#107](https://github.com/IBE160-2026/G97-meinich/pull/107), CI run [47503890221](https://github.com/IBE160-2026/G97-meinich/actions/runs/47503890221)
 
 - AI-log entry "2026-12-04 — Story 5.8: the first visit, peer links against the analysis budget, and a test with two guards"
 - Spec: Decisions, I/O matrix, Design Notes (the quartile check), Implementation Notes, Spec Change Log (a)–(g), Review Triage Log rows 1–26

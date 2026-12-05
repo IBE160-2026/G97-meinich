@@ -68,6 +68,13 @@ Meinich pasted every «Fra meg:» prompt; the review session wrote several of th
   - **Six checks with no change asked:** demo B's «underskudd» line, the whole-band sentence, the peer href, the table's two guards, `openOnRestore` and demo C.
   - **After the fix:** lint, typecheck and 2 855 unit tests passed. `.next` was built from `988b84a` and check:routes passed. `e2e/search.spec.ts` 32 passed and `e2e/peers.spec.ts` 28 passed.
 
+## Merge
+
+- **CI:** green on `5271b53` (run 47504423893, 19 min 8 s) and on the final head `a9bebca` (run 47507260371, 19 min 2 s), with the database tests and the step-1 tests. Run 47503890221 on `264ee35` was cancelled by the next push.
+- **Review:** the review session drafted it and Meinich posted it on `5271b53`, with nine line comments: https://github.com/IBE160-2026/G97-meinich/pull/107#pullrequestreview-6202153895. Two asked for a change before merge, the blinding premise in `e2e/peers.spec.ts` and the deferred search demo links with no owning story; both were fixed in `988b84a`, with the triage in the spec (rows 27–36, `a9bebca`). The review's count for demo B (68) was wrong; the BMAD session recounted 72.
+- **Merged:** PR #107 by Meinich, 2026-12-05 10:26:14 UTC, as `131e28c`. Issue #105 is closed.
+- `deferred-work.md`: the one entry from this story is resolved in `988b84a`; no other entry names Story 5.8.
+
 ## Links
 
 - PR [#107](https://github.com/IBE160-2026/G97-meinich/pull/107), CI run [47504423893](https://github.com/IBE160-2026/G97-meinich/actions/runs/47504423893) (green on `5271b53`)

@@ -2,7 +2,7 @@
 title: 'Story 5.8: The first visit — examples, questions and the peer list'
 type: 'feature'
 created: '2026-12-04'
-status: 'in-review'
+status: 'done'
 baseline_commit: '23de45e76ae1eebd0a679c733f3e143f399e8098'
 route: 'dispatch'
 review_loop_iteration: 0

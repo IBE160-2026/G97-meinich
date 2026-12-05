@@ -1,12 +1,14 @@
 // Demo companies A and B (src/demo-companies.ts, Story 5.4) exist in the
 // loaded seed under the stated names, with a SELSKAP filing in NOK for 2025
 // from which all three API key figures are computable, and their groups lie
-// inside the allow-list. Read as reader; read-only.
+// inside the allow-list; demo company C (Story 5.8) is step 1's
+// [demo_company_c], stored with an uncovered primary code. Read as reader;
+// read-only.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DEMO_COMPANIES } from '../../src/demo-companies.ts';
+import { DEMO_COMPANIES, DEMO_COMPANY_C } from '../../src/demo-companies.ts';
 import { isValidOrgnr } from '../../src/engine/orgnr.ts';
 import { ALLOW_LIST_FILE, parseAllowList } from '../../scripts/seed-format.ts';
 import { root, setting } from './db-env.ts';
@@ -36,6 +38,42 @@ describe.each(DEMO_COMPANIES.map((company) => [company.navn, company] as const))
        where f.orgnr = ${company.orgnr}::char(9) and f.regnskapstype = 'SELSKAP'
          and f.valuta = 'NOK' and f.filing_year = 2025`;
     expect(rows).toEqual([{ ok: true }]);
+  });
+});
+
+// Story 5.8, decision 9 (review pass 1): the front page says of B «Et
+// selskap med underskudd», so B's 2025 SELSKAP filing has a negative
+// driftsresultat. A's «nær medianen» was checked by hand in the spec's Design
+// Notes (3,4 % against a median of 3,1 %, from the 434 peers of band 0).
+describe('the front page line on demo B', () => {
+  it('demo B has a negative 2025 driftsresultat', async () => {
+    const [, b] = DEMO_COMPANIES;
+    const rows = await reader<{ negative: boolean }[]>`
+      select k.driftsresultat_ore < 0 as negative
+        from register.filing f join register.key_figures k using (brreg_id)
+       where f.orgnr = ${b.orgnr}::char(9) and f.regnskapstype = 'SELSKAP' and f.filing_year = 2025`;
+    expect(rows).toEqual([{ negative: true }]);
+  });
+});
+
+// Story 5.8, decision 4: demo company C, linked from the front page, is the
+// [demo_company_c] that step 1 reads from ingest/config.toml, and the loaded
+// seed stores it under that name with a primary code Peerless does not cover.
+describe('demo company C', () => {
+  it('demo company C matches ingest/config.toml and the seed', async () => {
+    const config = readFileSync(path.join(root, 'ingest', 'config.toml'), 'utf8');
+    const section = /\[demo_company_c\]([^[]*)/.exec(config)?.[1];
+    if (section === undefined) throw new Error('ingest/config.toml has no [demo_company_c] section');
+    const orgnr = /^orgnr\s*=\s*"([^"]*)"/m.exec(section)?.[1];
+    const navn = /^navn\s*=\s*"([^"]*)"/m.exec(section)?.[1];
+    expect({ orgnr, navn }).toEqual({ orgnr: DEMO_COMPANY_C.orgnr, navn: DEMO_COMPANY_C.navn });
+    expect(isValidOrgnr(DEMO_COMPANY_C.orgnr)).toBe(true);
+    expect(DEMO_COMPANIES.map((company) => company.orgnr)).not.toContain(DEMO_COMPANY_C.orgnr);
+    const rows = await reader<{ navn: string; has_code: boolean; covered: boolean }[]>`
+      select c.navn, c.naeringskode1 is not null as has_code,
+             exists (select 1 from register.covered_industry ci where ci.code = c.naeringskode1) as covered
+        from register.company c where c.orgnr = ${DEMO_COMPANY_C.orgnr}::char(9)`;
+    expect(rows).toEqual([{ navn: DEMO_COMPANY_C.navn, has_code: true, covered: false }]);
   });
 });
 

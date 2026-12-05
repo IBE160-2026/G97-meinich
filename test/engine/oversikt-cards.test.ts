@@ -375,7 +375,9 @@ describe('Mangler grunnlag', () => {
       value: '50,0 %',
       topNote: false,
       lines: ['For få sammenlignbare (7 av 10)'],
-      more: 'og 4 til',
+      // Story 5.8: the others by name, in the table's order, and the link to the table.
+      more: `Også uten grunnlag: ${nb['fig.omsArsverk']}, ${nb['fig.lonnArsverk']}, ${nb['fig.lgd']} og ${nb['fig.ek']}`,
+      seeAll: 'Se alle i Nøkkeltall og gap',
     });
   });
 
@@ -388,7 +390,8 @@ describe('Mangler grunnlag', () => {
       value: nb['analysis.figures.notReadInV1'],
       topNote: false,
       lines: [nb['analysis.figures.notReadInV1.notes']],
-      more: 'og 1 til',
+      more: `Også uten grunnlag: ${nb['fig.lonnArsverk']}`,
+      seeAll: 'Se alle i Nøkkeltall og gap',
     });
   });
 
@@ -400,7 +403,7 @@ describe('Mangler grunnlag', () => {
     const ebitda = rows.find((row) => row.key === 'ebitda');
     if (ebitda === undefined) throw new Error('no ebitda row');
     const all = rows.map((row) => (row.key === 'omsArsverk' || row.key === 'lonnArsverk' ? { ...row, comparison: ebitda.comparison } : row));
-    expect(missingBasisCard(all)).toEqual({ kind: 'empty', text: nb['oversikt.missing.none'], detail: null, more: null });
+    expect(missingBasisCard(all)).toEqual({ kind: 'empty', text: nb['oversikt.missing.none'], detail: null, more: null, seeAll: null });
   });
 });
 

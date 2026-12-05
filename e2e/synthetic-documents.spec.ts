@@ -219,7 +219,7 @@ test('excluding one peer puts the document rows below the floor', async ({ page 
   await action.click();
   await expect.poll(() => new URL(page.url()).search).toBe(`?ekskl=${peer.orgnr}`);
   await page.getByRole('link', { name: nb['tabs.nokkeltall'] }).click();
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(nb['tabs.nokkeltall']);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(nb['analysis.question.nokkeltall']);
   for (const [key] of ROWS) {
     await expect(cell(page, key, 'merged'), key).toHaveText('For få sammenlignbare (9 av 10)');
     await expect(desktopRow(page, key).locator('th'), key).toContainText('9 sammenlignbare brukt');
@@ -678,6 +678,9 @@ test('Se forklaring av marginen opens the waterfall', async ({ page }) => {
     await page.goto(`${base}/nokkeltall`);
     await expect(rendered(page)).toBeVisible();
     const button = waterfallButton(page, layout);
+    // Open on load since Story 5.8: closed first, so the link has something to open.
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await button.click();
     await expect(button).toHaveAttribute('aria-expanded', 'false');
     const before = page.url();
     const link =
@@ -703,7 +706,7 @@ test('the waterfall against the engine', async ({ page }) => {
   expect(display.startKroner + steps.reduce((total, step) => total + step.kroner, 0n)).toBe(display.endKroner);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${base}/nokkeltall`);
-  await waterfallButton(page, 'desktop').click();
+  await expect(waterfallButton(page, 'desktop')).toHaveAttribute('aria-expanded', 'true');
   const body = await waterfallBody(page, 'desktop');
   await expect(body.getByTestId('waterfall-tag')).toHaveText(
     `Mot peer-gruppen samlet: ${formatPercent(expectedWaterfall.aggregateMargin.toString())}, ikke beste fjerdedel`,
@@ -746,7 +749,7 @@ test('forced colours keep the bars apart', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${base}/nokkeltall`);
-  await waterfallButton(page, 'desktop').click();
+  await expect(waterfallButton(page, 'desktop')).toHaveAttribute('aria-expanded', 'true');
   const bars = (await waterfallBody(page, 'desktop')).locator('path.wf-bar');
   await expect(bars).toHaveCount(6);
   await expect(async () => {
@@ -794,7 +797,7 @@ test('excluding one peer leaves no waterfall', async ({ page }) => {
   expect(outside.length + 1).toBeLessThanOrEqual(MAX_EKSKL);
   // One synthetic peer excluded: P is 9. With peers outside the demo data making up the 10, N1 (decision 3).
   await page.goto(`${base}/nokkeltall?ekskl=${peer.orgnr}`);
-  await waterfallButton(page, 'desktop').click();
+  await expect(waterfallButton(page, 'desktop')).toHaveAttribute('aria-expanded', 'true');
   const body = await waterfallBody(page, 'desktop');
   const tooFew = 'Ingen forklaring av marginen: bare 9 sammenlignbare har et avstemt årsregnskap for 2025 med alle kostnadslinjene (av 10 som trengs).';
   await expect(body.getByTestId('waterfall-absent')).toHaveText(nb['waterfall.notLoaded']);
@@ -804,7 +807,7 @@ test('excluding one peer leaves no waterfall', async ({ page }) => {
   // Those excluded too: 9 with all their lines, none outside the demo data, the too-few words with n.
   const ekskl = [peer.orgnr, ...outside].sort().join(',');
   await page.goto(`${base}/nokkeltall?ekskl=${ekskl}`);
-  await waterfallButton(page, 'desktop').click();
+  await expect(waterfallButton(page, 'desktop')).toHaveAttribute('aria-expanded', 'true');
   await expect((await waterfallBody(page, 'desktop')).getByTestId('waterfall-absent')).toHaveText(tooFew);
   await expect(page.locator('[data-provenance-trigger^="kf-d-wf-prov-"], [data-provenance-trigger^="kf-p-wf-prov-"]')).toHaveCount(0);
 });
@@ -813,7 +816,7 @@ for (const width of [375, 320]) {
   test(`phone: the waterfall as rows (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${base}/nokkeltall`);
-    await waterfallButton(page, 'phone').click();
+    await expect(waterfallButton(page, 'phone')).toHaveAttribute('aria-expanded', 'true');
     const body = await waterfallBody(page, 'phone');
     const rows = body.locator('[data-wf-row]');
     await expect(rows).toHaveCount(6);
@@ -855,7 +858,7 @@ const wfDrill = (scope: Locator, layout: 'd' | 'p', key: string) => scope.locato
 
 /** Opens the waterfall fold-out and its "Vis tallene" in one layout, and waits for the table. */
 async function openNumbers(page: Page, layout: 'desktop' | 'phone'): Promise<Locator> {
-  await waterfallButton(page, layout).click();
+  await expect(waterfallButton(page, layout)).toHaveAttribute('aria-expanded', 'true');
   const body = await waterfallBody(page, layout);
   await expect(body).toBeVisible();
   await body.getByRole('button', { name: nb['chart.showNumbers'] }).click();

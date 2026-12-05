@@ -259,7 +259,8 @@ export function Oversikt({
         kicker={t('oversikt.missing.kicker')}
         view={cards.missing}
         valueSize="figure"
-        more={cards.missing.more === null ? null : { text: cards.missing.more, target: { fane: 'nokkeltall' } }}
+        others={cards.missing.more}
+        more={cards.missing.seeAll === null ? null : { text: cards.missing.seeAll, target: { fane: 'nokkeltall' } }}
       />
       <ExplanationCard view={explanation} />
     </div>

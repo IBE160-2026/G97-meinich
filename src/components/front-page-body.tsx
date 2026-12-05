@@ -1,18 +1,35 @@
 // The front page's content (FR-61; EXPERIENCE.md "Forside"): one headline,
-// one sentence on what Peerless covers, the hero search, "Slik fungerer det"
-// in three numbered steps and the link to "Slik fungerer Peerless".
+// one sentence on what Peerless covers, the hero search, the three demo
+// companies under it with one line each on what they show (Story 5.8),
+// "Slik fungerer det" in three numbered steps and the link to "Slik fungerer
+// Peerless".
 //
 // Rendered by `/` and, for an analysis URL whose orgnr is invalid, by the
 // analysis not-found page with the input and its message in the field
 // (Story 1.6b). No hooks and no server import, so it renders on either side.
 import Link from 'next/link';
 import { SearchField, type ValidationId } from '@/components/search-field';
+import { DEMO_COMPANIES, DEMO_COMPANY_C } from '@/demo-companies';
 import { t } from '@/messages';
+import { defaultState, serialize } from '@/url/analysis-state';
 
 const STEPS = [
   { title: 'front.steps.1.title', body: 'front.steps.1.body' },
   { title: 'front.steps.2.title', body: 'front.steps.2.body' },
   { title: 'front.steps.3.title', body: 'front.steps.3.body' },
+] as const;
+
+const [DEMO_A, DEMO_B] = DEMO_COMPANIES;
+
+// Story 5.8, decision 9: A opens on Nøkkeltall og gap, where the margin
+// waterfall is open by default; B on Oversikt, the gap in kroner; C on its
+// own page, the uncovered state. Every href comes from `serialize`, and no
+// link prefetches: each prefetch would be a database read against the
+// visitor's analysis budget (AD-10), as for the tab links.
+const EXAMPLES = [
+  { company: DEMO_A, href: serialize({ ...defaultState(DEMO_A.orgnr), fane: 'nokkeltall' }), line: 'front.examples.a' },
+  { company: DEMO_B, href: serialize({ ...defaultState(DEMO_B.orgnr), fane: 'oversikt' }), line: 'front.examples.b' },
+  { company: DEMO_COMPANY_C, href: serialize(defaultState(DEMO_COMPANY_C.orgnr)), line: 'front.examples.c' },
 ] as const;
 
 export interface FrontPageBodyProps {
@@ -43,6 +60,21 @@ export function FrontPageBody({ lead, coverage, initialValue, initialError }: Fr
           <div className="mx-auto max-w-[620px]">
             <SearchField variant="hero" coverage={coverage} initialValue={initialValue} initialError={initialError} />
           </div>
+          <section aria-labelledby="eksempler" className="mx-auto mt-8 max-w-[620px] text-left md:mt-10">
+            <h2 id="eksempler" className="m-0 mb-3 text-lg">
+              {t('front.examples.title')}
+            </h2>
+            <ul className="m-0 grid list-none gap-3 p-0" data-testid="front-examples">
+              {EXAMPLES.map((example) => (
+                <li key={example.company.orgnr}>
+                  <Link href={example.href} prefetch={false} className="inline-flex min-h-6 items-center font-semibold">
+                    {example.company.navn}
+                  </Link>
+                  <p className="m-0 text-[15px] text-slate">{t(example.line)}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       </section>
       <section

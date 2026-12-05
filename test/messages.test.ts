@@ -237,7 +237,8 @@ describe('Story 3.4 copy', () => {
     ['oversikt.capital.none', 'Ingen kapitalgap: ingen av kapitalnøkkeltallene ligger under beste fjerdedel.'],
     ['oversikt.strength.none', 'Ingen nøkkeltall ligger på eller over beste fjerdedel.'],
     ['oversikt.missing.none', 'Alle nøkkeltall har grunnlag for sammenligning.'],
-    ['oversikt.missing.more', 'og {n} til'],
+    ['oversikt.missing.more', 'Også uten grunnlag: {figurer}'],
+    ['oversikt.missing.seeAll', 'Se alle i {fane}'],
     ['oversikt.beeswarm.seeAll', 'Se alle {n}'],
     ['oversikt.beeswarm.selected', '(valgt selskap)'],
     // C1, C2, K2
@@ -258,8 +259,8 @@ describe('Story 3.4 copy', () => {
     ['oversikt.beeswarm.nearest', 'Nærmeste i driftsmargin'],
     ['oversikt.beeswarm.caption', 'Driftsmargin for sammenlignbare selskaper'],
     ['oversikt.beeswarm.revenue', 'Omsetning {v}'],
-    ['oversikt.beeswarm.edgeLow', '‹ {k}'],
-    ['oversikt.beeswarm.edgeHigh', '{k} ›'],
+    ['oversikt.beeswarm.edgeLow', '‹ {k} utenfor'],
+    ['oversikt.beeswarm.edgeHigh', '{k} utenfor ›'],
     ['oversikt.beeswarm.edgeLegend', 'Prikkene ved kantene ligger utenfor skalaen.'],
   ] as const)('%s', (id, text) => {
     expect(nb[id]).toBe(text);

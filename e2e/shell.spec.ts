@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { noSidewaysScroll } from './seed.ts';
+import { A, noSidewaysScroll, tabs } from './seed.ts';
 import nb from '../src/messages/nb.json' with { type: 'json' };
 
 /** The lines `locator` wraps to, polled until the layout settles. */
@@ -53,4 +53,34 @@ test('the header link stays on one line on desktop', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
   await expectLineCount(page.getByTestId('header-how')).toBe(1);
+});
+
+// Story 5.8, decision 1: the tab is «Sammenlignbare», longer than «Peers».
+// At 375 px the four labels may wrap, but neither the tab bar nor the body
+// scrolls sideways, on any tab; no label is marked as English any more. The
+// labels fit on one line at 375 px, so 320 px, the reflow floor, is checked
+// too: there they must wrap.
+test('the tab bar with Sammenlignbare does not scroll at 375 px', async ({ page }) => {
+  for (const [width, fane] of [
+    [375, 'oversikt'],
+    [375, 'peers'],
+    [375, 'nokkeltall'],
+    [375, 'verdi'],
+    [320, 'peers'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/analyse/${A.orgnr}/${fane}`);
+    const bar = tabs(page);
+    await expect(bar.getByRole('link')).toHaveText([nb['tabs.oversikt'], 'Sammenlignbare', nb['tabs.nokkeltall'], nb['tabs.verdi']]);
+    await expect(bar.locator('[lang]')).toHaveCount(0);
+    await expect
+      .poll(() =>
+        bar.evaluate((nav) => {
+          const list = nav.querySelector('ul');
+          return list !== null && nav.scrollWidth <= nav.clientWidth && list.scrollWidth <= list.clientWidth;
+        }),
+      )
+      .toBe(true);
+    await noSidewaysScroll(page);
+  }
 });

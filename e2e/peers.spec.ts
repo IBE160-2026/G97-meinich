@@ -9,7 +9,8 @@ import { formatCount, formatMillions } from '../src/engine/format.ts';
 import type { PeerDisplayRow } from '../src/analysis/peer-rows.ts';
 import { businessType } from '../src/engine/fingerprint.ts';
 import { matchBasis } from '../src/engine/peers.ts';
-import { PHONE_CARDS } from '../src/components/analysis/phone-cards.ts';
+import { DESKTOP_ROWS, PHONE_CARDS } from '../src/components/analysis/list-limits.ts';
+import { DEMO_COMPANIES } from '../src/demo-companies.ts';
 import {
   A,
   ABSENT,
@@ -288,7 +289,12 @@ test.describe('the Peers tab shows why (Story 2.7)', () => {
     await expectNoModelMarks(page, A.orgnr ?? '');
   });
 
-  // Demo A is not in the labelled set: row by row, names and reasons may be compared.
+  // Demo A is not in the labelled set, but many of its peers are (101 of its
+  // 430 band-0 peers, by seed/allow-list.json's reasons). A peer's name in a
+  // test failure does not break the blinding, which covers fingerprint
+  // results (Story 5.5b, decision 4, Meinich), and v1's peer list shows no
+  // fingerprint or classification (Meinich, review of PR #107). So row by
+  // row, names and reasons may be compared.
   test("demo A: each row's figures and reason match the engine on the seed", async ({ page }) => {
     const rows = expectedRows(A.orgnr ?? '', 0);
     expect(rows.length).toBeGreaterThan(0);
@@ -393,4 +399,107 @@ test.describe('the Peers tab shows why (Story 2.7)', () => {
       await noSidewaysScroll(page);
     });
   }
+});
+
+// Story 5.8: each peer's name links to its own analysis, never prefetched,
+// and the desktop table shows the first DESKTOP_ROWS and every excluded row
+// until "Vis alle {n}". Many of demo A's and B's peers are in the labelled
+// set (101 and 72 of their band-0 peers, by seed/allow-list.json's
+// reasons), but a peer's name in a test failure does not break the
+// blinding, which covers fingerprint results (Story 5.5b, decision 4,
+// Meinich), and v1's peer list shows no fingerprint or classification
+// (Meinich, review of PR #107). So their names may be printed.
+test.describe('the first visit: peer links and the shorter list (Story 5.8)', () => {
+  const B = DEMO_COMPANIES[1];
+  const tableRows = (page: Page) => page.getByRole('region', { name: nb['peers.regionLabel'] }).locator('tbody tr');
+  const nameLinks = (page: Page) => tableRows(page).locator('td:first-child a');
+
+  test("each peer's name opens its own analysis", async ({ page }) => {
+    const rows = expectedRows(A.orgnr ?? '', 0);
+    expect(rows.length).toBeGreaterThan(DESKTOP_ROWS);
+    // An excluded peer's name links too: the 30th, past the first rows.
+    const excluded = rows[29];
+    if (excluded === undefined) throw new Error('demo A has fewer than 30 peers');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/analyse/${A.orgnr}/peers?ekskl=${excluded.orgnr}`);
+    await expect(nameLinks(page)).toHaveCount(rows.length);
+    await expect.poll(() => nameLinks(page).evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual(rows.map((row) => `/analyse/${row.orgnr}/oversikt`));
+    const excludedLink = tableRows(page).and(page.locator('[data-excluded="true"]')).locator('td:first-child a');
+    await expect(excludedLink).toHaveText(excluded.navn);
+    await expect(excludedLink).toHaveAttribute('href', `/analyse/${excluded.orgnr}/oversikt`);
+
+    // On the phone, every card's name links the same way.
+    await page.setViewportSize({ width: 375, height: 800 });
+    const cardLinks = page.getByTestId('peer-cards').locator('[data-testid="peer-card"]:visible p a');
+    await expect(cardLinks).toHaveCount(PHONE_CARDS);
+    await expect.poll(() => cardLinks.evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual(rows.slice(0, PHONE_CARDS).map((row) => `/analyse/${row.orgnr}/oversikt`));
+    // A phone target: the name link is at least 44 px tall, as the row action is.
+    await expect.poll(() => cardLinks.first().evaluate((a) => a.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+
+    // One link opens one company: its own analysis, in its default state.
+    const first = rows[0];
+    if (first === undefined) throw new Error('demo A has no peers');
+    await cardLinks.first().click();
+    await page.waitForURL(`**/analyse/${first.orgnr}/oversikt`);
+    await companyShown(page, first.navn);
+  });
+
+  // AD-10: a prefetch is a database read against the visitor's analysis
+  // budget, so no peer link prefetches, in view or hovered. Waits a bounded
+  // time for the prefetch request itself, so a link that prefetches fails.
+  test('peer links prefetch nothing', async ({ page }) => {
+    const peers = new Set(expectedGroup(A.orgnr ?? '', 0).map((peer) => peer.orgnr));
+    const isPeerRequest = (url: string) => {
+      const orgnr = /^\/analyse\/(\d{9})/.exec(new URL(url).pathname)?.[1];
+      return orgnr !== undefined && peers.has(orgnr);
+    };
+    const requested: string[] = [];
+    page.on('request', (request) => {
+      if (isPeerRequest(request.url())) requested.push(request.url());
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/analyse/${A.orgnr}/peers`);
+    await expect(nameLinks(page).first()).toBeVisible();
+    await nameLinks(page).nth(DESKTOP_ROWS - 1).scrollIntoViewIfNeeded();
+    await nameLinks(page).first().scrollIntoViewIfNeeded();
+    await nameLinks(page).first().hover();
+    const prefetched = await page.waitForRequest((request) => isPeerRequest(request.url()), { timeout: 3_000 }).then(
+      (request) => request.url(),
+      () => null,
+    );
+    expect(prefetched).toBeNull();
+    expect(requested).toEqual([]);
+  });
+
+  // V1_FUNNEL reads neither signal, so the group is the whole band; the
+  // sentence says why, after the unchanged note, with no figure.
+  test('the funnel says the group is the whole band', async ({ page }) => {
+    await page.goto(`/analyse/${A.orgnr}/peers`);
+    await expect(page.getByTestId('funnel-not-applied')).toHaveText(nb['peers.funnel.notApplied']);
+    await expect(page.getByTestId('funnel-whole-band')).toHaveText(nb['peers.funnel.wholeBand']);
+    await expect(page.getByTestId('funnel-not-applied').locator('xpath=following-sibling::p[1]')).toHaveAttribute(
+      'data-testid',
+      'funnel-whole-band',
+    );
+  });
+
+  test('the table shows 20 rows, then all in order', async ({ page }) => {
+    const rows = expectedRows(B.orgnr, 0);
+    expect(rows.length).toBeGreaterThan(DESKTOP_ROWS);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(`/analyse/${B.orgnr}/peers`);
+    const visible = tableRows(page).filter({ visible: true });
+    await expect(visible).toHaveCount(DESKTOP_ROWS);
+    await expect(visible.locator('td:first-child')).toHaveText(rows.slice(0, DESKTOP_ROWS).map((row) => row.navn));
+    // The count, the funnel and the aggregates still use the whole group.
+    await expect(page.getByTestId('peer-count')).toHaveText(nb['peers.count'].replace('{n}', formatCount(rows.length)));
+    const more = page.getByRole('button', { name: nb['peers.showAll'].replace('{n}', formatCount(rows.length)) });
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await more.click();
+    await expect(visible).toHaveCount(rows.length);
+    await expect(visible.locator('td:first-child')).toHaveText(rows.map((row) => row.navn));
+    await expect(page.locator(':focus')).toHaveText(rows[DESKTOP_ROWS]?.navn ?? '');
+    await expect(page.locator(':focus')).toHaveAttribute('href', `/analyse/${rows[DESKTOP_ROWS]?.orgnr}/oversikt`);
+    await expect(more).toHaveCount(0);
+  });
 });

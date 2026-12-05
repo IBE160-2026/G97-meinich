@@ -9,7 +9,7 @@
 import type { Page, Route } from '@playwright/test';
 import nb from '../src/messages/nb.json' with { type: 'json' };
 import { bandFactors } from '../src/analysis/size-band.ts';
-import { PHONE_CARDS } from '../src/components/analysis/phone-cards.ts';
+import { DESKTOP_ROWS, PHONE_CARDS } from '../src/components/analysis/list-limits.ts';
 import { PANEL_HEADING_ID } from '../src/analysis/view.ts';
 import { BUDGETS } from '../src/rate-limit/budgets.ts';
 import { expect, test } from './fixtures.ts';
@@ -243,15 +243,15 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await action(page, next).click();
     await expect(page.getByTestId('too-small-block')).toContainText(fill('peers.tooSmall', { n: formatCount(9) }));
     await expect(headerCount(page)).toHaveText(fill('analysis.peerCount', { n: formatCount(9) }));
-    await page.getByRole('link', { name: nb['tabs.nokkeltall'] }).click();
+    await page.getByRole('link', { name: nb['tabs.nokkeltall'], exact: true }).click();
     await expect(page.getByText(belowFloor).first()).toBeVisible();
 
-    await page.getByRole('link', { name: nb['tabs.peers'] }).click();
+    await page.getByRole('link', { name: nb['tabs.peers'], exact: true }).click();
     await action(page, next).click();
     await expect(page.getByTestId('too-small-block')).toHaveCount(0);
     await expect(peerCount(page)).toHaveText(count(10));
-    await page.getByRole('link', { name: nb['tabs.nokkeltall'] }).click();
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(nb['tabs.nokkeltall']);
+    await page.getByRole('link', { name: nb['tabs.nokkeltall'], exact: true }).click();
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(nb['analysis.question.nokkeltall']);
     await expect(page.getByText(belowFloor)).toHaveCount(0);
   });
 
@@ -286,6 +286,29 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     }
   });
 
+  // Story 5.8: the desktop table shows the first DESKTOP_ROWS and every
+  // excluded row; an excluded peer past them keeps its row in place, with
+  // "Ta med igjen" in reach, and restoring it opens "Vis alle" so the row and
+  // the focus on its button stay.
+  test('an excluded peer past row 20 stays shown', async ({ page }) => {
+    const peer = group0[49];
+    if (peer === undefined) throw new Error('demo A has fewer than 50 peers');
+    await open(page, `${PEERS}?ekskl=${peer.orgnr}`);
+    const visible = desktopRows(page).filter({ visible: true });
+    await expect(visible).toHaveCount(DESKTOP_ROWS + 1);
+    await expect(visible.nth(DESKTOP_ROWS)).toHaveAttribute('data-excluded', 'true');
+    await expect(visible.nth(DESKTOP_ROWS).locator('td').first()).toHaveText(`${peer.navn} ${nb['peers.excluded']}`);
+    await expect(visible.nth(DESKTOP_ROWS - 1).locator('td').first()).toHaveText(group0[DESKTOP_ROWS - 1]?.navn ?? '');
+    const restore = action(page, peer.orgnr);
+    await expect(restore).toHaveAccessibleName(fill('peers.action.restoreName', { navn: peer.navn }));
+    await restore.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => shown(page)).toBe(PEERS);
+    await expect(action(page, peer.orgnr)).toHaveAccessibleName(fill('peers.action.excludeName', { navn: peer.navn }));
+    await expect(action(page, peer.orgnr)).toBeFocused();
+    await expect(visible).toHaveCount(group0.length);
+  });
+
   test('"Vis alle" at 375 px stays open across an exclusion and closes when the band changes', async ({ page }) => {
     await open(page, PEERS, 375);
     const cards = page.getByTestId('peer-cards').locator('[data-testid="peer-card"]:visible');
@@ -305,6 +328,35 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await page.locator('[data-band-step="1"]').click();
     await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${revealed?.orgnr ?? ''}&band=1`);
     await expect(cards).toHaveCount(PHONE_CARDS);
+    await expect(page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group1.length) }) })).toBeVisible();
+  });
+
+  // Story 5.8 (review pass 1): the desktop table's «Vis alle» stays open
+  // across an exclusion and closes at a new band. Two guards hold that, the
+  // provider's `showAllBand` and PeerList's `key={band}`, and this test fails
+  // only with both removed. The provider's own share, a restore opening the
+  // table, is held by "an excluded peer past row 20 stays shown".
+  test('"Vis alle" at 1280 px stays open across an exclusion and closes when the band changes', async ({ page }) => {
+    await open(page, PEERS);
+    const rows = desktopRows(page).filter({ visible: true });
+    await expect(rows).toHaveCount(DESKTOP_ROWS);
+    await page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group0.length) }) }).click();
+    await expect(rows).toHaveCount(group0.length);
+    const revealed = group0[DESKTOP_ROWS + 5];
+    if (revealed === undefined) throw new Error('demo A has too few peers');
+    await action(page, revealed.orgnr).click();
+    await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${revealed.orgnr}`);
+    await expect(status(page)).toHaveText(fill('peers.announce.excluded', { navn: revealed.navn, m: formatCount(group0.length - 1) }));
+    await expect(rows).toHaveCount(group0.length);
+    await expect(action(page, revealed.orgnr)).toBeFocused();
+    await noSidewaysScroll(page);
+
+    await page.locator('[data-band-step="1"]').click();
+    await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${revealed.orgnr}&band=1`);
+    // Closed again: the first rows and the excluded one wherever it falls.
+    const at = group1.findIndex((peer) => peer.orgnr === revealed.orgnr);
+    expect(at).toBeGreaterThanOrEqual(0);
+    await expect(rows).toHaveCount(DESKTOP_ROWS + (at >= DESKTOP_ROWS ? 1 : 0));
     await expect(page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group1.length) }) })).toBeVisible();
   });
 
@@ -377,13 +429,13 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
 
     // Another page clears the alert: a tab change.
     await page.unrouteAll();
-    await page.getByRole('link', { name: nb['tabs.nokkeltall'] }).click();
+    await page.getByRole('link', { name: nb['tabs.nokkeltall'], exact: true }).click();
     await expect.poll(() => shown(page)).toBe(`/analyse/${A.orgnr ?? ''}/nokkeltall`);
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(nb['tabs.nokkeltall']);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(nb['analysis.question.nokkeltall']);
     await expect(page.getByTestId('peer-change-alert')).toHaveText('');
 
     // The next change succeeds.
-    await page.getByRole('link', { name: nb['tabs.peers'] }).click();
+    await page.getByRole('link', { name: nb['tabs.peers'], exact: true }).click();
     await expect(page.getByTestId('size-band')).toBeVisible();
     await action(page, peer).click();
     await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${peer}`);
@@ -433,7 +485,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
       },
     );
     const tab = `/analyse/${A.orgnr ?? ''}/nokkeltall`;
-    await page.getByRole('link', { name: nb['tabs.nokkeltall'] }).click();
+    await page.getByRole('link', { name: nb['tabs.nokkeltall'], exact: true }).click();
     await expect(page.locator('main [role="alert"]')).toHaveText(nb['search.failed']);
     const entries = await historyLength(page);
     // Long enough for a Back the boundary would have sent.
@@ -508,6 +560,14 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     const excludeButtons = (page: Page) =>
       page.locator(`[data-peer-action]:visible[aria-label^="${nb['peers.action.exclude']} "]`);
     const capText = (page: Page) => page.getByTestId('exclusion-cap');
+    /**
+     * Story 5.8: the desktop table shows its first 20 rows and every excluded
+     * one until "Vis alle". These tests exclude the first 19 or 20 peers, so
+     * the peer they press next, group0[20], is row 21: open the table first,
+     * as a visitor would.
+     */
+    const openAll = (page: Page) =>
+      page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group0.length) }) }).click();
     const ekskOf = (page: Page) => new URL(page.url()).searchParams.get('ekskl')?.split(',') ?? [];
     /**
      * Every request a push or a page load would make from now on: an RSC
@@ -533,6 +593,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
       await expect(notice(page)).toHaveText('');
       await expect(capText(page)).toHaveText(nb['peers.exclusionCap']);
       await expect(capText(page)).toHaveText('Du kan ekskludere opptil 20 selskaper. Ta med et selskap igjen for å ekskludere et annet.');
+      await openAll(page);
       // Every visible "Ekskluder" is aria-disabled, and there is one.
       await expect(excludeButtons(page).first()).toBeVisible();
       await expect(page.locator(`[data-peer-action]:visible[aria-label^="${nb['peers.action.exclude']} "]:not([aria-disabled="true"])`)).toHaveCount(0);
@@ -563,6 +624,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
 
     test('with 19 exclusions the buttons are enabled and a press takes the group to 20 and the cap', async ({ page }) => {
       await open(page, capPath(19));
+      await openAll(page);
       await expect(capText(page)).toHaveCount(0);
       await expect(page.locator('[data-peer-action][aria-disabled]')).toHaveCount(0);
       const before = await historyLength(page);
@@ -582,6 +644,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
 
     test('a second exclude pressed while the 20th is in flight is refused', async ({ page }) => {
       await open(page, capPath(19));
+      await openAll(page);
       let release: () => void = () => undefined;
       const held = new Promise<void>((resolve) => {
         release = resolve;

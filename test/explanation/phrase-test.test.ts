@@ -540,6 +540,8 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
   // figure test's known-good templates (no slot required). The hits are listed by hand: a new hit (a false
   // refusal, or new copy) and a hit that disappears both fail. A common word refused here goes to Meinich.
   const EXPECTED_TEXT_HITS: readonly (readonly [string, TextReason, string])[] = [
+    // Story 5.8's copy: the front page's example A, and the funnel's whole-band sentence.
+    ['front.examples.a', 'direction_phrase_outside_slot', 'nær medianen'],
     ['search.orgnrLength', 'recommending_phrase', 'må'],
     ['analysis.notice.median', 'causal_phrase', ', så'],
     ['analysis.figures.reason.lineNotReadSafely', 'note_paraphrase', 'kunne ikke leses sikkert'],
@@ -553,6 +555,7 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['peers.basis.description_only', 'meta_text', 'beskrivelse'],
     ['peers.reason.intangibles.yes', 'rank_word_outside_slot', 'minst'],
     ['peers.funnel.notApplied', 'causal_phrase', ', så'],
+    ['peers.funnel.wholeBand', 'causal_phrase', 'derfor'],
     ['keyFigures.targetNotPositive', 'compares_with_boundary', 'over'],
     ['keyFigures.notInDataset.state', 'note_paraphrase', 'regnskapstallene'],
     ['keyFigures.notInDataset.state', 'note_paraphrase', 'ikke lastet'],

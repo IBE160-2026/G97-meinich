@@ -331,6 +331,8 @@ describe('compound and inflected number words (decision 13)', () => {
   // refusal by the rule, or new copy) and a hit that disappears both fail. Only words themselves in
   // NUMBER_WORDS may stand here (Meinich, 2026-11-28).
   const EXPECTED_HITS = [
+    // Story 5.8: the front page's example C, «tre nøkkeltall, uten sammenligning».
+    ['front.examples.c', 'tre'],
     ['analysis.figures.title', 'tre'],
     ['keyFigures.checkRow', 'tre'],
     ['waterfall.summary', 'fire'],

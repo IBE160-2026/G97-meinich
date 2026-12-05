@@ -275,6 +275,16 @@ export async function companyShown(page: Page, navn: string): Promise<void> {
 export const rendered = (page: Page) => page.locator('main:not([aria-busy="true"])');
 export const tabs = (page: Page) => page.getByRole('navigation', { name: nb['tabs.label'] });
 export const notice = (page: Page) => page.getByTestId('settings-notice');
+/**
+ * The question a tab's panel heading asks (Story 5.8, decision 7), with the
+ * company's name where the question names it, as the page title does.
+ */
+export function panelQuestion(fane: 'oversikt' | 'peers' | 'nokkeltall' | 'verdi', selskap: string): string {
+  return nb[`analysis.question.${fane}`].replace('{selskap}', selskap);
+}
+/** The panel's `h2`, by its question: exact, so no other heading matches. */
+export const panelHeading = (page: Page, fane: Parameters<typeof panelQuestion>[0], selskap: string) =>
+  page.getByRole('heading', { level: 2, name: panelQuestion(fane, selskap), exact: true });
 export const headerSearch = (page: Page) => page.getByRole('banner').getByRole('combobox');
 
 /** The body never scrolls sideways, measured once the layout has settled (retried, Epic 3 retro action 8). */

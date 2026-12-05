@@ -7,7 +7,9 @@
 // A server component: the view arrives as strings only
 // (src/analysis/oversikt-cards.ts, AD-4). Story 3.5: the capital card's top
 // note links to Verdi, and "og {n} til" is an AnalysisLink. Story 3.7: the
-// capital card's amount has its drill-down under it.
+// capital card's amount has its drill-down under it. Story 5.8: "Mangler
+// grunnlag" names the other figures without a basis (`others`) above its
+// link to the table, "Se alle i Nøkkeltall og gap".
 import type { SmallCardView } from '@/analysis/oversikt-cards';
 import type { ProvenanceView } from '@/analysis/provenance';
 import { Provenance } from './provenance';
@@ -24,6 +26,7 @@ export function SmallCard({
   kicker,
   view,
   valueSize = 'amount',
+  others = null,
   more = null,
   provenance = null,
 }: {
@@ -33,7 +36,9 @@ export function SmallCard({
   readonly view: SmallCardView;
   /** `amount`: DESIGN.md `amount-small` (22 px); `figure`: `figure-pair` (18 px), for words in place of a value. */
   readonly valueSize?: 'amount' | 'figure';
-  /** "og {n} til", linking to the table. */
+  /** "Også uten grunnlag: {figurer}", a slate line above the link (Story 5.8). */
+  readonly others?: string | null;
+  /** "Se alle i Nøkkeltall og gap", linking to the table. */
   readonly more?: { readonly text: string; readonly target: AnalysisTarget } | null;
   /** The amount's drill-down (Story 3.7): the capital card's, where it shows an amount. */
   readonly provenance?: { readonly id: string; readonly view: ProvenanceView } | null;
@@ -78,8 +83,13 @@ export function SmallCard({
           {view.detail !== null ? <p className="m-0 mt-1.5 text-[13px] text-slate">{view.detail}</p> : null}
         </>
       )}
+      {others !== null ? (
+        <p className="m-0 mt-3 text-[13px] text-slate" data-card="others">
+          {others}
+        </p>
+      ) : null}
       {more !== null ? (
-        <p className="m-0 mt-3 text-[13px]">
+        <p className={`m-0 text-[13px] ${others !== null ? 'mt-1.5' : 'mt-3'}`}>
           <AnalysisLink target={more.target} className="inline-flex min-h-6 items-center" data-card="more">
             {more.text}
           </AnalysisLink>

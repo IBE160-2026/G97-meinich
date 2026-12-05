@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import nb from '../src/messages/nb.json' with { type: 'json' };
-import { DEMO_COMPANIES } from '../src/demo-companies.ts';
+import { DEMO_COMPANIES, DEMO_COMPANY_C } from '../src/demo-companies.ts';
 import { formatOrgnr } from '../src/engine/format.ts';
 
 // A covered company in the seed, found by name in the typing tests (the
@@ -19,6 +19,10 @@ const combobox = (page: Page) => page.getByRole('combobox', { name: nb['search.l
 const status = (page: Page) => page.locator('main [role="status"]');
 const alert = (page: Page) => page.locator('main [role="alert"]');
 const submit = (page: Page) => page.getByRole('button', { name: nb['search.submit'] });
+// The search's own demo links sit in its form; the front page's examples
+// (Story 5.8) link A and B as well, outside it.
+const searchForm = (page: Page) => page.locator('main form');
+const examples = (page: Page) => page.getByRole('region', { name: nb['front.examples.title'] });
 
 // Every request to /api/sok the page makes.
 function trackSearches(page: Page): string[] {
@@ -47,6 +51,65 @@ test.describe('front page', () => {
     await expect(page.getByRole('banner').getByRole('combobox')).toHaveCount(0);
     await expect(page.getByRole('combobox')).toHaveCount(1);
     await expect(page.getByText(/Kom i gang/i)).toHaveCount(0);
+  });
+
+  test('the front page links demo A, B and C with what each shows', async ({ page }) => {
+    await page.goto('/');
+    await expect(examples(page).getByRole('heading', { level: 2 })).toHaveText(nb['front.examples.title']);
+    const items = examples(page).getByRole('listitem');
+    await expect(items).toHaveCount(3);
+    // A to Nøkkeltall og gap, B to Oversikt, C to its own page: serialize's
+    // paths for those states, written out here as the oracle.
+    const expected = [
+      [DEMO_A, `/analyse/${DEMO_A.orgnr}/nokkeltall`, nb['front.examples.a']],
+      [DEMO_B, `/analyse/${DEMO_B.orgnr}/oversikt`, nb['front.examples.b']],
+      [DEMO_COMPANY_C, `/analyse/${DEMO_COMPANY_C.orgnr}`, nb['front.examples.c']],
+    ] as const;
+    for (const [index, [company, href, line]] of expected.entries()) {
+      const link = items.nth(index).getByRole('link');
+      await expect(link).toHaveText(company.navn);
+      await expect(link).toHaveAttribute('href', href);
+      await expect(items.nth(index)).toContainText(line);
+    }
+    await examples(page).getByRole('link', { name: DEMO_COMPANY_C.navn }).click();
+    await page.waitForURL(`**/analyse/${DEMO_COMPANY_C.orgnr}`);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(DEMO_COMPANY_C.navn);
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      await expect(examples(page).getByRole('link')).toHaveCount(3);
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.body.scrollWidth <= window.innerWidth))
+        .toBe(true);
+    }
+  });
+
+  // AD-10: each prefetch would be a database read against the visitor's
+  // analysis budget on every front-page view, so no demo link prefetches, in
+  // view or hovered. Waits a bounded time for the prefetch request itself.
+  test("the front page's demo links prefetch nothing", async ({ page }) => {
+    const demos = new Set([DEMO_A.orgnr, DEMO_B.orgnr, DEMO_COMPANY_C.orgnr]);
+    const isDemoRequest = (url: string) => {
+      const orgnr = /^\/analyse\/(\d{9})/.exec(new URL(url).pathname)?.[1];
+      return orgnr !== undefined && demos.has(orgnr);
+    };
+    const requested: string[] = [];
+    page.on('request', (request) => {
+      if (isDemoRequest(request.url())) requested.push(request.url());
+    });
+    await page.goto('/');
+    const links = examples(page).getByRole('link');
+    await expect(links).toHaveCount(3);
+    for (const index of [0, 1, 2]) {
+      await links.nth(index).scrollIntoViewIfNeeded();
+      await links.nth(index).hover();
+    }
+    const prefetched = await page.waitForRequest((request) => isDemoRequest(request.url()), { timeout: 3_000 }).then(
+      (request) => request.url(),
+      () => null,
+    );
+    expect(prefetched).toBeNull();
+    expect(requested).toEqual([]);
   });
 
   test('the footer links "Kilder og lisens" to the sources section', async ({ page }) => {
@@ -183,8 +246,11 @@ test.describe('submit', () => {
     await expect(status(page)).toHaveText(
       'Peerless har ikke data for dette organisasjonsnummeret ennå. Foreløpig dekker vi dataprogrammeringstjenester (62.100).',
     );
-    await expect(page.getByRole('link', { name: DEMO_A.navn })).toHaveAttribute('href', `/analyse/${DEMO_A.orgnr}`);
-    await expect(page.getByRole('link', { name: DEMO_B.navn })).toHaveAttribute('href', `/analyse/${DEMO_B.orgnr}`);
+    // Straight to Oversikt, not the bare path, which redirects (review of PR #107).
+    await expect(searchForm(page).getByRole('link', { name: DEMO_A.navn })).toHaveAttribute('href', `/analyse/${DEMO_A.orgnr}/oversikt`);
+    await expect(searchForm(page).getByRole('link', { name: DEMO_B.navn })).toHaveAttribute('href', `/analyse/${DEMO_B.orgnr}/oversikt`);
+    // C is the front page's example only, never the search's (decision 4).
+    await expect(searchForm(page).getByRole('link')).toHaveCount(2);
     await expect(page).toHaveURL('/');
   });
 
@@ -195,8 +261,38 @@ test.describe('submit', () => {
     await expect(status(page)).toHaveText(
       'Ingen treff på «zzqxjvw». Peerless har foreløpig bare selskaper i dataprogrammeringstjenester (62.100).',
     );
-    await expect(page.getByRole('link', { name: DEMO_A.navn })).toBeVisible();
+    await expect(searchForm(page).getByRole('link', { name: DEMO_A.navn })).toBeVisible();
     await expect(page.getByRole('option')).toHaveCount(0);
+  });
+
+  // Review of PR #107: the search's own demo links, shown with no match,
+  // prefetch nothing either, in view or hovered, as the front page's examples
+  // do (AD-10). Waits a bounded time for the prefetch request itself.
+  test("the search's demo links prefetch nothing", async ({ page }) => {
+    const demos = new Set([DEMO_A.orgnr, DEMO_B.orgnr]);
+    const isDemoRequest = (url: string) => {
+      const orgnr = /^\/analyse\/(\d{9})/.exec(new URL(url).pathname)?.[1];
+      return orgnr !== undefined && demos.has(orgnr);
+    };
+    const requested: string[] = [];
+    page.on('request', (request) => {
+      if (isDemoRequest(request.url())) requested.push(request.url());
+    });
+    await page.goto('/');
+    await combobox(page).fill('zzqxjvw');
+    await submit(page).click();
+    const links = searchForm(page).getByRole('link');
+    await expect(links).toHaveCount(2);
+    for (const index of [0, 1]) {
+      await links.nth(index).scrollIntoViewIfNeeded();
+      await links.nth(index).hover();
+    }
+    const prefetched = await page.waitForRequest((request) => isDemoRequest(request.url()), { timeout: 3_000 }).then(
+      (request) => request.url(),
+      () => null,
+    );
+    expect(prefetched).toBeNull();
+    expect(requested).toEqual([]);
   });
 
   test('an empty field shows the empty message and makes no request', async ({ page }) => {
@@ -358,7 +454,7 @@ for (const width of [375, 320]) {
 
       await combobox(page).fill('zzqxjvw');
       await submit(page).click();
-      await expect(page.getByRole('link', { name: DEMO_B.navn })).toBeVisible();
+      await expect(searchForm(page).getByRole('link', { name: DEMO_B.navn })).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
   });

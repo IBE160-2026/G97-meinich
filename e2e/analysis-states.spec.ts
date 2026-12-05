@@ -11,6 +11,7 @@ import { expect, test } from './fixtures.ts';
 import nb from '../src/messages/nb.json' with { type: 'json' };
 import { DEMO_COMPANIES } from '../src/demo-companies.ts';
 import { medianStep } from '../src/engine/closable.ts';
+import { PANEL_HEADING_ID } from '../src/analysis/view.ts';
 import { formatKommune, formatOrgnr } from '../src/engine/format.ts';
 import {
   A,
@@ -28,6 +29,8 @@ import {
   headerSearch,
   noSidewaysScroll,
   notice,
+  panelHeading,
+  panelQuestion,
   rendered,
   revenue,
   tabs,
@@ -61,16 +64,38 @@ test.describe('covered company', () => {
     await expect(links).toHaveText([nb['tabs.oversikt'], nb['tabs.peers'], nb['tabs.nokkeltall'], nb['tabs.verdi']]);
     await expect(links.nth(0)).toHaveAttribute('aria-current', 'page');
     await expect(links.nth(1)).not.toHaveAttribute('aria-current', /.*/);
-    await expect(page.getByRole('heading', { level: 2, name: nb['tabs.oversikt'] })).toBeVisible();
+    await expect(panelHeading(page, 'oversikt', A.navn ?? '')).toBeVisible();
     await expect(notice(page)).toHaveText('');
+  });
+
+  // Story 5.8, decision 7: the h2 asks the tab's question, with the company's
+  // name where it names it; the tab's label is in the tab bar and the title.
+  test("each panel's heading is the question its tab answers", async ({ page }) => {
+    const heading = page.locator(`#${PANEL_HEADING_ID}`);
+    await page.goto(`/analyse/${A.orgnr}/oversikt`);
+    await companyShown(page, A.navn ?? '');
+    await expect(heading).toHaveText(`Hvor står ${A.navn}?`);
+    const others = [
+      ['peers', `Hvem sammenlignes ${A.navn} med, og hvorfor?`],
+      ['nokkeltall', 'Hvor er gapene?'],
+      ['verdi', 'Hva er det verdt å lukke gapet?'],
+    ] as const;
+    for (const [fane, question] of others) {
+      await tabs(page).getByRole('link', { name: nb[`tabs.${fane}`], exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/analyse/${A.orgnr}/${fane}$`));
+      await expect(heading).toHaveText(question);
+      await expect(heading).toHaveText(panelQuestion(fane, A.navn ?? ''));
+      // A tab change still moves focus to the panel's h2.
+      await expect(heading).toBeFocused();
+    }
   });
 
   test('a tab change pushes history, keeps the settings and focuses the panel heading; Back returns', async ({ page }) => {
     await page.goto(`/analyse/${A.orgnr}/oversikt?band=1`);
     await tabs(page).getByRole('link', { name: nb['tabs.peers'] }).click();
     await expect(page).toHaveURL(new RegExp(`/analyse/${A.orgnr}/peers\\?band=1$`));
-    await expect(page).toHaveTitle(`${A.navn} – Peers – Peerless`);
-    await expect(page.getByRole('heading', { level: 2, name: nb['tabs.peers'] })).toBeFocused();
+    await expect(page).toHaveTitle(`${A.navn} – Sammenlignbare – Peerless`);
+    await expect(panelHeading(page, 'peers', A.navn ?? '')).toBeFocused();
     await expect(tabs(page).getByRole('link', { name: nb['tabs.peers'] })).toHaveAttribute('aria-current', 'page');
 
     await tabs(page).getByRole('link', { name: nb['tabs.nokkeltall'] }).click();
@@ -79,7 +104,7 @@ test.describe('covered company', () => {
 
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`/analyse/${A.orgnr}/peers\\?band=1$`));
-    await expect(page.getByRole('heading', { level: 2, name: nb['tabs.peers'] })).toBeFocused();
+    await expect(panelHeading(page, 'peers', A.navn ?? '')).toBeFocused();
     await page.goBack();
     await expect(page).toHaveURL(new RegExp(`/analyse/${A.orgnr}/oversikt\\?band=1$`));
   });
@@ -119,7 +144,7 @@ test.describe('covered company', () => {
     await page.goto(`/analyse/${A.orgnr}/verdi`);
     await expect(page).toHaveTitle(`${A.navn} – Verdi – Peerless`);
     await expect(tabs(page).getByRole('link', { name: nb['tabs.verdi'] })).toHaveAttribute('aria-current', 'page');
-    await expect(page.getByRole('heading', { level: 2, name: nb['tabs.verdi'] })).toBeVisible();
+    await expect(panelHeading(page, 'verdi', A.navn ?? '')).toBeVisible();
     await expect(notice(page)).toHaveText('');
   });
 

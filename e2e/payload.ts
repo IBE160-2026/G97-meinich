@@ -7,7 +7,9 @@
 //     the ones the URL itself holds (`ekskl`, which the tab links keep); on
 //     Peers every group member's, excluded or not, which its exclude action
 //     writes into the URL (Story 2.8, AD-4 as amended on 2026-11-13). A pool
-//     peer stage 4 or 5 removed is never allowed;
+//     peer stage 4 or 5 removed is never allowed. Since Story 5.8 each group
+//     member's name on Peers also links to its own analysis, `serialize` of
+//     its orgnr;
 //   - every pool peer's key-figure amounts in øre, as digits without the
 //     sign; amounts under 6 digits (below 10 000 kr) are skipped, because
 //     such short digit runs occur in ordinary page text, ids and hashes;

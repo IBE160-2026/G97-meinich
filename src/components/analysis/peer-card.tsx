@@ -8,6 +8,13 @@
 // classes style the cards from the outside (CARD_LIST_CLASS), which keeps
 // each card's markup short. An excluded peer's card stays, in slate, its
 // name struck through and tagged "Ekskludert" (DESIGN.md "Peer list").
+//
+// Story 5.8: the name links to the peer's own analysis (`row.href`, built by
+// `serialize` on the server), excluded or not. It never prefetches (decision
+// 6, AD-10): each prefetch would be a database read against the visitor's
+// analysis budget, as for the tab links. It is 44 px tall on the phone and
+// 24 px from `md`, as the row action is (DESIGN.md target-phone).
+import Link from 'next/link';
 import type { PeerDisplayRow } from '@/analysis/peer-rows';
 import { PeerAction } from './peer-action';
 
@@ -25,12 +32,26 @@ export const CARD_LIST_CLASS =
   '[&_dl]:m-0 [&_dl]:mt-1 [&_dl]:grid [&_dl]:grid-cols-[auto_minmax(0,1fr)] [&_dl]:gap-x-3 [&_dl]:gap-y-1 [&_dl]:text-[13px] ' +
   '[&_dt]:text-slate [&_dd]:m-0 [&_dd]:break-words [&_dd:nth-of-type(-n+2)]:figure';
 
-/** The name, struck through and tagged "Ekskludert" when the peer is excluded. */
+/**
+ * The name, linked to the peer's analysis; struck through and tagged
+ * "Ekskludert" when the peer is excluded. The strike is on the link itself:
+ * a line-through on a parent does not reach an inline-flex child.
+ */
 export function PeerName({ row, excludedTag }: { readonly row: PeerDisplayRow; readonly excludedTag: string }) {
-  if (!row.excluded) return <>{row.navn}</>;
+  const name = (
+    <Link
+      href={row.href}
+      prefetch={false}
+      data-peer-link=""
+      className={`inline-flex min-h-11 items-center md:min-h-6${row.excluded ? ' line-through' : ''}`}
+    >
+      {row.navn}
+    </Link>
+  );
+  if (!row.excluded) return name;
   return (
     <>
-      <span className="line-through">{row.navn}</span>{' '}
+      {name}{' '}
       <span
         className="inline-flex items-center rounded-sm border border-divider px-1.5 text-[11.5px] font-semibold whitespace-nowrap text-slate no-underline"
         data-testid="peer-excluded"

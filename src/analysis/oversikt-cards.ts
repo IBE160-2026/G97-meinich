@@ -26,9 +26,10 @@ import {
   type DocumentBenchmark,
 } from '../engine/benchmark.ts';
 import type { DocumentBasis } from '../engine/document-inputs.ts';
-import { formatCount, wholePercent } from '../engine/format.ts';
+import { wholePercent } from '../engine/format.ts';
 import type { Decimal } from '../engine/decimal.ts';
 import { t, type MessageId } from '../messages/index.ts';
+import { joinList } from '../messages/industry.ts';
 import { capitalAmountText } from './kroner-amount.ts';
 import { KEY_FIGURE_ROWS, keyFigureRows, rowBenchmark, type FigureKey, type KeyFigureRow } from './key-figure-rows.ts';
 
@@ -52,8 +53,13 @@ export type SmallCardView =
   | { readonly kind: 'empty'; readonly text: string; readonly detail: string | null };
 
 export type MissingBasisView = SmallCardView & {
-  /** "og {n} til", linking to the table; null when only one figure lacks a basis. */
+  /**
+   * "Også uten grunnlag: {figurer}", every other figure without a basis in
+   * the table's order (Story 5.8, decision 8); null when only one lacks it.
+   */
   readonly more: string | null;
+  /** "Se alle i Nøkkeltall og gap", the link to the table; null when the card is empty. */
+  readonly seeAll: string | null;
 };
 
 export type OversiktCardsView = {
@@ -148,11 +154,15 @@ export function strengthCard(api: ApiBenchmark, document: DocumentBenchmark, row
   };
 }
 
-/** "Mangler grunnlag" (decision 3): the first row without a comparison, in the table's order. */
+/**
+ * "Mangler grunnlag" (decision 3): the first row without a comparison, in
+ * the table's order; since Story 5.8 the others by name, and the link to the
+ * table.
+ */
 export function missingBasisCard(rows: readonly KeyFigureRow[]): MissingBasisView {
   const missing = rows.filter((row) => row.comparison.kind === 'subject_absent' || row.comparison.kind === 'below_floor');
   const first = missing[0];
-  if (first === undefined) return { kind: 'empty', text: t('oversikt.missing.none'), detail: null, more: null };
+  if (first === undefined) return { kind: 'empty', text: t('oversikt.missing.none'), detail: null, more: null, seeAll: null };
   const reason =
     first.comparison.kind === 'below_floor' ? first.comparison.text : first.own.detail;
   return {
@@ -161,7 +171,8 @@ export function missingBasisCard(rows: readonly KeyFigureRow[]): MissingBasisVie
     value: first.own.text,
     topNote: false,
     lines: reason === null ? [] : [reason],
-    more: missing.length > 1 ? t('oversikt.missing.more', { n: formatCount(missing.length - 1) }) : null,
+    more: missing.length > 1 ? t('oversikt.missing.more', { figurer: joinList(missing.slice(1).map((row) => row.label)) }) : null,
+    seeAll: t('oversikt.missing.seeAll', { fane: t('tabs.nokkeltall') }),
   };
 }
 

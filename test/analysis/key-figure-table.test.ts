@@ -996,11 +996,13 @@ describe('the margin waterfall (Story 3.3)', () => {
     const h = html();
     const desktop = desktopFold(h);
     const phone = phoneFold(h);
-    // An h3 > button with its own body, closed, and a heading id the cost-share links point to.
+    // An h3 > button with its own body, open by default since Story 5.8 at both widths, and a heading id the cost-share links point to.
     expect(desktop).toContain('<h3 id="kf-d-fold-waterfall-heading"');
-    expect(desktop).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-controls="kf-d-fold-waterfall"/);
-    expect(desktop).toMatch(/<div id="kf-d-fold-waterfall" hidden=""/);
+    expect(desktop).toMatch(/<button[^>]*aria-expanded="true"[^>]*aria-controls="kf-d-fold-waterfall"/);
+    expect(desktop).toMatch(/<div id="kf-d-fold-waterfall" class=/);
     expect(phone).toContain('<h3 id="kf-p-fold-waterfall-heading"');
+    expect(phone).toMatch(/<button[^>]*aria-expanded="true"[^>]*aria-controls="kf-p-fold-waterfall"/);
+    expect(phone).toMatch(/<div id="kf-p-fold-waterfall" class=/);
     expect(text(desktop)).toContain(nb['keyFigures.foldout.waterfall']);
     for (const [fold, chart] of [
       [desktop, 'data-testid="waterfall-chart"'],

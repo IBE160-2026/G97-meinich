@@ -8,10 +8,11 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { PeerDisplayRow } from '../../src/analysis/peer-rows.ts';
 import { bandSteps } from '../../src/analysis/size-band.ts';
-import { PHONE_CARDS, PeerList } from '../../src/components/analysis/peer-list.tsx';
+import { DESKTOP_ROWS, PHONE_CARDS, PeerList } from '../../src/components/analysis/peer-list.tsx';
 import { PeerAction, PeerChangeLink } from '../../src/components/analysis/peer-action.tsx';
 import { ShowAllToggle } from '../../src/components/analysis/show-all-toggle.tsx';
 import { SizeBandControl } from '../../src/components/analysis/size-band.tsx';
+import { TableShowAll } from '../../src/components/analysis/table-show-all.tsx';
 import type { FunnelCounts } from '../../src/engine/peers.ts';
 import nb from '../../src/messages/nb.json' with { type: 'json' };
 import { defaultState, type AnalysisState } from '../../src/url/analysis-state.ts';
@@ -23,6 +24,7 @@ const GLYPH = '✦';
 const row = (overrides: Partial<PeerDisplayRow> = {}): PeerDisplayRow => ({
   orgnr: '900000001',
   excluded: false,
+  href: `/analyse/${overrides.orgnr ?? '900000001'}`,
   navn: 'STOR AS',
   omsetning: `23,5${NBSP}mill.${NBSP}kr`,
   driftsmargin: `4,2${NBSP}%`,
@@ -93,6 +95,8 @@ function findElement<P>(node: ReactNode, type: (props: P) => ReactNode): ReactEl
   if (!isValidElement(node)) return undefined;
   const element = node as ReactElement<{ children?: ReactNode }>;
   if (element.type === type) return node as ReactElement<P>;
+  // The desktop table's "Vis alle" wrapper (Story 5.8) is a client component around the server's table.
+  if (element.type === TableShowAll) return findElement(element.props.children, type);
   if (typeof element.type === 'function') {
     // A client component calls hooks, which need a renderer, and holds no list part: skipped by identity.
     if (CLIENT_COMPONENTS.has(element.type)) return undefined;
@@ -151,17 +155,21 @@ describe('PeerList', () => {
 
   // AD-4 as amended on 2026-11-13: a group member's orgnr reaches the page,
   // in its exclude action only.
-  it('writes each peer’s orgnr only into its exclude actions', () => {
+  it('writes each peer’s orgnr only into its exclude actions and its name’s link', () => {
     const html = render({ rows: ten });
     const orgnrs = [...html.matchAll(/\d{9}/g)];
     const inActions = [...html.matchAll(/data-peer-action="(\d{9})"/g)];
-    expect(orgnrs).toHaveLength(inActions.length);
+    // Story 5.8: the name links to the row's href, the peer's default analysis.
+    const inLinks = [...html.matchAll(/<a data-peer-link="" [^>]*href="\/analyse\/(\d{9})"/g)];
+    expect(inLinks).toHaveLength(inActions.length);
+    expect(orgnrs).toHaveLength(inActions.length + inLinks.length);
     expect(new Set(inActions.map((m) => m[1]))).toEqual(new Set(ten.map((r) => r.orgnr)));
+    expect(inLinks.map((m) => m[1])).toEqual(inActions.map((m) => m[1]));
   });
 
   it('sits in a focusable, labelled scroll region', () => {
     expect(render()).toMatch(
-      new RegExp(`<div role="region" tabindex="0" aria-label="${nb['peers.regionLabel']}" class="[^"]*scroll-region`),
+      new RegExp(`<div id="sammenlignbare-tabell" role="region" tabindex="0" aria-label="${nb['peers.regionLabel']}" class="[^"]*scroll-region`),
     );
   });
 
@@ -351,6 +359,30 @@ describe('PeerList', () => {
     });
   });
 
+  // Story 5.8: the desktop table holds every row in order, and marks the
+  // rows past the first DESKTOP_ROWS that are not excluded, hidden until
+  // "Vis alle {n}"; an excluded row is never marked.
+  it(`marks the table rows past the first ${DESKTOP_ROWS}, never an excluded one, and adds "Vis alle {n}"`, () => {
+    const many = Array.from({ length: 30 }, (_, i) =>
+      row({ orgnr: `9000000${String(i).padStart(2, '0')}`, navn: `P${i} AS`, excluded: i === 25 }),
+    );
+    const html = render({ rows: many, state: at({ ekskl: ['900000025'] }) });
+    const trs = [...table(html).matchAll(/<tbody>([\s\S]*)<\/tbody>/g)].flatMap((m) => [...(m[1] ?? '').matchAll(/<tr([^>]*)>/g)].map((r) => r[1] ?? ''));
+    expect(trs).toHaveLength(30);
+    expect(trs.map((attributes) => attributes.includes('data-rest=""'))).toEqual(
+      many.map((_, i) => i >= DESKTOP_ROWS && i !== 25),
+    );
+    expect(bodyRows(html).map((r) => text(cellsOf(r)[0] ?? ''))).toEqual(
+      many.map((r) => (r.excluded ? `${r.navn} ${nb['peers.excluded']}` : r.navn)),
+    );
+    expect(html).toContain('<div data-rest-hidden="" data-testid="peer-table">');
+    expect(html).toMatch(new RegExp(`aria-controls="sammenlignbare-tabell"[^>]*>${nb['peers.showAll'].replace('{n}', '30')}</button>`));
+    // At most DESKTOP_ROWS rows: nothing is hidden and there is no button.
+    const fits = render({ rows: many.slice(0, DESKTOP_ROWS).map((r) => ({ ...r, excluded: false })) });
+    expect(fits).not.toContain('data-rest');
+    expect(fits).not.toContain('aria-controls="sammenlignbare-tabell"');
+  });
+
   // Story 2.8 (FR-17): an excluded peer stays in the list.
   it('draws an excluded row struck through, tagged "Ekskludert", with "Ta med igjen {Navn}"', () => {
     const shown = [row({ orgnr: '900000001', navn: 'A AS' }), row({ orgnr: '900000002', navn: 'B AS', excluded: true })];
@@ -359,7 +391,10 @@ describe('PeerList', () => {
     expect(kept).toContain(`aria-label="${nb['peers.action.excludeName'].replace('{navn}', 'A AS')}"`);
     expect(text(cellsOf(kept ?? '')[4] ?? '')).toBe(nb['peers.action.exclude']);
     expect(text(cellsOf(excluded ?? '')[0] ?? '')).toBe(`B AS ${nb['peers.excluded']}`);
-    expect(cellsOf(excluded ?? '')[0]).toContain('<span class="line-through">B AS</span>');
+    // Story 5.8: the struck-through name is the link to the peer's analysis.
+    expect(cellsOf(excluded ?? '')[0]).toContain(
+      '<a data-peer-link="" class="inline-flex min-h-11 items-center md:min-h-6 line-through" href="/analyse/900000002">B AS</a>',
+    );
     expect(excluded).toContain(`aria-label="${nb['peers.action.restoreName'].replace('{navn}', 'B AS')}"`);
     expect(text(cellsOf(excluded ?? '')[4] ?? '')).toBe(nb['peers.action.restore']);
     expect(html).toMatch(/<tr data-excluded="true" class="text-slate">/);

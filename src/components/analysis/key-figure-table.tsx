@@ -343,7 +343,8 @@ function FoldOutUnder({
   if (which === 'waterfall') {
     const ids = waterfallIds(layout);
     return (
-      <FoldOut bodyId={ids.body} headingId={ids.heading} heading={t('keyFigures.foldout.waterfall')}>
+      // Open by default, on the desktop and the phone (Story 5.8, decision 2); the other fold-outs stay closed.
+      <FoldOut bodyId={ids.body} headingId={ids.heading} heading={t('keyFigures.foldout.waterfall')} defaultOpen>
         <Waterfall
           view={view.waterfall}
           companyName={companyName}

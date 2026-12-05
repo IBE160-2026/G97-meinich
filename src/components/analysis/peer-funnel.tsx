@@ -11,6 +11,12 @@
 // In v1 both are off (Story 5.2, Meinich 2026-11-15): stages 1–3 and the
 // note. The flagged count stays in nb.json, unrendered.
 //
+// Story 5.8: under the same condition, one sentence after the note,
+// `peers.funnel.wholeBand`, says that the group is therefore every AS in the
+// same industry and size band with comparable accounts. It holds no figure.
+// test/analysis/whole-band-report.test.ts holds it to the committed layer
+// report (stage 5 not kept, stage 4 off) and to V1_FUNNEL.
+//
 // One column per stage from `md`, a vertical list below it (name left, count right,
 // bar beneath). Each bar is an 8px navy-700 bar proportional to stage 1,
 // its width `calc(100% * n / stage1)` from the integer counts, so no
@@ -119,9 +125,14 @@ export function PeerFunnel({
         ))}
       </ol>
       {options.fingerprintSignal || options.textSignal ? null : (
-        <p className="m-0 mt-3 text-[13px] text-slate" data-testid="funnel-not-applied">
-          {t('peers.funnel.notApplied')}
-        </p>
+        <>
+          <p className="m-0 mt-3 text-[13px] text-slate" data-testid="funnel-not-applied">
+            {t('peers.funnel.notApplied')}
+          </p>
+          <p className="m-0 mt-1 text-[13px] text-slate" data-testid="funnel-whole-band">
+            {t('peers.funnel.wholeBand')}
+          </p>
+        </>
       )}
       {excluded > 0 ? (
         <p className="figure m-0 mt-3 text-[13px] text-slate" data-testid="funnel-excluded">

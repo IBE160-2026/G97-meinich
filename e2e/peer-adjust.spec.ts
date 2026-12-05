@@ -331,9 +331,11 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await expect(page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group1.length) }) })).toBeVisible();
   });
 
-  // Story 5.8 (review pass 1): the desktop table's «Vis alle» shares the open
-  // state with the phone cards, held by the provider at the band it was
-  // opened at.
+  // Story 5.8 (review pass 1): the desktop table's «Vis alle» stays open
+  // across an exclusion and closes at a new band. Two guards hold that, the
+  // provider's `showAllBand` and PeerList's `key={band}`, and this test fails
+  // only with both removed. The provider's own share, a restore opening the
+  // table, is held by "an excluded peer past row 20 stays shown".
   test('"Vis alle" at 1280 px stays open across an exclusion and closes when the band changes', async ({ page }) => {
     await open(page, PEERS);
     const rows = desktopRows(page).filter({ visible: true });

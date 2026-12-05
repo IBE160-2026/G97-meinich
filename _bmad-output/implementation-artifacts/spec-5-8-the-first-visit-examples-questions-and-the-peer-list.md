@@ -183,3 +183,24 @@ Fixes in `fa2b8d5` (code and tests) and `78b0c93` (docs). Each row names the lay
 | 24 | Row 7 says "row 21's link", the code focuses the first revealed row | Acceptance Auditor | low | Rejected: the fix would edit the frozen spec; the code follows EXPERIENCE.md ("the first row it reveals") |
 
 The e2e guards for findings 3, 4, 6 and 8 are shown failing in the full e2e run, which waits until memory is freed (Meinich, 2026-12-04).
+
+### Full verification and the guard demonstration (2026-12-04 – 2026-12-05, BMAD session; e2e run by Meinich)
+
+| # | Finding | Found by | Verdict | Disposition |
+|---|---|---|---|---|
+| 25 | The first full chromium run after pass 1 (on `7f2bb10`): 224 passed, 3 failed. The three Story 2.10 exclusion-cap tests excluded the first 20 peers and then pressed row 21's action, which on desktop is now behind «Vis alle» | the e2e run | medium (the tests, not the behaviour) | Fixed in `528fbeb`: they press «Vis alle» first, as a visitor would; nothing split or skipped |
+| 26 | `e2e/peer-adjust.spec.ts` "\"Vis alle\" at 1280 px stays open across an exclusion and closes when the band changes" passed with the provider's `showAllBand` removed from `table-show-all.tsx` (local state only), and with PeerList's `key={band}` removed alone; it failed only with both removed (21 rows expected at band 1, 690 shown). Its comment said it guards the shared state | the BMAD session, removing the guard | low | The two guards are redundant on purpose (row 21: the key serves the no-provider path). The comment now names both and the test that holds the provider's own share: "an excluded peer past row 20 stays shown" fails with the provider's state removed (the restored peer's action not found). `38940cc` |
+
+E2e on `.next` built from `528fbeb`, one worker, one project at a time, in Meinich's terminal: chromium 227 passed, 0 failed, 0 skipped (17,9 min); db-down 7 passed; synthetic `--no-deps` 44 passed.
+
+Each new e2e guard removed once, `.next` built without it, and only that test run (`--project=chromium -g`):
+
+| Guard removed | Test | Result |
+|---|---|---|
+| `prefetch={false}` on the front page's demo links (`front-page-body.tsx`) | `e2e/search.spec.ts` "the front page's demo links prefetch nothing" | failed: `expect(requested).toEqual([])` received six `_rsc` requests, two each for A's Nøkkeltall og gap, B's Oversikt and C's page |
+| `min-h-11` on the peer name link (`peer-card.tsx`) | `e2e/peers.spec.ts` "each peer's name opens its own analysis" | failed: expected ≥ 44, received 20,296875 |
+| the provider's `showAllBand` and `key={band}` (row 26) | `e2e/peer-adjust.spec.ts` "\"Vis alle\" at 1280 px stays open …" | failed with both removed: expected 21 rows, received 690; passed with either alone removed |
+| the provider's `showAllBand` alone | `e2e/peer-adjust.spec.ts` "an excluded peer past row 20 stays shown" | failed: the restored peer's action not found within 5 s |
+| the edge labels' wording, back to «‹ {k}» / «{k} ›» (`nb.json`) | `e2e/oversikt.spec.ts` "edge labels say what they count" | failed: the page showed «‹ 15» and «15 ›» where «‹ 15 utenfor» and «15 utenfor ›» were expected |
+
+After each run the code was put back with `git checkout`, and after the last `.next` was built again from HEAD (`528fbeb`), `pnpm check:routes` passed (7 app entries, no server action) and `git status` was clean.

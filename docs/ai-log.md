@@ -16,12 +16,12 @@ Routine work that went as expected is not logged.
 
 | Tag | Entries |
 |---|---|
-| auth | 48 |
+| auth | 49 |
 | money | 41 |
 | parsing | 22 |
 | llm-boundary | 16 |
-| scope | 18 |
-| docs | 38 |
+| scope | 19 |
+| docs | 39 |
 
 ## Entry template
 
@@ -1362,3 +1362,19 @@ Each fails with its rule removed (session file, "R14").
 7. **Does the model earn its place?** Meinich's judgment after the reading (review triage 2-D1): the texts add little a fixed template would not; 2 876 of 4 541 stored templates hold the whole profit fragment word for word. A finding for «rules before model», recorded as the PRD's open question 28; no test, since it is a judgment, not a check.
 **Caught by:** Meinich's two readings; measuring each rule over the stored templates before adding it; the run refusing its own ceiling; the four-layer review round 2 (spec Review Triage Log, 2-P1–2-P12, 2-D1, 2-R1–2-R15); the BMAD session's measurement of the seed load.
 **Outcome:** commits from `2e577bd` on `story/5.5b-explanation-review`; triage in the spec; session file `docs/ai-sessions/2026-12-02-story-5-5b-explanation-review.md`.
+
+### 2026-12-04 — Story 5.8: the first visit, peer links against the analysis budget, and a test with two guards
+**Tags:** auth, scope, docs
+**Tool:** Claude Code (Opus 5.5): the BMAD session with `bmad-build`, an implementation subagent and a four-layer review in subagents (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor), with the separate review session's prompts
+**Asked:** Build issue #105 as Story 5.8. The front page links demo A, B and C. Each tab's `h2` is its question. Each peer's name links to its own analysis, and the desktop table shows 20 rows before «Vis alle». The funnel says why the group is the whole band. Oversikt's edge counts say what they count.
+**Got:** the story as specified, with four additions beyond the spec, each later made a decision with a test (spec Change Log (a)–(d)). Demo B's Sammenlignbare tab at 1280 px went from 12 904 px to 1 663 px.
+**Problem:** what could go wrong, and what was done:
+1. **New links that spend the analysis budget (data access, AD-10).** Every analysis request is counted per client address in `src/proxy.ts`, and each one reads the database. A peer list of 434 links with Next.js's default prefetch would spend the budget on rows a visitor never opens, and so would the front page's examples. The implementation set `prefetch={false}` on both. A link to the bare path `/analyse/{orgnr}` costs two requests per click, because it redirects a covered company to Oversikt (Blind Hunter); the peer links now go to `serialize` of the default state on Oversikt (e2e/peers.spec.ts "peer links prefetch nothing", "each peer's name opens its own analysis"; test/analysis/peer-list.test.ts "writes each peer’s orgnr only into its exclude actions and its name’s link"; e2e/search.spec.ts "the front page's demo links prefetch nothing", which with the guard removed received six `_rsc` requests where none were expected). `/analyse/` still appears only in the URL module (test/url-module-boundary.test.ts "is the only file under src/ that contains …"). Not covered: the search field's own demo links still prefetch and use the bare path, a pre-existing case since Story 1.6b, deferred in `deferred-work.md`.
+2. **A peer list that becomes a ranking (scope, PRD §5).** Shortening the table to 20 rows invites sorting it on a benchmarked measure. The order is unchanged: revenue descending, orgnr ascending on ties, so the first 20 are the largest by size (e2e/peers.spec.ts "the table shows 20 rows, then all in order", against the e2e seed oracle's group order). One link opens one company (e2e/peers.spec.ts "each peer's name opens its own analysis"). The rows carry no new data: no øre amount, fingerprint category or business type (test/analysis/peer-rows.test.ts "carries no øre amount, fingerprint category or business type, and the orgnr only as its own field and its link"). An excluded peer is always shown, so «Ta med igjen» stays reachable (e2e/peer-adjust.spec.ts "an excluded peer past row 20 stays shown").
+3. **A sentence that outlives its measurement (docs).** «the group is therefore the whole band» is true only while Story 5.2's report rejects both signals and `V1_FUNNEL` has them off. test/analysis/whole-band-report.test.ts "is shown with V1_FUNNEL, and the committed report says stage 5 is not kept and stage 4 is off" reads both lines from `analysis/output/layer-measurement-62100.md`; "the check refuses a report without either line" shows that the check can fail.
+4. **A finding all four layers raised, and false.** All four layers said that rows past 20 are unreachable without JavaScript. The analysis panel is a streamed Suspense segment that only the inline script reveals, so without JavaScript no row ever showed, before or after this story. The implementation agent showed it with a curl of the built page (spec triage row 2). Rejected; no test, since there is no no-script state to test.
+5. **A test with two guards.** When the guards were removed one at a time, e2e/peer-adjust.spec.ts "\"Vis alle\" at 1280 px stays open across an exclusion and closes when the band changes" passed with the provider's shared state removed. It also passed with PeerList's `key={band}` removed. It failed only with both gone: 690 rows shown where 21 belong. Its comment claimed the first guard. The comment now names both. The provider's own share, a restore opening the table, is held by "an excluded peer past row 20 stays shown", which fails with that state removed (spec triage row 26, `38940cc`).
+6. **Older tests that met the new cut.** The first full chromium run had 3 failures, all Story 2.10 exclusion-cap tests that pressed row 21. They now press «Vis alle» first, as a visitor would; nothing was split or skipped (e2e/peer-adjust.spec.ts, describe "the exclusion cap"; `528fbeb`). The full run after the fix gave 227 passed.
+7. **The labelled set in test output.** One guard run's Playwright error named a peer of demo A that is in the labelled set. Its orgnr and name were kept out of the spec, the session file and this entry; only the failure is described. No test; process.
+**Caught by:** removing each guard once and running only its test (spec triage, "Full verification and the guard demonstration"); the four-layer review (spec Review Triage Log rows 1–24); the full e2e run; demo A's quartiles computed by hand (spec Design Notes).
+**Outcome:** commits `0395f39`..`38940cc` on `story/5.8-first-visit`; session file `docs/ai-sessions/2026-12-04-story-5-8-first-visit.md`.

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SOURCES_HREF } from '@/components/about-anchors';
 import { t } from '@/messages';
 
 // The source line on every page (FR-65): "Data fra Brønnøysundregistrene,
@@ -10,7 +11,7 @@ export function SiteFooter() {
       <p className="m-0">
         {t('footer.source')}
         {' · '}
-        <Link href="/slik-fungerer-peerless#kilder" className="inline-flex min-h-6 items-center">
+        <Link href={SOURCES_HREF} className="inline-flex min-h-6 items-center">
           {t('footer.sources')}
         </Link>
       </p>

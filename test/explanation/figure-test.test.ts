@@ -336,6 +336,11 @@ describe('compound and inflected number words (decision 13)', () => {
     ['analysis.figures.title', 'tre'],
     ['keyFigures.checkRow', 'tre'],
     ['waterfall.summary', 'fire'],
+    // Story 5.6: the about page's own copy («fem trinn», «fire virksomhetstyper», «to ting», «opptil en fjerdedel»).
+    ['about.funnel.intro', 'fem'],
+    ['about.funnel.stage5', 'fire'],
+    ['about.ai.intro', 'to'],
+    ['about.limits.vat', 'fjerdedel'],
   ] as const;
 
   it('no word of nb.json or the known-good texts is refused', () => {

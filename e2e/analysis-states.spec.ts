@@ -373,14 +373,22 @@ test.describe('the header search', () => {
 });
 
 test.describe('Slik fungerer Peerless', () => {
-  test('has the title, the h1 and only the "Kilder og lisens" section with the accepted copy', async ({ page }) => {
+  test('has the title, the h1, its sections and "Kilder og lisens" with the accepted copy', async ({ page }) => {
     await page.goto('/slik-fungerer-peerless');
     await expect(page).toHaveTitle('Slik fungerer Peerless – Peerless');
     await expect(h1(page)).toHaveText('Slik fungerer Peerless');
-    const headings = page.locator('main h2');
-    await expect(headings).toHaveText(['Kilder og lisens']);
-    await expect(headings.first()).toHaveAttribute('id', 'kilder');
-    const section = page.locator('main section');
+    // Story 5.6: six sections, "Kilder og lisens" the fifth.
+    const headings = page.locator('main section h2');
+    await expect(headings).toHaveText([
+      nb['about.funnel.title'],
+      nb['about.ai.title'],
+      nb['about.measure.title'],
+      nb['about.limits.title'],
+      'Kilder og lisens',
+      nb['about.age.title'],
+    ]);
+    await expect(headings.nth(4)).toHaveAttribute('id', 'kilder');
+    const section = page.locator('main section[aria-labelledby="kilder"]');
     await expect(section).toContainText(nb['about.sources.origin']);
     await expect(page.getByTestId('nlod-credit')).toHaveText(
       'Inneholder data under Norsk lisens for offentlige data (NLOD) tilgjengeliggjort av Brønnøysundregistrene',

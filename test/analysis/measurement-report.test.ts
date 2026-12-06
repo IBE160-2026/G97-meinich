@@ -11,6 +11,8 @@
 // or a figure whose line is not in the report, fails here.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   formatMeasurement,
@@ -19,6 +21,8 @@ import {
   type MeasurementFigure,
   type MeasurementReport,
 } from '../../src/analysis/measurement.ts';
+import { AboutBody, type AboutBodyProps } from '../../src/components/about-body.tsx';
+import nb from '../../src/messages/nb.json' with { type: 'json' };
 
 const root = path.resolve(import.meta.dirname, '../..');
 const read = (report: MeasurementReport) => readFileSync(path.join(root, report), 'utf8');
@@ -40,6 +44,30 @@ function backed(figure: MeasurementFigure, shown: string, report: string): boole
   return lines.filter((line) => line === figure.line).length === 1 && standsIn(shown, figure.line);
 }
 
+const props: AboutBodyProps = {
+  dataAge: { kind: 'read', filings: null, documents: null, dataset: null },
+  coverage: { kind: 'read', industries: [{ code: '00.000', beskrivelse: 'Prøvebransje' }] },
+};
+
+/** The rendered text of the sections that show measurement figures, tags removed. */
+function figureSectionsText(html: string): string {
+  const sections = ['ki', 'maling'].map((id) => {
+    const match = html.match(new RegExp(`<section aria-labelledby="${id}"[\\s\\S]*?</section>`));
+    if (match === null) throw new Error(`no section ${id}`);
+    return match[0];
+  });
+  return sections.join('').replace(/<[^>]*>/g, ' ');
+}
+
+/** The text with every shown measurement value removed, longest first. */
+function withoutFigures(text: string): string {
+  const values = MEASUREMENT_IDS.map(formatMeasurement).sort((a, b) => b.length - a.length);
+  return values.reduce((rest, value) => rest.split(value).join(' '), text);
+}
+
+const figureKeys = (messages: Record<string, string>) =>
+  Object.entries(messages).filter(([key]) => key.startsWith('about.measure.') || key.startsWith('about.ai.'));
+
 describe('the measurement figures', () => {
   it('every figure is on its line of the committed report', () => {
     expect(MEASUREMENT_IDS).toHaveLength(15);
@@ -57,5 +85,21 @@ describe('the measurement figures', () => {
     // "2" is on its line as a number; "3" is only inside "35", "33" and "723".
     expect(standsIn('2', MEASUREMENT.ocrMisread.line)).toBe(true);
     expect(standsIn('3', MEASUREMENT.ocrMisread.line)).toBe(false);
+  });
+
+  it('the section shows no number without a report behind it', () => {
+    const html = renderToStaticMarkup(createElement(AboutBody, props));
+    const text = figureSectionsText(html);
+    // Every figure is shown, and nothing numeric is left once they are taken out.
+    for (const id of MEASUREMENT_IDS) expect(text, id).toContain(formatMeasurement(id));
+    expect(withoutFigures(text)).not.toMatch(/\p{N}/u);
+    const keys = figureKeys(nb);
+    expect(keys.length).toBeGreaterThan(10);
+    expect(keys.filter(([, text]) => /\p{N}/u.test(text))).toEqual([]);
+  });
+
+  it('the probes: a key with a figure of its own, or a rendered figure with no report, fails', () => {
+    expect(figureKeys({ ...nb, 'about.measure.probe': 'Presisjonen var 40 %.' }).filter(([, text]) => /\p{N}/u.test(text))).toHaveLength(1);
+    expect(withoutFigures('Presisjonen var 40 %.')).toMatch(/\p{N}/u);
   });
 });

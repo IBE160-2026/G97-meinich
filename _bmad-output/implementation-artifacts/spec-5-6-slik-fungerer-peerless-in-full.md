@@ -1,0 +1,106 @@
+---
+title: 'Story 5.6: "Slik fungerer Peerless" in full'
+type: 'feature'
+created: '2026-12-06'
+status: 'ready-for-dev'
+baseline_commit: 'd90e2e247f21e1f57d78188402974389ed527508'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-5-context.md'
+  - '{project-root}/_bmad-output/planning-artifacts/ux-designs/ux-Peerless-2026-10-04/EXPERIENCE.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** `/slik-fungerer-peerless` holds only «Kilder og lisens» (Story 1.6b) and the document-figure paragraph (Story 5.4). A visitor or a grader cannot read how peers are chosen, where AI is used, what was measured, what the product cannot do or how old the data is (FR-72). Issue #105's second comment points out that a visitor clicking through the app sees no AI at all.
+
+**Approach:** One server page with a table of contents and six sections. The copy goes in `nb.json`. The measurement figures are exact fractions in one module, and a test holds each one to a whole line of its committed report. The data age is read from the database by the reader role, with the same failure handling the header search uses. «Kilder og lisens» is kept byte for byte. The technical note points to the UI copy convention (deferred reconcile item 7). No engine, migration or seed change.
+
+## Decisions (checkpoint 1, Meinich 2026-12-06; the review session checked the report lines)
+
+1. **Funnel.** One paragraph per stage under the funnel's stage names (`peers.funnel.stage1–5`): *Bransje og størrelse* «Vi tar med selskaper med samme hovednæring og en omsetning i samme størrelsesintervall. På siden Sammenlignbare kan du gjøre intervallet bredere.»; *Sammenlignbart regnskap* «Selskapene må føre regnskapet på samme måte: samme valuta og regnskapsregler, de samme reglene for små foretak, kalenderår som regnskapsår og ikke avviklingsregnskap.»; *Segment* `peers.funnel.segment.note`; *Forretningsmodell* «Ut fra kostnadene i årsregnskapet kan Peerless anslå hva slags virksomhet et selskap driver, for eksempel om det selger varer eller timer.»; *Klassifisering* «En språkmodell leser formålet og beskrivelsen i Enhetsregisteret og plasserer selskapet i én av fire virksomhetstyper.»; then `peers.funnel.notApplied` and `peers.funnel.wholeBand` verbatim.
+2. **Measurement figures**, each held to one whole line of its committed report:
+   - SM-1 (`analysis/output/layer-measurement-62100.md`): 900 pairs of 30 companies (`900 pairs of 30 subjects: …`). Industry and size alone, precision 36,6 % (211/576, the L1 row). Fingerprint alone, precision 36,6 % **and** recall 73,0 % (154/421, 154/211, the L2 row). The rule's bounds of 3,0 pp (`Stage 5 is kept if and only if …`). The result, +2,967 pp precision and +1,422 pp recall (the `| Difference | +2,967 pp …` row, :133). The verdict (`**Verdict: stage 5 is not kept.**`). One sentence with no figure: one labeller, no second. Text against L1 is **not** on the page.
+   - SM-2 (`analysis/output/ocr-sm2.md`): 20 filings (`- 20 filings, one per cell …`), a small sample, as the report says. 89,9 % of 804 figures read exactly, and 2 of 804 misread (the `| All | 723 | 44 | 35 | 2 | 0 | 804 | 89,9 % |` row, :82). None of the misreads was in a reconciled column, so none reached the calculations (the headline `| All | 20 | 7 | 0 |`, whose 0 is shown and whose 7 is not; both misreads are `failed_reconciliation`, :116, :162). 17 of 20 filings reconciled (:92). «7 før rettingen» is **not** shown: those were errors in the transcriptions, not in the reading.
+3. **SM-4 and the phrase test:** only the two fixed sentences, no figures.
+4. **«Målingen pågår …»** is not in `nb.json` and has no code path. EXPERIENCE's "Measurement pending" row and UX-DR64 are marked as replaced by the results, with `(change)` lines in this PR.
+5. **Data age:** the `register.filing.read_at` range («Registeropplysningene og nøkkeltallene ble lest fra Brønnøysundregistrene mellom {fra} og {til}.»), the `register.document.read_at` range («Tallene fra årsregnskapene ble lest mellom {fra} og {til}.»), a sentence per dataset tag through an exhaustive switch (`demo` «Dette er demodataene som følger med Peerless.»), and «Dataene oppdateres ikke automatisk. Hver analyse viser regnskapsåret og datoen tallene ble lest.». No newest filing year. With no dataset loaded: «Ingen data er lastet.». Read as `reader` through `readerSql()`. A failed read is logged through `src/logger.ts` with the fixed event `about.dataAgeFailed`, and the page answers 200 with `about.age.failed`. `e2e/db-down.spec.ts`'s test «/slik-fungerer-peerless, which reads only the header coverage, still answers 200» is changed in this PR to cover both.
+6. **Limitations:** VAT in receivable days, with no digit («opptil en fjerdedel»). Its source is `docs/key-figures.md`, "Known limitations": a test holds the sentence to that bullet's heading line, and the page names the document as where the rule is stated. Cost lines booked differently. FTEs, which stand in the notes that v1 does not read, so the per-FTE figures are absent, and the register's employee count is today's. `smaaForetak`. Only {bransje}, read from `coveredIndustries()`. A sixth: only companies whose financial year is the calendar year get comparable companies.
+7. **Contents and order:** `utvalg` «Slik velges sammenlignbare selskaper», `ki` «Hvor KI brukes», `maling` «Hva er målt», `begrensninger` «Begrensninger», `kilder` «Kilder og lisens» (kept), `dataalder` «Hvor gamle er tallene». One `ABOUT_SECTIONS` drives both the list and the sections. Sticky in a left column on md+, a bordered box above the sections on phone.
+8. `front.steps.2.body` is corrected in this PR (v1 shows no match basis). «AI built it» is not on the page; it belongs to the README or the report (Story 5.7).
+9. The spec is kept whole (about 3 400 tokens; Meinich).
+10. The spec and `epic-5-context.md` are committed before any code, each in its own commit. Stop before push and PR.
+
+## Boundaries & Constraints
+
+**Always:** copy in `nb.json`, numbers through `src/engine/format.ts`, dates through `formatReadDate` (AD-18). Running text says «sammenlignbare selskaper». The body never scrolls horizontally at 375 and 320 px. E2e with one worker, one project at a time, `synthetic` last; a stop on memory is reported, never split or skipped. Commits in logical steps, review fixes in their own commit. Planning documents are changed in this PR with a `(change)` line.
+
+**Never:** a model call. Rows changed other than through `pnpm seed`, `restore:documents`, `restore:explanations` or `explain`'s own writes (`pnpm dump:explanations` first when `register.explanation` has rows). Any orgnr, label or text of a labelled-set company; totals only. A measurement figure typed into `nb.json`. An industry code or name as a literal. A change to `#kilder`, `#arsregnskap` or their copy.
+
+## I/O & Edge-Case Matrix
+
+Each row names the test that fails when its code is removed. The implementation report shows the guard that was removed and that test's output.
+
+| # | Scenario | Expected | Fails if removed |
+|---|---|---|---|
+| 1 | Contents list | One `ABOUT_SECTIONS` array drives the list and the sections. Each link targets an `h2` with that id, in the same order. | `test/about/about-page.test.ts` "the contents list every section in order, each to its own h2" |
+| 2 | «Kilder og lisens» | The rendered `#kilder` section equals `test/fixtures/about/kilder.html`, captured at d90e2e2 before any change. The ids `kilder` and `arsregnskap` are unchanged. | same file, "Kilder og lisens is as Story 5.4 left it"; `e2e/about.spec.ts` "the footer and the popover links land on their sections" |
+| 3 | Funnel section | Five stages under the funnel's own stage names (`peers.funnel.stage1–5`). Then `peers.funnel.notApplied` and `peers.funnel.wholeBand` verbatim, the latter only while `reportSaysBothOff` (exported from the 5.8 test's logic into `src/analysis/measurement.ts`). | `test/about/about-page.test.ts` "the funnel says what the Sammenlignbare tab says" |
+| 4 | AI section | The two sentences of epics.md, character for character (hand-written in the test). Classification described as stored and choosing no peer. | same file, "the two test sentences stand verbatim" |
+| 5 | Measurement figures | Each `MEASUREMENT` figure (exact fraction or count) formatted with `format.ts` appears in its named line. That line occurs exactly once in the committed report. The reports write U+00A0 before «%» and «pp», as `format.ts` does, so the strings are compared as they are. | `test/analysis/measurement-report.test.ts` "every figure is on its line of the committed report" |
+| 6 | Unbacked figure | The rendered measurement section, with every `MEASUREMENT` value removed, holds no `\p{N}`. The `about.measure.*` keys hold no `\p{N}`. | same file, "the section shows no number without a report behind it" (probe: a key with «40 %» and a figure whose line is absent both fail) |
+| 7 | Data age | The min–max of `register.filing.read_at`, the min–max of `register.document.read_at` and `register.dataset.dataset`, read as `reader`, equal an independent SQL in the test | `test/db/about-data-age.test.ts` "reads the loaded read dates and the dataset tag" |
+| 8 | Database down | The page answers 200. The data-age section and the coverage sentence show `about.age.failed`, and `about.dataAgeFailed` is logged. | `e2e/db-down.spec.ts` (extended) "/slik-fungerer-peerless answers 200 and says the dates could not be read" |
+| 9 | 375 and 320 px | No horizontal scroll. The contents are a bordered box above the sections, and header and footer links resolve. | `e2e/about.spec.ts` "no horizontal scroll at 375 and 320 px" |
+| 10 | 1280 px, scrolled | The contents stay in view (`position: sticky`), and a click focuses the section's `h2` (UX-DR66) | `e2e/about.spec.ts` "the contents stay in view and move focus" |
+| 11 | Limitations | The six sentences render. The covered industry comes from `coveredIndustries()`, never a literal. The VAT sentence's source bullet is in `docs/key-figures.md`. | `test/about/about-page.test.ts` "the limitations name the covered industry from the register", "the VAT limitation rests on docs/key-figures.md" |
+| 12 | Front page step 2 | `front.steps.2.body` no longer promises a reason per company | `test/about/about-page.test.ts` "the front page promises no match basis" |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/app/slik-fungerer-peerless/page.tsx` -- becomes the async reader (`await connection()`, data age and coverage with try/catch → `log`), rendering a new `src/components/about-body.tsx` (pure, takes `dataAge` and `coverage`, unit-rendered).
+- `src/components/about-anchors.ts` -- keeps `DOCUMENTS_PARAGRAPH_ID`/`_HREF`; adds `SOURCES_ID = 'kilder'` (footer `site-footer.tsx` uses it) and `ABOUT_SECTIONS`.
+- `src/server/about.ts` (new, `import 'server-only'`) -- `loadDataAge(sql = readerSql())`: one statement of min/max of `register.filing.read_at` and `register.document.read_at` plus `(select dataset from register.dataset)`. Dates come back as `Date`, and the tag is checked like `datasetTag` in `src/server/analysis.ts:394`.
+- `src/server/search.ts` `coveredIndustries`, `src/messages/industry.ts` `industryInSentence`/`joinList` -- reuse for the limitation.
+- `src/components/header-search-slot.tsx` -- the failure pattern to copy.
+- `src/analysis/measurement.ts` (new) -- `MEASUREMENT` (id, numerator/denominator or count, formatter, report, line) and `reportSaysBothOff`, moved out of `test/analysis/whole-band-report.test.ts`, which then imports it.
+- `src/engine/format.ts` -- `formatPercent`, `formatPercentagePoints`, `formatPercentagePointsFine`, `formatCount`, `formatReadDate`; no new formatter.
+- `src/messages/nb.json` -- `about.toc.*`, `about.funnel.*`, `about.ai.*`, `about.measure.*`, `about.limits.*`, `about.age.*`. The existing `about.sources.*` stays untouched.
+- `src/logger.ts` -- add the event `about.dataAgeFailed` to the closed set.
+- `e2e/db-down.spec.ts:69` -- extend. `e2e/about.spec.ts` -- new. `test/check-routes.test.ts` -- unchanged (same route).
+- Deferred work: no entry names 5.6, «Slik fungerer», «about page» or FR-72 (grep 2026-12-06). epics.md:240 item 7 is taken here. `technical-note-architecture.md` has no pointer to the copy convention today; it only cites EXPERIENCE.md per state (lines 108, 114, 138 …).
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `test/fixtures/about/kilder.html` -- capture `#kilder` from d90e2e2's render first (row 2).
+- [ ] `src/analysis/measurement.ts`, `test/analysis/measurement-report.test.ts`, `test/analysis/whole-band-report.test.ts` -- figures and the report tests (rows 3, 5, 6).
+- [ ] `src/server/about.ts`, `test/db/about-data-age.test.ts`, `src/logger.ts` -- data age (row 7).
+- [ ] `nb.json`, `about-anchors.ts`, `about-body.tsx`, `page.tsx`, `site-footer.tsx`, `test/about/about-page.test.ts` -- the page (rows 1–4, 11).
+- [ ] `e2e/about.spec.ts`, `e2e/db-down.spec.ts` -- rows 8–10.
+- [ ] `technical-note-architecture.md` (the copy-convention pointer; item 7 marked done in epics.md:240), EXPERIENCE.md rows 52 and 249, epics.md UX-DR35/UX-DR64, PRD FR-72 if a decision changes it, AGENTS.md (the about page reads the data age as `reader`), each with a `(change)` line.
+
+**Acceptance Criteria:**
+- Given epics.md Story 5.6's criteria, when the PR is reviewed, then each holds as the matrix row that implements it shows. The PR has the «Planning documents:» line and screenshots at 1280, 375 and 320 px.
+
+## Implementation Notes
+
+## Spec Change Log
+
+## Review Triage Log
+
+## Verification
+
+**Commands** (AGENTS.md "Full verification", in order):
+1. `pnpm check:pins`, `check:env`, `lint`, `typecheck`.
+2. `pnpm test --maxWorkers=2`.
+3. `pnpm dump:explanations` (rows exist), `pnpm seed` ×2, `seed:export`; `git status seed/` is clean.
+4. `pnpm test:db`, `test:ingest`.
+5. `pnpm build`, `check:routes`.
+6. `pnpm test:e2e --project=chromium`, `--project=db-down`, `--project=synthetic --no-deps`.
+7. `restore:explanations`, `explain --plan --all`, `restore:documents`.

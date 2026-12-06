@@ -2,7 +2,7 @@
 title: 'Story 5.6: "Slik fungerer Peerless" in full'
 type: 'feature'
 created: '2026-12-06'
-status: 'ready-for-dev'
+status: 'in-progress'
 baseline_commit: 'd90e2e247f21e1f57d78188402974389ed527508'
 route: 'dispatch'
 review_loop_iteration: 0

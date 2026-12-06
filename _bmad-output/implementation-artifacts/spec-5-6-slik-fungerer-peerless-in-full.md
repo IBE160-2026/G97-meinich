@@ -90,6 +90,14 @@ Each row names the test that fails when its code is removed. The implementation 
 
 ## Implementation Notes
 
+- **Row 5, the space before a unit.** The report tables write U+00A0 before «%» and «pp», but the rule's sentence (`Stage 5 is kept if and only if …`, layer report line 127) writes a plain space («3,0 pp»). `MEASUREMENT.ruleBound.line` holds the line as committed, and `standsIn` in `test/analysis/measurement-report.test.ts` lets the space before a unit match either; everything else is compared as it is. The report is not changed.
+- **Row 6's sections.** The classification's rule and result stand in the KI section (epics.md puts them under where AI is used), so the no-unbacked-figure check runs over the rendered `ki` and `maling` sections, and over every `about.ai.*` and `about.measure.*` key.
+- **Data age copy beyond the spec.** When both ends of a range format to the same day the page writes one date (`about.age.filingsOneDay`, `about.age.documentsOneDay`), as FR-64's peer dates do. The `full` tag's sentence, «Dette er et fullt datasett for bransjene Peerless dekker, bygget fra Brønnøysundregistrene.», is not in the spec; it is the switch's second case and is shown only after `pnpm seed:full` (Story 5.7).
+- **One failure for both reads.** The page reads the data age and the covered industries in one `try` (`Promise.all`); either failing logs one `about.dataAgeFailed` and shows `about.age.failed` in both places. The log line is held by `test/about/about-page-read.test.ts`, since the e2e server's log is not read.
+- **Guard lists.** The new copy's number words («fem», «fire», «to», «fjerdedel») and phrase-matcher hits are added to the hand-written expected lists in `test/explanation/figure-test.test.ts` and `test/explanation/phrase-test.test.ts`; no matcher changes.
+- **`e2e/analysis-states.spec.ts`**'s about-page test, which asserted «Kilder og lisens» as the only `h2`, now asserts the six section headings and scopes the copy checks to `#kilder`'s section.
+- **`loadDataAge`** takes an optional client like the other request-path reads, and `test/request-path-client.test.ts` covers it.
+
 ## Spec Change Log
 
 ## Review Triage Log

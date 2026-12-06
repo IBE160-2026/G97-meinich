@@ -1,5 +1,6 @@
 // The request path reads only through readerSql() (Story 4.2, decision 8):
-// loadSubject, loadCandidates and (Story 4.4) loadExplanation take an optional client so the seed loader
+// loadSubject, loadCandidates, (Story 4.4) loadExplanation and (Story 5.6)
+// loadDataAge take an optional client so the seed loader or a database test
 // can pass its transaction, and nothing under src/app or src/components
 // passes one. Found with the TypeScript parser, so a call split over lines
 // or reached through a namespace import is still seen.
@@ -11,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 const root = process.cwd();
 
 /** The parameters each function takes before its optional client. */
-const BEFORE_CLIENT: Readonly<Record<string, number>> = { loadSubject: 1, loadCandidates: 3, loadExplanation: 1 };
+const BEFORE_CLIENT: Readonly<Record<string, number>> = { loadSubject: 1, loadCandidates: 3, loadExplanation: 1, loadDataAge: 0 };
 
 function sources(dir: string): string[] {
   return readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
@@ -42,7 +43,7 @@ function calls(file: string, text: string): Call[] {
 /** The calls that pass a client: more arguments than the function takes before it. */
 const passingAClient = (found: readonly Call[]) => found.filter((call) => call.args > (BEFORE_CLIENT[call.name] ?? Infinity));
 
-describe('the request path passes no client to loadSubject, loadCandidates or loadExplanation', () => {
+describe('the request path passes no client to loadSubject, loadCandidates, loadExplanation or loadDataAge', () => {
   it('the probe sees a client passed, plainly, through a namespace and over lines', () => {
     const probe = [
       'loadSubject(orgnr, tx);',
@@ -52,12 +53,15 @@ describe('the request path passes no client to loadSubject, loadCandidates or lo
       'loadCandidates(orgnr, code, year);',
       'loadExplanation(orgnr, tx);',
       'loadExplanation(orgnr);',
+      'loadDataAge(tx);',
+      'loadDataAge();',
     ].join('\n');
     expect(passingAClient(calls('probe.ts', probe))).toEqual([
       { name: 'loadSubject', args: 2 },
       { name: 'loadCandidates', args: 4 },
       { name: 'loadCandidates', args: 4 },
       { name: 'loadExplanation', args: 2 },
+      { name: 'loadDataAge', args: 1 },
     ]);
   });
 

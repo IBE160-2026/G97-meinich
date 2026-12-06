@@ -34,6 +34,10 @@ export const LOG_EVENTS = [
   // or the phrase test refused it against the default analysis now; the
   // `reason` field says which check, and no field names the company.
   'analysis.explanationWithheld',
+  // Story 5.6: the about page's read of the data age or the covered
+  // industries failed; the page answers 200 and says the dates could not
+  // be read.
+  'about.dataAgeFailed',
 ] as const;
 
 export type LogEvent = (typeof LOG_EVENTS)[number];

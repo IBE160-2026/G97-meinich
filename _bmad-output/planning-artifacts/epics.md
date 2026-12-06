@@ -236,7 +236,7 @@ PRD ids are kept (FR numbers are stable; out-of-order ids are as in the PRD). St
 4. [Funnel] "v1: AS only" segmentation wording (FR-9).
 5. [OCR] The prior-year column for revenue growth (key figure 14's `sumDriftsinntekter` prior year).
 6. [Embeddings] Move pgvector out of "Deferred" in the TN when embeddings are scheduled.
-7. [Docs] A pointer from the technical note to the UI copy convention (EXPERIENCE vocabulary / message files).
+7. [Docs] A pointer from the technical note to the UI copy convention (EXPERIENCE vocabulary / message files). Done in Story 5.6: the technical note's consistency conventions have a row «UI copy».
 
 ### UX Design Requirements
 
@@ -281,7 +281,7 @@ v1 only; DESIGN.md is visual, EXPERIENCE.md behavioural; spines win over mocks.
 - UX-DR32: Tag (non-interactive state label, never sole carrier of a number; soft variant); no uncertain-classification tag in v1 (stages 4 and 5 select nothing, Story 5.2); tooltip (background, divider border, shadow, value 13px/600 tabular; supplementary only; one open at a time on touch; phone: opens above plot with leader line).
 - UX-DR33: AI marking: ✦ only on the explanation as a whole; in v1 no match basis rests on a classification and no peer is flagged, so the Peers tab carries no ✦ (Story 5.2); never on "Hvorfor med" or any number; glyph `aria-hidden`, screen readers hear "KI-generert" once per cell; SVG fallback if Inter lacks U+2726.
 - UX-DR34: Footer source line on every page: "Data fra Brønnøysundregistrene, bearbeidet av Peerless · Kilder og lisens", "Kilder og lisens" linking to the about page's sources section.
-- UX-DR35: About page `/slik-fungerer-peerless`, sections with a TOC: funnel in plain words; where AI is used and the FR-53 test sentence ("En automatisk test sjekker hver lagrede forklaring …"); what is measured (SM-1, SM-2) or "Målingen pågår …"; sources and licence (NLOD credit for API figures; separate document-figure paragraph); limitations (VAT on receivable days, `smaaForetak` coverage); data age.
+- UX-DR35: About page `/slik-fungerer-peerless`, sections with a TOC (sticky on desktop, a bordered box on phone): funnel in plain words; where AI is used, the FR-53 test sentence ("En automatisk test sjekker hver lagrede forklaring …") and the phrase test's; what is measured (SM-1, SM-2), each figure held to a line of its committed report; limitations (VAT on receivable days, cost lines, FTEs, `smaaForetak`, the covered industry, the calendar year); sources and licence (NLOD credit for API figures; separate document-figure paragraph); data age, read as `reader`. Built in Story 5.6.
 - UX-DR36: Front page `/`: one honest headline plus one sentence stating v1 covers 62.100; hero search; "Slik fungerer det" in three numbered steps (1px navy-900 top rule, `label-strong` title, one sentence), stacked on phone; link to the about page; under the search, links to demo A, B and C with one line each on what the example shows (Story 5.8); no SaaS buttons, no "Kom i gang".
 - UX-DR37: Scroll container for every overflowable table/chart: `overflow-x: auto`, `tabindex="0"`, `role="region"`, descriptive `aria-label` (e.g. "Nøkkeltall, kan rulles sideveis"), visible focus, edge-fade cue.
 
@@ -313,7 +313,7 @@ v1 only; DESIGN.md is visual, EXPERIENCE.md behavioural; spines win over mocks.
 - UX-DR61: Lookup error: `role="alert"` "Noe gikk galt. Prøv igjen om litt."; no partial figures.
 - UX-DR62: Data date "Regnskapsår YYYY · hentet D. mon. YYYY" in company header and every provenance drill-down.
 - UX-DR63: Source attribution: footer line on every page; about page NLOD credit for API figures plus separate document-figure paragraph ("Tall fra innsendte årsregnskap er lest av Peerless …"), publication gated on the licence assessment; "Ikke i demodataene" popover links to it.
-- UX-DR64: Measurement pending (about page): "Målingen pågår. Resultatene publiseres her når de foreligger." as a plain paragraph, no placeholder figures, replaced by results once SM-1/SM-2 exist.
+- UX-DR64: Measurement pending (about page): "Målingen pågår. Resultatene publiseres her når de foreligger." as a plain paragraph, no placeholder figures, replaced by results once SM-1/SM-2 exist. **Replaced by the results (Story 5.6, decision 4):** both reports exist, so the sentence is not in `nb.json` and has no code path.
 
 **Accessibility**
 

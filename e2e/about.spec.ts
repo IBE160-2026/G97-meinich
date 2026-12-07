@@ -41,7 +41,9 @@ for (const width of [375, 320]) {
     await noSidewaysScroll(page);
     // The contents: a bordered box above the first section, not sticky.
     await expect(contents(page)).toBeVisible();
+    // Preflight gives every element a solid border style of width 0, so the width is what shows a border.
     await expect(contents(page)).toHaveCSS('border-top-style', 'solid');
+    await expect(contents(page)).toHaveCSS('border-top-width', '1px');
     await expect(contents(page)).toHaveCSS('position', 'static');
     await expect(async () => {
       const box = await contents(page).boundingBox();

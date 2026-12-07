@@ -24,7 +24,7 @@ Epic 5 turns v1 into something a sensor can trust, follow and run. It measured t
 - **About page (5.6):** keeps "Kilder og lisens" and its document-figure paragraph exactly as the demo-seed story left them; adds a table of contents and sections:
   - the five funnel stages in plain language, no formulas, and that stages 4 and 5 were measured and switched off in v1;
   - where AI is used: classification (computed and stored, chooses no peer in v1) and the explanation; the model never calculates; the exact sentences «En automatisk test sjekker hver lagrede forklaring mot tallene Peerless har regnet ut. En tekst med et tall som ikke finnes i beregningen, kommer ikke gjennom testen og tas ikke med.» and «En annen automatisk test stopper en tekst som gir råd eller påstår årsaker, og den tas heller ikke med.»; the classification's fixed rule, result and decision;
-  - measurement: SM-1/SM-2 figures from committed reports, otherwise «Målingen pågår. Resultatene publiseres her når de foreligger.» as a plain paragraph with no placeholder figures; a test fails if the page shows a measurement figure with no report behind it;
+  - measurement: SM-1/SM-2 figures from committed reports; both reports exist, so «Målingen pågår …» is not on the page and has no code path (Story 5.6, decision 4); a test fails if the page shows a measurement figure with no report behind it;
   - limitations: VAT in receivable days, cost-line classification, FTEs from the notes, the `smaaForetak` limit, only 62.100 covered;
   - data age.
   - The page must describe the interface as 5.8 left it (Norwegian tab names, tab questions, «Vis alle», the open waterfall). The technical note gains a pointer to EXPERIENCE's vocabulary and the message files as the UI copy convention.

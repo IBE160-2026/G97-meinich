@@ -95,6 +95,30 @@ describe('Slik fungerer Peerless', () => {
     expect(reportSaysBothOff(REPORT, options)).toBe(false);
   });
 
+  it('each measurement sentence has each figure in its own place', () => {
+    // The values are written here by hand, with U+00A0 before "%" and "pp" as format.ts writes it,
+    // so a swap of two placeholders in about-body.tsx fails although every figure is still on the page.
+    const NB = ' ';
+    const fill = (id: keyof typeof nb, vars: Readonly<Record<string, string>>) =>
+      Object.entries(vars).reduce((sentence, [name, value]) => sentence.split(`{${name}}`).join(value), nb[id]);
+    const expected: readonly (readonly [string, string])[] = [
+      ['ki', fill('about.ai.rule', { grense: `3,0${NB}pp` })],
+      ['ki', fill('about.ai.result', { presisjon: `+2,967${NB}pp`, dekning: `+1,422${NB}pp` })],
+      ['maling', fill('about.measure.peers.set', { par: '900', selskaper: '30' })],
+      ['maling', fill('about.measure.peers.industry', { presisjon: `36,6${NB}%` })],
+      ['maling', fill('about.measure.peers.fingerprint', { presisjon: `36,6${NB}%`, dekning: `73,0${NB}%` })],
+      ['maling', fill('about.measure.ocr.sample', { innleveringer: '20' })],
+      ['maling', fill('about.measure.ocr.figures', { tall: '804', andel: `89,9${NB}%`, feil: '2' })],
+      ['maling', fill('about.measure.ocr.reconciled', { avstemt: '17', innleveringer: '20' })],
+    ];
+    expect(expected).toHaveLength(8);
+    const html = render();
+    for (const [id, sentence] of expected) {
+      expect(sentence, sentence).not.toMatch(/{/);
+      expect(section(html, id), sentence).toContain(`>${sentence}</p>`);
+    }
+  });
+
   it('the two test sentences stand verbatim', () => {
     const ai = section(render(), 'ki');
     // epics.md, Story 5.6, character for character.

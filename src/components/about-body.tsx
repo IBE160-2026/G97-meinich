@@ -243,7 +243,7 @@ function DataAgeSection({ dataAge }: { readonly dataAge: DataAgeState }) {
       <div data-testid="about-age">
         {dataAge.kind === 'failed' ? (
           <p className="m-0">{t('about.age.failed')}</p>
-        ) : dataAge.dataset === null ? (
+        ) : dataAge.dataset === null && dataAge.filings === null && dataAge.documents === null ? (
           <p className="m-0">{t('about.age.none')}</p>
         ) : (
           <>
@@ -253,7 +253,7 @@ function DataAgeSection({ dataAge }: { readonly dataAge: DataAgeState }) {
             {dataAge.documents === null ? null : (
               <p className={P}>{rangeSentence(dataAge.documents, 'about.age.documents', 'about.age.documentsOneDay')}</p>
             )}
-            <p className={P}>{t(datasetSentence(dataAge.dataset))}</p>
+            {dataAge.dataset === null ? null : <p className={P}>{t(datasetSentence(dataAge.dataset))}</p>}
             <p className="m-0">{t('about.age.notUpdated')}</p>
           </>
         )}

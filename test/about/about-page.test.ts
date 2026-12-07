@@ -204,6 +204,14 @@ describe('the data age', () => {
     expect(age).toBe(`${nb['about.age.title']} ${nb['about.age.none']}`);
   });
 
+  it('shows the read dates it has when no dataset tag is loaded, and no dataset sentence', () => {
+    // Rows loaded without the seed's register.dataset row (Story 5.6 review): the dates stand, «Ingen data er lastet.» does not.
+    const age = text(section(render({ ...READ, dataAge: { ...AGE, documents: null, dataset: null } }), 'dataalder'));
+    expect(age).toBe(
+      `${nb['about.age.title']} Registeropplysningene og nøkkeltallene ble lest fra Brønnøysundregistrene mellom 2. okt. 2026 og 14. nov. 2026. ${nb['about.age.notUpdated']}`,
+    );
+  });
+
   it('says the figures could not be read when the read failed, in the data age and the coverage sentence', () => {
     const html = render({ dataAge: { kind: 'failed' }, coverage: { kind: 'failed' } });
     expect(text(section(html, 'dataalder'))).toBe(`${nb['about.age.title']} ${nb['about.age.failed']}`);

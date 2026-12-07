@@ -133,6 +133,9 @@ function Ai() {
       <p className={P} data-testid="about-figure-test">
         {t('about.ai.figureTest')}
       </p>
+      <p className={P} data-testid="about-not-instruction">
+        {t('about.ai.notInstruction')}
+      </p>
       <p className={P} data-testid="about-phrase-test">
         {t('about.ai.phraseTest')}
       </p>

@@ -128,6 +128,10 @@ describe('Slik fungerer Peerless', () => {
     expect(ai).toContain(
       '>En annen automatisk test stopper en tekst som gir råd eller påstår årsaker, og den tas heller ikke med.</p>',
     );
+    // FR-72: the rule is enforced by the test, not by instruction (Meinich, 2026-12-07), right after the figure test's sentence.
+    expect(ai).toContain(
+      'tas ikke med.</p><p class="m-0 mb-3" data-testid="about-not-instruction">Regelen håndheves av testen, ikke ved å be språkmodellen om å følge den.</p>',
+    );
     // The classification is stored and chooses no peer; the model never calculates.
     expect(text(ai)).toContain(
       'Klassifiseringen er regnet ut og lagret for aksjeselskapene i bransjen, men i denne versjonen velger den ingen sammenlignbare selskaper.',

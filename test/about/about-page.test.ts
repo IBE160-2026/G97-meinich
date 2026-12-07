@@ -187,7 +187,7 @@ describe('the data age', () => {
   it('says when the filings and the documents were read, and which dataset is loaded', () => {
     const age = text(section(render(), 'dataalder'));
     expect(age).toContain(
-      'Registeropplysningene og nøkkeltallene ble lest fra Brønnøysundregistrene mellom 2. okt. 2026 og 14. nov. 2026.',
+      'Nøkkeltallene ble lest fra Brønnøysundregistrene mellom 2. okt. 2026 og 14. nov. 2026.',
     );
     // Both ends on the same day: one date.
     expect(age).toContain('Tallene fra årsregnskapene ble lest 20. okt. 2026.');
@@ -208,7 +208,7 @@ describe('the data age', () => {
     // Rows loaded without the seed's register.dataset row (Story 5.6 review): the dates stand, «Ingen data er lastet.» does not.
     const age = text(section(render({ ...READ, dataAge: { ...AGE, documents: null, dataset: null } }), 'dataalder'));
     expect(age).toBe(
-      `${nb['about.age.title']} Registeropplysningene og nøkkeltallene ble lest fra Brønnøysundregistrene mellom 2. okt. 2026 og 14. nov. 2026. ${nb['about.age.notUpdated']}`,
+      `${nb['about.age.title']} Nøkkeltallene ble lest fra Brønnøysundregistrene mellom 2. okt. 2026 og 14. nov. 2026. ${nb['about.age.notUpdated']}`,
     );
   });
 

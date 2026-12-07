@@ -153,6 +153,24 @@ Fixes in `71acfb0`, `ea7cc40`, `6529580`, `23cea2b`, `4965e7d`, `e58c591` (code 
 | 27 | The spec is `in-progress`, its tasks unchecked, no session file or AI-log entry | Blind Hunter, Acceptance Auditor | false | Written in this pass: the status commit sets the spec to `in-review` and the story to `review` |
 | 28 | The PR's «Planning documents:» line and screenshots | Acceptance Auditor | false | For the PR; screenshots at 1280, 375 and 320 px are in `.local/screenshots/story-5.6/` |
 
+### Pass 2 (2026-12-07, the review session's GitHub review 6230011486 on PR #109, at `c478955`, 10 line comments; triage by the BMAD session)
+
+Fixes in `1270026` (docs) and `cb00caa` (copy, by Meinich's decision). Each row names who raised it.
+
+| # | Finding | Raised by | Verdict | Disposition |
+|---|---|---|---|---|
+| 1 | `docs/ai-log.md:1390` quoted «Endringen ble +2,967 pp i presisjon …», which Meinich's wording replaced in `8b44fb5` | review session | low | Fixed, `1270026`: the entry quotes the sentence the page holds and says it came from Meinich after pass 1; the test it names holds it. The entry was edited in place, against `ai-log.md`'s rule that entries are never edited, because it belongs to this PR and is not merged (Meinich, 2026-12-07) |
+| 2 | The session file named the PR but not its CI run | review session | low | Fixed, `1270026`: run 47919625632 on `c478955`, green, 19 min; 47919591144 on `4fa7ef6` cancelled by the next push |
+| 3 | FR-72's «not by instruction» is not on the page (`nb.json:324`) | review session | low | Fixed by Meinich's decision, `cb00caa`: `about.ai.notInstruction` as its own paragraph after `about.ai.figureTest`, which stays verbatim; Spec Change Log |
+| 4 | `about.age.notUpdated` says «lest», the analysis page «hentet» (`nb.json:357`) | review session | low | Fixed by Meinich's decision, `cb00caa`: «… datoen tallene ble hentet» |
+| 5 | `src/server/about.ts:37`: can the dataset subquery return more than one row? | review session | false | Checked by the review session: `register.dataset` holds at most one row (`id … CHECK (id = 1)`); no change |
+| 6 | `src/app/slik-fungerer-peerless/page.tsx:25`: one `try` over both reads | review session | false | Checked: as Implementation Notes and row 8 say; the log line is held by `test/about/about-page-read.test.ts`; no change |
+| 7 | `src/components/section-link.tsx:32`: does the fix change focus elsewhere? | review session | false | Checked: `FocusManager` unchanged; chromium 232 on `f1c80b9` covers the tab-change and navigation focus tests; no change |
+| 8 | `src/analysis/measurement.ts:92`: 17 and 20 in one cell | review session | false | Checked against `ocr-sm2.md` lines 88–92; the probes refuse 32 and 0; the whole-sentence test holds their order; no change |
+| 9 | The PRD's FR-72 «until then … pending» | review session | false | Checked: both reports exist, so the requirement is in its first state; no change |
+| 10 | `deferred-work.md:590`: the db-down figures and the owner | review session | false | Checked against the terminal; Meinich accepted 5.7; no change |
+| 11 | Chromium for pass 2 was about to run on the database as step 7 leaves it (local document rows, `sample` rows), not as `pnpm seed` leaves it | BMAD session | medium | Meinich's terminal ran `dump:explanations` (nothing written) and `pnpm seed` before chromium; step 7 was run again after it |
+
 ### Found, not fixed
 
 - `e2e/db-down.spec.ts:40`, the analysis paths, run close to the 30 000 ms test limit (one timeout on `.next` from `1adc69a`, 28,2 s on a rerun; 18,0–19,5 s in CI for PR #107). It timed out again on `.next` from `9ba2deb` (30,1 s) and passed on `f1c80b9`. Unchanged by this story. `deferred-work.md`, owner Story 5.7, accepted by Meinich on 2026-12-07 (`5df5569`).
@@ -169,7 +187,7 @@ Fixes in `71acfb0`, `ea7cc40`, `6529580`, `23cea2b`, `4965e7d`, `e58c591` (code 
 7. `restore:explanations`, `explain --plan --all`, `restore:documents`.
 
 **Results** (2026-12-07):
-- Steps 1–2 on the review fixes (`9ba2deb`) and again on the copy after Meinich's decisions (`f1c80b9`): pins, env, lint, typecheck; 2 882 unit tests. `pnpm build` and `check:routes` pass.
+- Steps 1–2 on the review fixes (`9ba2deb`), again on the copy after Meinich's decisions (`f1c80b9`), and on pass 2 (`cb00caa`): pins, env, lint, typecheck; 2 882 unit tests. `pnpm build` and `check:routes` pass.
 - Step 3: the table equalled dump `20261204T081007Z` (4 611 rows), so `dump:explanations` wrote nothing. Seed ×2 loaded 4 541 explained and 32 failed, withholding 0; `seed:export` left `seed/` unchanged.
 - Step 4 on `1adc69a`: 287 and 392 passed. The rerun on the review fixes in the session was stopped by Claude Code on low system memory. Meinich's run on the seeded database at `9ba2deb`: `test:db` 287 passed (28 files), `test:ingest` 392 passed. The later copy commit changes no database code.
 - Step 6 (Meinich's terminal, the review session read the results), one project at a time, one worker, `synthetic` last:
@@ -177,8 +195,9 @@ Fixes in `71acfb0`, `ea7cc40`, `6529580`, `23cea2b`, `4965e7d`, `e58c591` (code 
   - `.next` from `9ba2deb`: chromium 232, synthetic 44; db-down 6 and the same timeout, after 30,1 s.
   - `.next` from `f1c80b9`: chromium 232 (10,4 min), db-down 7 (1,3 min), synthetic 44 (2,0 min). `db-down.spec.ts:40` passed this time.
   - The timeout came on `1adc69a` and `9ba2deb`, not on `f1c80b9`; the test is unchanged by this story (Review Triage Log, «Found, not fixed»; `deferred-work.md`, owner Story 5.7, accepted by Meinich on 2026-12-07).
-  - After the runs (Meinich's psql): `register.explanation` 4 541 explained and 32 failed, no sample; `register.document` 1 595 rows; no SYNTETISK company; 331 `document_figure_orgnrs`.
-- Step 7, run twice: before the step-4 rerun, and again after the e2e on `f1c80b9`, with the same counts:
+  - `.next` from `cb00caa` (pass 2), after `dump:explanations` (nothing written) and `pnpm seed`: chromium 232 passed (7,9 min). Meinich's psql then read 4 541 explained and 32 failed, 1 595 documents and no SYNTETISK company; `seed/` was clean.
+  - After the runs on `f1c80b9` (Meinich's psql): `register.explanation` 4 541 explained and 32 failed, no sample; `register.document` 1 595 rows; no SYNTETISK company; 331 `document_figure_orgnrs`.
+- Step 7, run three times with the same counts: before the step-4 rerun, after the e2e on `f1c80b9`, and after the chromium run on `cb00caa`:
   - `restore:explanations` from `20261204T081007Z`: 38 inserted, 4 573 skipped as identical. md5 per (sample, status), each equal to the manifest:
     - full run explained: 4 541, `2ddd72258efdfa775f0bdcbedb449843`;
     - full run failed: 32, `1f3b9f3849e8862127e4a2d43324b6da`;

@@ -325,7 +325,7 @@
   "about.ai.classification": "Klassifiseringen er regnet ut og lagret for aksjeselskapene i bransjen, men i denne versjonen velger den ingen sammenlignbare selskaper.",
   "about.ai.terms": "Presisjon er hvor stor andel av de valgte selskapene som virkelig er sammenlignbare. Dekning er hvor stor andel av de sammenlignbare selskapene som blir valgt.",
   "about.ai.rule": "Klassifiseringen ble målt mot et fasitsett etter en regel som ble bestemt før målingen: den skulle brukes bare hvis den ga minst {grense} høyere presisjon og høyst {grense} lavere dekning enn forretningsmodellen alene.",
-  "about.ai.result": "Den ga {presisjon} høyere presisjon og {dekning} høyere dekning. Presisjonen steg mindre enn regelen krever, så klassifiseringen velger ingen sammenlignbare selskaper i denne versjonen.",
+  "about.ai.result": "Endringen ble {presisjon} i presisjon og {dekning} i dekning. Presisjonen steg mindre enn regelen krever, så klassifiseringen velger ingen sammenlignbare selskaper i denne versjonen.",
   "about.ai.explanation": "Forklaringen på fanen Oversikt er skrevet på forhånd for standardgruppen av sammenlignbare selskaper og lagret. Den er merket ✦ {merke}, og hvert tall i den lenker til der Peerless har regnet det ut. Når du endrer gruppen, vises ikke forklaringen.",
   "about.ai.figureTest": "En automatisk test sjekker hver lagrede forklaring mot tallene Peerless har regnet ut. En tekst med et tall som ikke finnes i beregningen, kommer ikke gjennom testen og tas ikke med.",
   "about.ai.phraseTest": "En annen automatisk test stopper en tekst som gir råd eller påstår årsaker, og den tas heller ikke med.",

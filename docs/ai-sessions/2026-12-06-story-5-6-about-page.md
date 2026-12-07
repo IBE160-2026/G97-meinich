@@ -3,7 +3,7 @@
 **Date:** 2026-12-06 – 2026-12-07
 **Tool:** Claude Code (Opus 5.5). Two BMAD sessions built the story: the first (transcript `65e2011a-cfb7-49a3-994c-de3bb063af83`) wrote the spec, built the page and stopped when chromium e2e ran out of memory. The second (this file's author) made Meinich's copy decisions, fixed what e2e found, showed the remaining guards failing, ran step 7 and a four-layer `bmad-code-review` in subagents (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor). A separate review session read the branch and the e2e results and wrote several of the prompts.
 **Story / issue:** #108, Story 5.6 (FR-72; UX-DR35, UX-DR64, UX-DR66)
-**Result:** branch `story/5.6-about-page`, commits `dc22f16`..HEAD, not pushed; no PR yet.
+**Result:** branch `story/5.6-about-page`, commits `dc22f16`..HEAD; PR [#109](https://github.com/IBE160-2026/G97-meinich/pull/109).
 
 ## Goal
 
@@ -90,5 +90,6 @@ Meinich pasted every «Fra meg:» prompt. The review session wrote several of th
 
 - Spec: `_bmad-output/implementation-artifacts/spec-5-6-slik-fungerer-peerless-in-full.md` (Spec Change Log, Review Triage Log)
 - Issue: #108
+- PR: [#109](https://github.com/IBE160-2026/G97-meinich/pull/109)
 - AI log: `docs/ai-log.md`, 2026-12-07 entry
 - Session log: `.logs/christian-meinich/927-…`

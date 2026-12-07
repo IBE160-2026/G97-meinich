@@ -390,7 +390,8 @@ select e.status,
  where e.orgnr = $1::text
    and not e.sample`;
 
-function datasetTag(value: string, column: string): DatasetTag {
+/** A stored dataset tag, checked against the two the tables allow; about.ts reads the loaded tag through it too. */
+export function datasetTag(value: string, column: string): DatasetTag {
   if (value !== 'demo' && value !== 'full') throw new TypeError(`${column}: not a dataset tag`);
   return value;
 }

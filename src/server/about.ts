@@ -4,6 +4,7 @@ import 'server-only';
 // dataset is loaded. Read as `reader` through readerSql(), in one
 // statement. A failed read throws; the page logs it and says so.
 import type { DatasetTag } from '../analysis/explanation-card.ts';
+import { datasetTag } from './analysis.ts';
 import { readerSql, type ReaderSql } from './db.ts';
 
 export interface ReadRange {
@@ -41,12 +42,6 @@ function range(from: Date | null, to: Date | null, column: string): ReadRange | 
   return { from, to };
 }
 
-function datasetTag(value: string | null): DatasetTag | null {
-  if (value === null) return null;
-  if (value !== 'demo' && value !== 'full') throw new TypeError('dataset.dataset: not a dataset tag');
-  return value;
-}
-
 /** The loaded data's read dates and dataset tag. Throws when the read fails or a value is not what the tables allow. */
 export async function loadDataAge(sql: ReaderSql = readerSql()): Promise<DataAge> {
   const [row] = await sql.unsafe<DataAgeRow[]>(DATA_AGE_SQL);
@@ -54,6 +49,6 @@ export async function loadDataAge(sql: ReaderSql = readerSql()): Promise<DataAge
   return {
     filings: range(row.filings_from, row.filings_to, 'filing.read_at'),
     documents: range(row.documents_from, row.documents_to, 'document.read_at'),
-    dataset: datasetTag(row.dataset),
+    dataset: row.dataset === null ? null : datasetTag(row.dataset, 'dataset.dataset'),
   };
 }

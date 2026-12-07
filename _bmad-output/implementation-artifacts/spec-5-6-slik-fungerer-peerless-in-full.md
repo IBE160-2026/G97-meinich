@@ -154,7 +154,7 @@ Fixes in `71acfb0`, `ea7cc40`, `6529580`, `23cea2b`, `4965e7d`, `e58c591` (code 
 
 ### Found, not fixed
 
-- `e2e/db-down.spec.ts:40`, the analysis paths, run close to the 30 000 ms test limit (one timeout on `.next` from `1adc69a`, 28,2 s on a rerun; 18,0–19,5 s in CI for PR #107). Unchanged by this story. `deferred-work.md`, owner Story 5.7 or a GitHub issue, Meinich to decide (`5df5569`).
+- `e2e/db-down.spec.ts:40`, the analysis paths, run close to the 30 000 ms test limit (one timeout on `.next` from `1adc69a`, 28,2 s on a rerun; 18,0–19,5 s in CI for PR #107). It timed out again on `.next` from `9ba2deb` (30,1 s) and passed on `f1c80b9`. Unchanged by this story. `deferred-work.md`, owner Story 5.7, accepted by Meinich on 2026-12-07 (`5df5569`).
 
 ## Verification
 
@@ -168,15 +168,24 @@ Fixes in `71acfb0`, `ea7cc40`, `6529580`, `23cea2b`, `4965e7d`, `e58c591` (code 
 7. `restore:explanations`, `explain --plan --all`, `restore:documents`.
 
 **Results** (2026-12-07):
-- Steps 1–2 on the review fixes (`9ba2deb`): pins, env, lint, typecheck; 2 882 unit tests. `pnpm build` and `check:routes` pass.
+- Steps 1–2 on the review fixes (`9ba2deb`) and again on the copy after Meinich's decisions (`f1c80b9`): pins, env, lint, typecheck; 2 882 unit tests. `pnpm build` and `check:routes` pass.
 - Step 3: the table equalled dump `20261204T081007Z` (4 611 rows), so `dump:explanations` wrote nothing. Seed ×2 loaded 4 541 explained and 32 failed, withholding 0; `seed:export` left `seed/` unchanged.
-- Step 4 on `1adc69a`: 287 and 392 passed. The rerun on the review fixes was stopped by Claude Code on low system memory, before it ended; open for Meinich's run.
-- Step 6 (Meinich's terminal, the review session read the results), on `.next` from `1adc69a`: chromium 232 passed; synthetic 44 passed; db-down 7 passed on a rerun, after one timeout of `e2e/db-down.spec.ts:40` (Review Triage Log, «Found, not fixed»). Not yet rerun on the review fixes.
-- Step 7, before the step-4 rerun:
-  - `restore:explanations` from `20261204T081007Z`: 38 inserted, 4 573 skipped as identical; md5 per (sample, status) equal to the manifest.
-  - `explain --plan --all`: would send 0; unchanged 4 541; failed unchanged 32; none withheld.
-  - `restore:documents`: documents 2 785, columns 5 556, fingerprints 2 537.
-  - The seed run that followed emptied this again; step 7 is to be run again.
+- Step 4 on `1adc69a`: 287 and 392 passed. The rerun on the review fixes in the session was stopped by Claude Code on low system memory. Meinich's run on the seeded database at `9ba2deb`: `test:db` 287 passed (28 files), `test:ingest` 392 passed. The later copy commit changes no database code.
+- Step 6 (Meinich's terminal, the review session read the results), one project at a time, one worker, `synthetic` last:
+  - `.next` from `1adc69a`: chromium 232, synthetic 44; db-down 6 and 1 timeout of `e2e/db-down.spec.ts:40`, 7 on a rerun alone (the test 28,2 s).
+  - `.next` from `9ba2deb`: chromium 232, synthetic 44; db-down 6 and the same timeout, after 30,1 s.
+  - `.next` from `f1c80b9`: chromium 232 (10,4 min), db-down 7 (1,3 min), synthetic 44 (2,0 min). `db-down.spec.ts:40` passed this time.
+  - The timeout came on `1adc69a` and `9ba2deb`, not on `f1c80b9`; the test is unchanged by this story (Review Triage Log, «Found, not fixed»; `deferred-work.md`, owner Story 5.7, accepted by Meinich on 2026-12-07).
+  - After the runs (Meinich's psql): `register.explanation` 4 541 explained and 32 failed, no sample; `register.document` 1 595 rows; no SYNTETISK company; 331 `document_figure_orgnrs`.
+- Step 7, run twice: before the step-4 rerun, and again after the e2e on `f1c80b9`, with the same counts:
+  - `restore:explanations` from `20261204T081007Z`: 38 inserted, 4 573 skipped as identical. md5 per (sample, status), each equal to the manifest:
+    - full run explained: 4 541, `2ddd72258efdfa775f0bdcbedb449843`;
+    - full run failed: 32, `1f3b9f3849e8862127e4a2d43324b6da`;
+    - sample explained: 36, `72d15b4e328fa8150ffdb1db05a71c15`;
+    - sample failed: 2, `b8607a20a51ba4aa28f4b0bcbbac66fd`;
+    - total: 4 611, `484f81d48a723038bc96850d3cfd3ada`.
+  - `explain --plan --all`: would send 0; unchanged 4 541; failed unchanged 32; none withheld by the checks; no stale rows; 0 document companies outside the manifest.
+  - `restore:documents`: documents 2 785, columns 5 556, fingerprints 2 537, classification rows 10 371.
 - The guard demonstrations (each in its own build, only its test run):
   - Row 2 (e2e): `SOURCES_ID` changed; "the footer and the popover links land on their sections" fails on the URL.
   - Row 8: `try/catch` removed; the db-down server's readiness URL is this page, so the server was started by hand under a temporary config. The test fails on `expect(response.status()).toBe(200)`, received 500.

@@ -44,6 +44,11 @@ Meinich pasted every «Fra meg:» prompt. The review session wrote several of th
 - **2026-12-07, after e2e on `f1c80b9`:**
   - chromium 232, db-down 7, synthetic 44 passed; `db-down.spec.ts:40` passed this time.
   - Then step 7 again, these numbers in the session file and the spec, and a new section in session log 927.
+- **2026-12-07, PR #109 and review pass 2:**
+  - Open the PR with the verification, the review findings, «Planning documents:», «Found, not fixed» and the screenshots left for Meinich to attach.
+  - Then the review session's GitHub review 6230011486, with 10 line comments. Fix the AI log's quote and the CI run in one docs commit.
+  - Meinich's decisions: yes to FR-72's «not by instruction» as its own sentence, and yes to «hentet».
+  - After chromium on `cb00caa`: step 7 again, pass 2 in the triage, these documents, and push.
 
 ## What came back, and what was done with it
 
@@ -69,6 +74,16 @@ Meinich pasted every «Fra meg:» prompt. The review session wrote several of th
     - The data age hid dates read when no dataset tag was loaded (`23cea2b`).
     - The six copy rows went to Meinich. His decisions are in `8b44fb5` and the spec in `f1c80b9`. The figure and phrase tests' expected lists did not change, and the swap test still fails with the new result sentence (shown).
     - A wheel check that passed at any `scrollY > 0`; `Number()` on a count; a second `datasetTag`; AGENTS.md and `epic-5-context.md` behind the code.
+- **Review pass 2** (the review session's review 6230011486; spec Review Triage Log, pass 2):
+  - **Fixed after findings by the review session:**
+    - The AI log quoted the replaced sentence «Endringen ble …». It now quotes Meinich's wording, and the test it names holds that (`1270026`). The entry was edited in place, against the AI log's own rule. The entry belongs to this PR and is not merged, and Meinich accepted that.
+    - The session file gained the CI run (`1270026`).
+    - Two copy points, by Meinich's decision (`cb00caa`):
+      - «Regelen håndheves av testen, ikke ved å be språkmodellen om å følge den.» stands as its own paragraph after the figure test's sentence, which stays verbatim. FR-72 asks for «not by instruction».
+      - «… datoen tallene ble hentet», as the analysis page writes it.
+    - The figure and phrase tests' expected lists did not change.
+  - **Checked, no change:** six comments were the review session's own checks. They covered the dataset subquery, the one `try`, `SectionLink`, the cell with «17 of 20», FR-72's pending state and the db-down figures.
+  - **Raised by the BMAD session:** chromium for pass 2 was about to run on the database as step 7 left it. Meinich's terminal ran `dump:explanations` (nothing written) and `pnpm seed` first; the review session had missed it.
 - **Rejected, and why:** the review rows marked false or low-rejected in the spec, each with its reason:
   - one failed read showing in both places is row 8 as specified;
   - the misreads' columns follow from the headline's 0;
@@ -83,6 +98,7 @@ Meinich pasted every «Fra meg:» prompt. The review session wrote several of th
 - On `f1c80b9`: check:pins, check:env, lint, typecheck; 2 882 unit tests; build and `check:routes`.
 - On the seed at `9ba2deb`: `test:db` 287 (28 files), `test:ingest` 392.
 - E2e on `.next` from `f1c80b9`: chromium 232 (10,4 min), db-down 7 (1,3 min), synthetic 44 (2,0 min).
+- On `cb00caa` (pass 2): steps 1–2 (2 882), build and `check:routes`; chromium 232 (7,9 min) after `pnpm seed`; then step 7 a third time, with the same counts.
 - After the e2e, Meinich read with psql: `register.explanation` held 4 541 explained and 32 failed, no sample; `register.document` 1 595; no SYNTETISK company; 331 `document_figure_orgnrs`.
 - Then step 7, with the counts above.
 

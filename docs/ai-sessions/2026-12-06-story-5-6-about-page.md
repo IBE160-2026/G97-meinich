@@ -1,0 +1,71 @@
+# Story 5.6: "Slik fungerer Peerless" in full
+
+**Date:** 2026-12-06 – 2026-12-07
+**Tool:** Claude Code (Opus 5.5). Two BMAD sessions built the story: the first (transcript `65e2011a-cfb7-49a3-994c-de3bb063af83`) wrote the spec, built the page and stopped when chromium e2e ran out of memory. The second (this file's author) made Meinich's copy decisions, fixed what e2e found, showed the remaining guards failing, ran step 7 and a four-layer `bmad-code-review` in subagents (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor). A separate review session read the branch and the e2e results and wrote several of the prompts.
+**Story / issue:** #108, Story 5.6 (FR-72; UX-DR35, UX-DR64, UX-DR66)
+**Result:** branch `story/5.6-about-page`, commits `dc22f16`..HEAD, not pushed; no PR yet.
+
+## Goal
+
+Make `/slik-fungerer-peerless` say how peers are chosen, where AI is used, what was measured, what the product cannot do and how old the data is (FR-72). Every measurement figure is held to a line of its committed report. «Kilder og lisens» stays byte for byte.
+
+## Prompts that mattered
+
+Meinich pasted every «Fra meg:» prompt. The review session wrote several of them and stated the facts in them with where it read them. They go into `docs/ai-prompts.md` when that section is added.
+
+- **2026-12-06, first session:** the spec with ten decisions at checkpoint 1, then the build in logical commits. It stopped before e2e (chromium stopped on low memory) and left seven questions.
+- **2026-12-07, this session, Meinich's answers:**
+  - «Treffsikkerhet» becomes «dekning».
+  - The OCR sentence carries no number, and a test holds it to the report's 0.
+  - The fingerprint sentence ends «I denne versjonen er trinnet slått av.», since stopping stage 4 was his decision.
+  - The small-company limitation says a company can get fewer or no peers.
+  - The VAT sentence loses the file path.
+  - The copy beyond the spec is accepted.
+  - Row 5's space before a unit goes in the Spec Change Log.
+  - Each copy change is checked against the figure and phrase tests' expected lists.
+  - Stop before e2e, which Meinich runs himself.
+- **2026-12-07, after e2e on `9e7a0b6`:** two failures, both `e2e/about.spec.ts:37` at 375 and 320 px, `#kilder` not focused after the footer link. The review session diagnosed it: `next/link` on the same page and `FocusManager` on pathname. It also pointed out that the fault was on `main` before the story. Meinich's decision: fix the code, not the test, without changing focus on a tab change or other navigation.
+- **2026-12-07, after e2e on `1adc69a`:**
+  - chromium 232 passed, synthetic 44 passed.
+  - db-down timed out once on `/analyse/922425620/oversikt?band=x`, and took 28,2 s on a rerun. The review session pointed out that CI for PR #107 already took 18–19,5 s on those paths.
+  - Meinich's instructions: not fixed here; recorded in `deferred-work.md` with an owner, and named in the PR under «found, not fixed».
+  - Then step 7, the remaining guards, screenshots, review pass 1, these documents and the status commit, stopping before push.
+
+## What came back, and what was done with it
+
+- **Accepted:**
+  - The copy decisions as one commit (`9e7a0b6`). The 0 left `MEASUREMENT` (14 figures), and `reportSaysNoMisreadReachedEngine` holds the sentence to the OCR report's headline, with probes. «dermed» replaces a second «derfor» in `about.limits.small`; the BMAD session's choice, said in the report.
+  - The focus fix: `SectionLink` (`8bfca1f`) is a plain `<a>` on the page it links into and a `next/link` elsewhere. `FocusManager` is untouched, because Next.js fires no `hashchange` on a hash-only `Link` push. A fix there would have had to watch clicks or history on every page. Without the fix, the two tests failed with «inactive» on a build of the reverted footer. With it, all four tests in `e2e/about.spec.ts` passed.
+  - Step 7, from dump `20261204T081007Z`:
+    - `restore:explanations` inserted 38 and skipped 4 573. md5 per group: full-run explained 4 541 `2ddd7225…`, full-run failed 32 `1f3b9f38…`, sample explained 36 `72d15b4e…`, sample failed 2 `b8607a20…`, total 4 611 `484f81d4…`, each equal to the manifest.
+    - `explain --plan --all`: would send 0; unchanged 4 541; failed unchanged 32; none withheld by the checks; 0 companies outside the manifest.
+    - `restore:documents`: documents 2 785, columns 5 556, fingerprints 2 537, classification rows 10 371.
+  - The guards, each removed in its own build and only its test run:
+    - **Row 2:** `SOURCES_ID` changed. "the footer and the popover links land on their sections" failed on the URL.
+    - **Row 8:** the `try/catch` in `read()` removed; the page answered 500. Playwright's db-down readiness URL is the about page itself, so the project could not start. The server was started by hand under a temporary config that kept only the 3100 server. The test then failed on `expect(response.status()).toBe(200)`.
+    - **Row 9:** the phone border removed (see below).
+    - **Row 10:** `md:sticky` removed; failed with `static`.
+  - Screenshots at 1280 (top, full, scrolled), 375 and 320 px are in `.local/screenshots/story-5.6/`, for the PR; there was no sideways overflow at any width. Their dates are the seed's: the documents' latest read is later after `restore:documents`, but on the same day.
+- **Corrected, and how it was caught:**
+  - **Row 9's test could not fail.** With the phone contents' border removed, "no horizontal scroll at 375 and 320 px" still passed: Tailwind's preflight gives every element `border-style: solid` at width 0. Caught by the BMAD session while showing the guard. The test now needs `border-top-width: 1px` (`8c2c0e0`), and fails with `0px` without the border.
+  - **Review pass 1.** Findings are credited to their layers in the spec's Review Triage Log; 28 rows, nine fixed in code, tests or docs, two by Spec Change Log lines, six left as decisions for Meinich:
+    - The page read «+2,967 pp høyere presisjon». `formatPercentagePointsFine` signs its value, and the copy added «høyere». Raised by three layers; fixed in `71acfb0`.
+    - No test held which figure fills which placeholder. Raised by Verification Gap; fixed in `ea7cc40`; a swap now fails.
+    - A figure was held to its report line, not its cell. Raised by Verification Gap and Blind Hunter; fixed in `6529580`: 32 in place of 17 now fails.
+    - The data age hid dates read when no dataset tag was loaded (`23cea2b`).
+    - A wheel check that passed at any `scrollY > 0`; `Number()` on a count; a second `datasetTag`; AGENTS.md and `epic-5-context.md` behind the code.
+- **Rejected, and why:** the review rows marked false or low-rejected in the spec, each with its reason:
+  - one failed read showing in both places is row 8 as specified;
+  - the misreads' columns follow from the headline's 0;
+  - the VAT path was Meinich's decision;
+  - the literal oracles in two e2e tests are deliberate.
+- **Found, not fixed:** `e2e/db-down.spec.ts:40` runs close to the 30 s limit. Recorded in `deferred-work.md` (`5df5569`), owner Story 5.7 or an issue, Meinich to decide.
+- **An environment note:** `pnpm test:db` after step 7 failed `test/db/derive.test.ts` (1 419 against 2 537 fingerprints), because the local document rows were restored. Step 4 comes before step 7. The session dumped (no change: the table equalled `20261204T081007Z`), seeded twice and exported (`seed/` unchanged), and started `test:db` and `test:ingest` on the seed. Claude Code stopped that command on low system memory before it ended. The database is left as `pnpm seed` leaves it, and step 7 is to be run again after Meinich's `test:db` run.
+- **Rules kept:** no model call (`explain` ran only with `--plan`). Rows changed only through `pnpm seed`, `restore:explanations` and `restore:documents`. No orgnr, label or text of a labelled-set company in any document. No push.
+
+## Links
+
+- Spec: `_bmad-output/implementation-artifacts/spec-5-6-slik-fungerer-peerless-in-full.md` (Spec Change Log, Review Triage Log)
+- Issue: #108
+- AI log: `docs/ai-log.md`, 2026-12-07 entry
+- Session log: `.logs/christian-meinich/927-…`

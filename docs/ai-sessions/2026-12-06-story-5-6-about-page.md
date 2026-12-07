@@ -90,6 +90,6 @@ Meinich pasted every «Fra meg:» prompt. The review session wrote several of th
 
 - Spec: `_bmad-output/implementation-artifacts/spec-5-6-slik-fungerer-peerless-in-full.md` (Spec Change Log, Review Triage Log)
 - Issue: #108
-- PR: [#109](https://github.com/IBE160-2026/G97-meinich/pull/109)
+- PR: [#109](https://github.com/IBE160-2026/G97-meinich/pull/109). CI run [47919625632](https://github.com/IBE160-2026/G97-meinich/actions/runs/47919625632) on `c478955`: green, 19 min. Run 47919591144 on `4fa7ef6` was cancelled by the push after it.
 - AI log: `docs/ai-log.md`, 2026-12-07 entry
 - Session log: `.logs/christian-meinich/927-…`

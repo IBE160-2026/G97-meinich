@@ -1,7 +1,8 @@
 // The measurement figures on "Slik fungerer Peerless" (Story 5.6; FR-72):
 // every figure in MEASUREMENT stands, as format.ts writes it, as a number of
 // its own in one whole line of its committed report, and that line occurs
-// exactly once there. The report tables write U+00A0 before "%" and "pp",
+// exactly once there; a table row's figure stands in the cell of its own
+// column (Story 5.6 review). The report tables write U+00A0 before "%" and "pp",
 // as format.ts does; the one prose line, the rule's, writes a plain space,
 // and the space before a unit matches either (standsIn).
 //
@@ -40,10 +41,35 @@ function standsIn(value: string, line: string): boolean {
   return new RegExp(`(?<![\\p{N}+\\u2212]|\\p{N},)${escaped}(?!\\p{N}|,\\p{N})`, 'u').test(line);
 }
 
-/** Every figure is on its line, and the line is once, whole, in its report. */
+const cells = (row: string): string[] => row.split('|').slice(1, -1).map((cell) => cell.trim());
+
+/**
+ * The cell of a table row under the named column: the row's table header is
+ * the nearest line above it that is followed by the `|---` separator, and
+ * the column's name occurs there exactly once. Null when the line is not a
+ * table row, or the header or the column is not found.
+ */
+function cellUnder(lines: readonly string[], index: number, column: string): string | null {
+  let header = index - 1;
+  while (header > 0 && !(lines[header]?.startsWith('|') && lines[header + 1]?.startsWith('|---'))) header -= 1;
+  const names = cells(lines[header] ?? '');
+  if (names.filter((name) => name === column).length !== 1) return null;
+  return cells(lines[index] ?? '')[names.indexOf(column)] ?? null;
+}
+
+/**
+ * Every figure is on its line, and the line is once, whole, in its report. A
+ * table row's figure stands in the cell of its own column; a figure on a
+ * table row without a column is refused, so no figure is held to a row alone.
+ */
 function backed(figure: MeasurementFigure, shown: string, report: string): boolean {
   const lines = report.split(/\r?\n/);
-  return lines.filter((line) => line === figure.line).length === 1 && standsIn(shown, figure.line);
+  const at = lines.flatMap((line, index) => (line === figure.line ? [index] : []));
+  if (at.length !== 1 || !standsIn(shown, figure.line)) return false;
+  const isRow = figure.line.startsWith('|');
+  if (figure.column === undefined) return !isRow;
+  const cell = isRow ? cellUnder(lines, at[0] ?? -1, figure.column) : null;
+  return cell !== null && standsIn(shown, cell);
 }
 
 const props: AboutBodyProps = {
@@ -103,6 +129,13 @@ describe('the measurement figures', () => {
     const report = read(figure.report);
     expect(backed(figure, formatMeasurement('ocrExact'), report.replace(figure.line, ''))).toBe(false);
     expect(backed(figure, '90,0 %', report)).toBe(false);
+    // A value from another cell of the same row: 32 passing filings, not 17 reconciled; 0 phantoms, not 2 misreads.
+    expect(backed(MEASUREMENT.ocrReconciled, '32', read(OCR_REPORT))).toBe(false);
+    expect(backed(MEASUREMENT.ocrMisread, '0', read(OCR_REPORT))).toBe(false);
+    expect(backed({ ...MEASUREMENT.fingerprintRecall, column: 'Precision' }, formatMeasurement('fingerprintRecall'), read(MEASUREMENT.fingerprintRecall.report))).toBe(false);
+    // A table row's figure with no column, or a column the header does not hold, is refused.
+    expect(backed({ ...MEASUREMENT.ocrMisread, column: undefined }, '2', read(OCR_REPORT))).toBe(false);
+    expect(backed({ ...MEASUREMENT.ocrMisread, column: 'Misread' }, '2', read(OCR_REPORT))).toBe(false);
     // "2" is on its line as a number; "3" is only inside "35", "33" and "723".
     expect(standsIn('2', MEASUREMENT.ocrMisread.line)).toBe(true);
     expect(standsIn('3', MEASUREMENT.ocrMisread.line)).toBe(false);

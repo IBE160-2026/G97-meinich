@@ -31,6 +31,8 @@ export interface MeasurementFigure {
   readonly report: MeasurementReport;
   /** The whole line of the report the figure is read from, as committed (U+00A0 before "%" and "pp"). */
   readonly line: string;
+  /** For a table row: the header of the column the figure stands in. A prose line has none. */
+  readonly column?: string;
 }
 
 const count = (n: number): Value => ({ kind: 'count', count: n });
@@ -63,29 +65,32 @@ export const MEASUREMENT = {
   // SM-1: the peer funnel against the labelled set.
   pairs: { value: count(900), format: 'count', report: LAYER_REPORT, line: LAYER_PAIRS_LINE },
   subjects: { value: count(30), format: 'count', report: LAYER_REPORT, line: LAYER_PAIRS_LINE },
-  industryPrecision: { value: ratio(211n, 576n), format: 'percent', report: LAYER_REPORT, line: LAYER_L1_LINE },
-  fingerprintPrecision: { value: ratio(154n, 421n), format: 'percent', report: LAYER_REPORT, line: LAYER_L2_LINE },
-  fingerprintRecall: { value: ratio(154n, 211n), format: 'percent', report: LAYER_REPORT, line: LAYER_L2_LINE },
+  industryPrecision: { value: ratio(211n, 576n), format: 'percent', report: LAYER_REPORT, line: LAYER_L1_LINE, column: 'Precision' },
+  fingerprintPrecision: { value: ratio(154n, 421n), format: 'percent', report: LAYER_REPORT, line: LAYER_L2_LINE, column: 'Precision' },
+  fingerprintRecall: { value: ratio(154n, 211n), format: 'percent', report: LAYER_REPORT, line: LAYER_L2_LINE, column: 'Recall' },
   ruleBound: { value: ratio(3n, 100n), format: 'percentagePoints', report: LAYER_REPORT, line: LAYER_RULE_LINE },
   precisionDifference: {
     value: difference(fraction(157n, 397n), fraction(154n, 421n)),
     format: 'percentagePointsFine',
     report: LAYER_REPORT,
     line: LAYER_DIFFERENCE_LINE,
+    column: 'Precision',
   },
   recallDifference: {
     value: difference(fraction(157n, 211n), fraction(154n, 211n)),
     format: 'percentagePointsFine',
     report: LAYER_REPORT,
     line: LAYER_DIFFERENCE_LINE,
+    column: 'Recall',
   },
   // SM-2: the OCR reading against the hand-transcribed reference set.
   ocrFilings: { value: count(20), format: 'count', report: OCR_REPORT, line: OCR_SAMPLE_LINE },
-  ocrFigures: { value: count(804), format: 'count', report: OCR_REPORT, line: OCR_FIGURES_LINE },
-  ocrExact: { value: ratio(723n, 804n), format: 'percent', report: OCR_REPORT, line: OCR_FIGURES_LINE },
-  ocrMisread: { value: count(2), format: 'count', report: OCR_REPORT, line: OCR_FIGURES_LINE },
-  ocrReconciled: { value: count(17), format: 'count', report: OCR_REPORT, line: OCR_RECONCILED_LINE },
-  ocrReconciledOf: { value: count(20), format: 'count', report: OCR_REPORT, line: OCR_RECONCILED_LINE },
+  ocrFigures: { value: count(804), format: 'count', report: OCR_REPORT, line: OCR_FIGURES_LINE, column: 'Counted' },
+  ocrExact: { value: ratio(723n, 804n), format: 'percent', report: OCR_REPORT, line: OCR_FIGURES_LINE, column: 'Recovered exactly' },
+  ocrMisread: { value: count(2), format: 'count', report: OCR_REPORT, line: OCR_FIGURES_LINE, column: 'misread' },
+  // "17 of 20": the reconciled filings, then all filings, in one cell.
+  ocrReconciled: { value: count(17), format: 'count', report: OCR_REPORT, line: OCR_RECONCILED_LINE, column: 'Filings reconciled' },
+  ocrReconciledOf: { value: count(20), format: 'count', report: OCR_REPORT, line: OCR_RECONCILED_LINE, column: 'Filings reconciled' },
 } as const satisfies Readonly<Record<string, MeasurementFigure>>;
 
 export type MeasurementId = keyof typeof MEASUREMENT;

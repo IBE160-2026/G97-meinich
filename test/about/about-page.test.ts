@@ -142,11 +142,11 @@ describe('Slik fungerer Peerless', () => {
     const known = KEY_FIGURES.split('## Known limitations')[1]?.split('\n## ')[0] ?? '';
     const bullets = known.split(/\r?\n/).filter((line) => line.startsWith('- **Receivable days are overstated by VAT.**'));
     expect(bullets).toHaveLength(1);
-    // The bullet says "up to 25 %"; the page says a quarter, with no digit, and names the document.
+    // The bullet says "up to 25 %"; the page says a quarter, with no digit, and names the document by what it is, not its path.
     expect(bullets[0]).toContain('up to 25 %');
     expect(nb['about.limits.vat']).toContain('opptil en fjerdedel');
     expect(nb['about.limits.vat']).toContain('merverdiavgift');
-    expect(nb['about.limits.vat']).toContain('docs/key-figures.md');
+    expect(nb['about.limits.vat']).toContain('dokumentasjonen av nøkkeltallene');
     expect(nb['about.limits.vat']).not.toMatch(/\p{N}/u);
     expect(section(render(), 'begrensninger')).toContain(`data-testid="about-limit-vat">${nb['about.limits.vat']}</li>`);
   });

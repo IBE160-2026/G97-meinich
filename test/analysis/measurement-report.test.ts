@@ -18,6 +18,8 @@ import {
   formatMeasurement,
   MEASUREMENT,
   MEASUREMENT_IDS,
+  OCR_REPORT,
+  reportSaysNoMisreadReachedEngine,
   type MeasurementFigure,
   type MeasurementReport,
 } from '../../src/analysis/measurement.ts';
@@ -68,9 +70,28 @@ function withoutFigures(text: string): string {
 const figureKeys = (messages: Record<string, string>) =>
   Object.entries(messages).filter(([key]) => key.startsWith('about.measure.') || key.startsWith('about.ai.'));
 
+describe('the sentence that no misread reached the calculations', () => {
+  const report = read(OCR_REPORT);
+  const HEADLINE_ALL = '| All | 20 | 7 | 0 |';
+
+  it('stands on the page only while the OCR report says 0', () => {
+    const html = renderToStaticMarkup(createElement(AboutBody, props));
+    expect(figureSectionsText(html)).toContain(nb['about.measure.ocr.engine']);
+    expect(reportSaysNoMisreadReachedEngine(report)).toBe(true);
+  });
+
+  it('the probes: a misread in a reconciled column, a moved header or no headline, is refused', () => {
+    expect(report.split(HEADLINE_ALL)).toHaveLength(2);
+    expect(reportSaysNoMisreadReachedEngine(report.replace(HEADLINE_ALL, '| All | 20 | 7 | 1 |'))).toBe(false);
+    expect(reportSaysNoMisreadReachedEngine(report.replace('| Group | Filings | Before corrections | After corrections |', '| Group | Filings | After corrections | Before corrections |'))).toBe(false);
+    expect(reportSaysNoMisreadReachedEngine(report.replace('## Headline: misread figures that reach the engine', '## Headline'))).toBe(false);
+    expect(reportSaysNoMisreadReachedEngine('')).toBe(false);
+  });
+});
+
 describe('the measurement figures', () => {
   it('every figure is on its line of the committed report', () => {
-    expect(MEASUREMENT_IDS).toHaveLength(15);
+    expect(MEASUREMENT_IDS).toHaveLength(14);
     for (const id of MEASUREMENT_IDS) {
       const figure: MeasurementFigure = MEASUREMENT[id];
       expect(backed(figure, formatMeasurement(id), read(figure.report)), id).toBe(true);

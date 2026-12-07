@@ -140,7 +140,7 @@ function Ai() {
       <p className={P}>{t('about.ai.terms')}</p>
       <p className={P}>{t('about.ai.rule', { grense: m('ruleBound') })}</p>
       <p className="m-0">
-        {t('about.ai.result', { presisjon: m('precisionDifference'), treff: m('recallDifference') })}
+        {t('about.ai.result', { presisjon: m('precisionDifference'), dekning: m('recallDifference') })}
       </p>
     </section>
   );
@@ -154,7 +154,7 @@ function Measurement() {
       <p className={P}>{t('about.measure.peers.set', { par: m('pairs'), selskaper: m('subjects') })}</p>
       <p className={P}>{t('about.measure.peers.industry', { presisjon: m('industryPrecision') })}</p>
       <p className={P}>
-        {t('about.measure.peers.fingerprint', { presisjon: m('fingerprintPrecision'), treff: m('fingerprintRecall') })}
+        {t('about.measure.peers.fingerprint', { presisjon: m('fingerprintPrecision'), dekning: m('fingerprintRecall') })}
       </p>
       <p className={P}>{t('about.measure.peers.labeller')}</p>
       <h3 className={H3}>{t('about.measure.ocr.title')}</h3>
@@ -162,7 +162,7 @@ function Measurement() {
       <p className={P}>
         {t('about.measure.ocr.figures', { tall: m('ocrFigures'), andel: m('ocrExact'), feil: m('ocrMisread') })}
       </p>
-      <p className={P}>{t('about.measure.ocr.engine', { null: m('ocrMisreadReachingEngine') })}</p>
+      <p className={P}>{t('about.measure.ocr.engine')}</p>
       <p className="m-0">
         {t('about.measure.ocr.reconciled', { avstemt: m('ocrReconciled'), innleveringer: m('ocrReconciledOf') })}
       </p>

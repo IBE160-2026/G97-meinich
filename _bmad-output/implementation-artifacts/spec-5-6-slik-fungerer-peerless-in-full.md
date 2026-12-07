@@ -100,6 +100,10 @@ Each row names the test that fails when its code is removed. The implementation 
 
 ## Spec Change Log
 
+- **2026-12-07, Meinich. Row 5, the space before a unit.** Row 5 says the reports write U+00A0 before «%» and «pp» and that the strings are compared as they are. The rule's sentence in `analysis/output/layer-measurement-62100.md` (`Stage 5 is kept if and only if …`) writes a plain space («3,0 pp»). The comparison therefore lets the space before a unit match either U+00A0 or a plain space (`standsIn` in `test/analysis/measurement-report.test.ts`); everything else is compared as it is, and the report is not changed.
+- **2026-12-07, Meinich. Decision 2, the misreads that reached the calculations.** The page no longer shows the headline's 0. `about.measure.ocr.engine` ends «… så ingen av dem nådde beregningene», with no number, and `MEASUREMENT` loses `ocrMisreadReachingEngine` (14 figures). `reportSaysNoMisreadReachedEngine` in `src/analysis/measurement.ts` holds the sentence to the report as `reportSaysBothOff` holds the whole-band sentence: the `All` row of the headline table in `analysis/output/ocr-sm2.md` must end in 0 (`test/analysis/measurement-report.test.ts` "stands on the page only while the OCR report says 0", with probes). Row 6 holds unchanged.
+- **2026-12-07, Meinich. Copy.** «Treffsikkerhet» is «dekning» throughout `about.*` (the placeholder `{treff}` is `{dekning}`). `about.measure.peers.fingerprint` ends «I denne versjonen er trinnet slått av.», since stage 4 is off by Meinich's decision (layer report, lines 187–188), not by the measurement alone. `about.limits.small` adds that a company can therefore get fewer or no comparable companies. `about.limits.vat` no longer names the file path; the test still holds the sentence to `docs/key-figures.md`'s bullet. The copy the implementation added beyond the spec (the one-day data-age sentences, the `full` tag's sentence) is accepted.
+
 ## Review Triage Log
 
 ## Verification

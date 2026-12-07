@@ -57,7 +57,6 @@ const LAYER_DIFFERENCE_LINE = `| Difference | +2,967${NBSP}pp (157/397 − 154/4
 const OCR_SAMPLE_LINE =
   '- 20 filings, one per cell of a seeded draw stratified by filing year (2021–2025) and by 2023 revenue band, from every company in the covered industry with positive 2023 revenue (`analysis/ocr-reference/README.md`). The sample is the whole industry, not the demo companies and their peers: those 407 companies were excluded before the draw.';
 const OCR_FIGURES_LINE = `| All | 723 | 44 | 35 | 2 | 0 | 804 | 89,9${NBSP}% |`;
-const OCR_HEADLINE_LINE = '| All | 20 | 7 | 0 |';
 const OCR_RECONCILED_LINE = `| All | 20 | 40 | 33 | 32 | 80,0${NBSP}% | 97,0${NBSP}% | 32 of 40 | 17 of 20 |`;
 
 export const MEASUREMENT = {
@@ -85,7 +84,6 @@ export const MEASUREMENT = {
   ocrFigures: { value: count(804), format: 'count', report: OCR_REPORT, line: OCR_FIGURES_LINE },
   ocrExact: { value: ratio(723n, 804n), format: 'percent', report: OCR_REPORT, line: OCR_FIGURES_LINE },
   ocrMisread: { value: count(2), format: 'count', report: OCR_REPORT, line: OCR_FIGURES_LINE },
-  ocrMisreadReachingEngine: { value: count(0), format: 'count', report: OCR_REPORT, line: OCR_HEADLINE_LINE },
   ocrReconciled: { value: count(17), format: 'count', report: OCR_REPORT, line: OCR_RECONCILED_LINE },
   ocrReconciledOf: { value: count(20), format: 'count', report: OCR_REPORT, line: OCR_RECONCILED_LINE },
 } as const satisfies Readonly<Record<string, MeasurementFigure>>;
@@ -116,6 +114,31 @@ export function formatMeasurement(id: MeasurementId): string {
       if (value.kind !== 'fraction') throw new TypeError(`${id}: percentage points need a fraction`);
       return formatPercentagePointsFine(decimalString(value.value));
   }
+}
+
+/** The OCR report's headline section and its table's header (SM-2). */
+export const OCR_HEADLINE = '## Headline: misread figures that reach the engine';
+export const OCR_HEADLINE_HEADER = '| Group | Filings | Before corrections | After corrections |';
+
+/**
+ * Whether the page may say that no misread figure reached the calculations
+ * (about.measure.ocr.engine, which holds no number; Meinich 2026-12-07): in
+ * the committed OCR report, the headline section's table has the header
+ * above, and its `All` row's last cell, misreads in reconciled columns
+ * after the transcription corrections, is exactly 0. The first table row
+ * starting `| All |` after the heading is the one read.
+ */
+export function reportSaysNoMisreadReachedEngine(report: string): boolean {
+  const lines = report.split(/\r?\n/);
+  const heading = lines.indexOf(OCR_HEADLINE);
+  if (heading === -1) return false;
+  const rest = lines.slice(heading + 1);
+  const header = rest.findIndex((line) => line.startsWith('|'));
+  if (header === -1 || rest[header] !== OCR_HEADLINE_HEADER) return false;
+  const all = rest.slice(header).find((line) => line.startsWith('| All |'));
+  if (all === undefined) return false;
+  const cells = all.split('|').slice(1, -1).map((cell) => cell.trim());
+  return cells.length === 4 && cells[3] === '0';
 }
 
 /** The report's verdict on stage 5 and the decision on stage 4, each a whole line of the committed layer report (Story 5.8). */

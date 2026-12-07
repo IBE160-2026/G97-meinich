@@ -2,10 +2,10 @@
 title: 'Story 5.6: "Slik fungerer Peerless" in full'
 type: 'feature'
 created: '2026-12-06'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: 'd90e2e247f21e1f57d78188402974389ed527508'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-5-context.md'
   - '{project-root}/_bmad-output/planning-artifacts/ux-designs/ux-Peerless-2026-10-04/EXPERIENCE.md'
@@ -78,12 +78,12 @@ Each row names the test that fails when its code is removed. The implementation 
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `test/fixtures/about/kilder.html` -- capture `#kilder` from d90e2e2's render first (row 2).
-- [ ] `src/analysis/measurement.ts`, `test/analysis/measurement-report.test.ts`, `test/analysis/whole-band-report.test.ts` -- figures and the report tests (rows 3, 5, 6).
-- [ ] `src/server/about.ts`, `test/db/about-data-age.test.ts`, `src/logger.ts` -- data age (row 7).
-- [ ] `nb.json`, `about-anchors.ts`, `about-body.tsx`, `page.tsx`, `site-footer.tsx`, `test/about/about-page.test.ts` -- the page (rows 1–4, 11).
-- [ ] `e2e/about.spec.ts`, `e2e/db-down.spec.ts` -- rows 8–10.
-- [ ] `technical-note-architecture.md` (the copy-convention pointer; item 7 marked done in epics.md:240), EXPERIENCE.md rows 52 and 249, epics.md UX-DR35/UX-DR64, PRD FR-72 if a decision changes it, AGENTS.md (the about page reads the data age as `reader`), each with a `(change)` line.
+- [x] `test/fixtures/about/kilder.html` -- capture `#kilder` from d90e2e2's render first (row 2).
+- [x] `src/analysis/measurement.ts`, `test/analysis/measurement-report.test.ts`, `test/analysis/whole-band-report.test.ts` -- figures and the report tests (rows 3, 5, 6).
+- [x] `src/server/about.ts`, `test/db/about-data-age.test.ts`, `src/logger.ts` -- data age (row 7).
+- [x] `nb.json`, `about-anchors.ts`, `about-body.tsx`, `page.tsx`, `site-footer.tsx`, `test/about/about-page.test.ts` -- the page (rows 1–4, 11).
+- [x] `e2e/about.spec.ts`, `e2e/db-down.spec.ts` -- rows 8–10.
+- [x] `technical-note-architecture.md` (the copy-convention pointer; item 7 marked done in epics.md:240), EXPERIENCE.md rows 52 and 249, epics.md UX-DR35/UX-DR64, PRD FR-72 if a decision changes it, AGENTS.md (the about page reads the data age as `reader`), each with a `(change)` line.
 
 **Acceptance Criteria:**
 - Given epics.md Story 5.6's criteria, when the PR is reviewed, then each holds as the matrix row that implements it shows. The PR has the «Planning documents:» line and screenshots at 1280, 375 and 320 px.
@@ -104,6 +104,8 @@ Each row names the test that fails when its code is removed. The implementation 
 - **2026-12-07, Meinich. Decision 2, the misreads that reached the calculations.** The page no longer shows the headline's 0. `about.measure.ocr.engine` ends «… så ingen av dem nådde beregningene», with no number, and `MEASUREMENT` loses `ocrMisreadReachingEngine` (14 figures). `reportSaysNoMisreadReachedEngine` in `src/analysis/measurement.ts` holds the sentence to the report as `reportSaysBothOff` holds the whole-band sentence: the `All` row of the headline table in `analysis/output/ocr-sm2.md` must end in 0 (`test/analysis/measurement-report.test.ts` "stands on the page only while the OCR report says 0", with probes). Row 6 holds unchanged.
 - **2026-12-07, Meinich. Copy.** «Treffsikkerhet» is «dekning» throughout `about.*` (the placeholder `{treff}` is `{dekning}`). `about.measure.peers.fingerprint` ends «I denne versjonen er trinnet slått av.», since stage 4 is off by Meinich's decision (layer report, lines 187–188), not by the measurement alone. `about.limits.small` adds that a company can therefore get fewer or no comparable companies. `about.limits.vat` no longer names the file path; the test still holds the sentence to `docs/key-figures.md`'s bullet. The copy the implementation added beyond the spec (the one-day data-age sentences, the `full` tag's sentence) is accepted.
 - **2026-12-07, Meinich. The footer link focuses `#kilder` on the about page too.** E2e on `9e7a0b6` failed `e2e/about.spec.ts` "no horizontal scroll at 375 and 320 px" at 375 and 320 px: after a click on the footer's «Kilder og lisens» on `/slik-fungerer-peerless`, `#kilder` was not focused. The footer link was a `next/link`, which on the same page only pushes the hash and scrolls, and `FocusManager` follows the pathname, which does not change. The fault was on `main` before this story; row 9's test found it. Meinich decided to correct the code, not the test. `SectionLink` (`src/components/section-link.tsx`) is a plain `<a>` on the page it links into, so the browser's fragment navigation focuses the target as the contents list's links do, and a `next/link` from any other page; `FocusManager` is unchanged, so a tab change and any other navigation focus as before (`test/section-link.test.ts`).
+- **2026-12-07, BMAD session (review pass 1, triage rows 10 and 11). Rows 3 and 8 say where their checks are.** Row 8's log line (`about.dataAgeFailed`) is held by `test/about/about-page-read.test.ts`, as Implementation Notes say; the e2e test holds the 200 answer and the two sentences, since the e2e server's log is not read. Row 3's «only while `reportSaysBothOff`»: the body shows `notApplied` and `wholeBand` while the funnel reads neither signal, and the test requires `reportSaysBothOff` of the committed report, as Story 5.8's `PeerFunnel` does; a changed report fails the test, not the page.
+- **2026-12-07, BMAD session (review pass 1, triage rows 2 and 3). Row 5 holds a figure to its cell.** A table row's figure in `MEASUREMENT` names its column, and the test reads the cell under that header; each measurement sentence is also held whole with hand-written values (`test/about/about-page.test.ts` "each measurement sentence has each figure in its own place").
 
 ## Review Triage Log
 
@@ -112,6 +114,46 @@ Each row names the test that fails when its code is removed. The implementation 
 | # | Finding | Raised by | Verdict | Disposition |
 |---|---|---|---|---|
 | 1 | The footer's «Kilder og lisens», clicked on `/slik-fungerer-peerless`, leaves `#kilder` unfocused (`e2e/about.spec.ts:61` at 375 and 320 px, «inactive»); on `main` before this story | e2e, chromium; the review session's reading (`next/link` and `FocusManager` on pathname), checked by the BMAD session against the code | medium | Fixed (Meinich: the code, not the test): `SectionLink` in `src/components/section-link.tsx`, `test/section-link.test.ts`. Without it the two tests fail with «inactive» on a build of the reverted footer; with it all four of `e2e/about.spec.ts` pass. Spec Change Log, 2026-12-07 |
+| 2 | Removing the phone contents' border left row 9's test passing: Tailwind's preflight gives every element `border-style: solid` at width 0 | BMAD session, while showing row 9's guard | medium | Fixed, `8c2c0e0`: the test also needs `border-top-width: 1px`; without the border it fails with `0px` |
+
+### Pass 1 (2026-12-07, `bmad-code-review` on `d90e2e2..1adc69a` plus `8c2c0e0`; layers: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor; triage by the BMAD session)
+
+Fixes in `71acfb0`, `ea7cc40`, `6529580`, `23cea2b`, `4965e7d`, `e58c591` (code and tests) and `a2cd3fb`, `9ba2deb` (docs). Each row names the layer that raised it. Decisions for Meinich are marked **decision**; they are open until he answers on the PR.
+
+| # | Finding | Layer | Verdict | Disposition |
+|---|---|---|---|---|
+| 1 | `about.ai.result` read «Den ga +2,967 pp høyere presisjon og +1,422 pp høyere dekning»: `formatPercentagePointsFine` writes the plus, the copy said «høyere» too | Blind Hunter, Edge Case Hunter, Acceptance Auditor | medium | Fixed, `71acfb0`: «Endringen ble {presisjon} i presisjon og {dekning} i dekning.» The value keeps its sign, which `standsIn` needs. The wording is the BMAD session's; Meinich may change it |
+| 2 | No test held which figure fills which placeholder: swapping `presisjon` and `dekning` in `about.ai.result`, or `avstemt` and `innleveringer`, passed | Verification Gap | medium | Fixed, `ea7cc40`: `test/about/about-page.test.ts` "each measurement sentence has each figure in its own place", values written by hand; the swap in `about.ai.result` fails it (shown) |
+| 3 | `MEASUREMENT` was held to its report line, not its cell: `ocrReconciled` as 32 (Passing) or `ocrMisread` as 0 (phantom) passed | Verification Gap, Blind Hunter | medium | Fixed, `6529580`: each table figure names its column, `backed` reads the cell under that header, and a table row's figure without a column is refused; `ocrReconciled` as 32 fails (shown), with probes |
+| 4 | With no `register.dataset` row but filings loaded, the data age said «Ingen data er lastet.» and hid the dates | Edge Case Hunter, Verification Gap | low | Fixed, `23cea2b`: that sentence only when nothing is read, the dataset sentence only with a tag; "shows the read dates it has when no dataset tag is loaded" fails without the fix (shown) |
+| 5 | The 1280 px test's wheel check passed whenever `scrollY > 0`, which the loop could leave it | Edge Case Hunter | low | Fixed, `4965e7d`: polls for the page's foot |
+| 6 | `test/db/about-data-age.test.ts` read `count(*)::text` through `Number()` | Blind Hunter | low | Fixed, `4965e7d`: `count(*) > 0` |
+| 7 | `src/server/about.ts` had its own copy of `datasetTag` | Blind Hunter | low | Fixed, `e58c591`: calls the exported one in `src/server/analysis.ts` |
+| 8 | AGENTS.md did not name `SectionLink` or `reportSaysNoMisreadReachedEngine` | Blind Hunter | low | Fixed, `a2cd3fb` (with the column check) |
+| 9 | `epic-5-context.md` kept «Målingen pågår» as the fallback that decision 4 replaced | Acceptance Auditor | low | Fixed, `9ba2deb`. The bullet's "describe the interface as 5.8 left it" is not broken: the page names no element 5.8 removed |
+| 10 | Row 8 names the e2e test for the log line, which the e2e server's log does not show | Acceptance Auditor | low | Spec Change Log, 2026-12-07: the log line is held by `test/about/about-page-read.test.ts` |
+| 11 | Row 3 says «only while `reportSaysBothOff`», but the body gates on the funnel's signals and the report is read by the test | Acceptance Auditor | low | Spec Change Log, 2026-12-07: as Story 5.8's `PeerFunnel`; the test fails if the report changes |
+| 12 | `about.funnel.intro` says «fem trinn, og hvert trinn tar bort selskaper», which v1's stages 4 and 5 do not | Acceptance Auditor | low | **decision** (copy accepted on 2026-12-07; `notApplied` and `wholeBand` follow in the same section) |
+| 13 | `peers.funnel.wholeBand`, verbatim by decision 1, says «peer-gruppen», against the rule «sammenlignbare selskaper» in running text | Acceptance Auditor | low | **decision**: change the shared key (the Sammenlignbare tab too), or let decision 1's verbatim rule stand |
+| 14 | `about.age.filings` says «Registeropplysningene og nøkkeltallene» but reads only `register.filing.read_at`; the search fields carry `search_fields_read_at` | Blind Hunter | low | **decision** (decision 5's text): narrow the sentence to the key figures, or keep it |
+| 15 | `about.ai.explanation` says «hvert tall i den lenker», but a year and a rank word are not links (`slotLink`) | Blind Hunter | low | **decision** (copy accepted on 2026-12-07) |
+| 16 | `front.steps.2.title` «Se hvem du sammenlignes med og hvorfor» still promises a why | Acceptance Auditor | low | **decision**: decision 8 changed only the body; the body now says what the group is chosen from |
+| 17 | `about.funnel.stage1` says «På siden Sammenlignbare», `about.ai.*` says «fanen Oversikt» | Blind Hunter | low | **decision** (decision 1's text) |
+| 18 | One failed read (`Promise.all`) shows `about.age.failed` in both places and logs one event | Edge Case Hunter, Blind Hunter | false | Row 8 asks for both places to say so; Implementation Notes, "One failure for both reads" |
+| 19 | An empty `register.covered_industry` would render «bare .» | Edge Case Hunter | low, rejected | Not reachable on a seeded database (one covered industry); the fix adds a branch |
+| 20 | `test/db/about-data-age.test.ts` asserts the literal `'demo'` | Edge Case Hunter | false | `pnpm test:db` runs on the loaded demo seed (AGENTS.md), and the literal states that; the read is compared with the owner's SQL |
+| 21 | The OCR sentence's runtime parity with `reportSaysBothOff` | Edge Case Hunter | false | Both hold the report in a test only; the whole-band sentence's runtime gate is the funnel's signals, not the report |
+| 22 | A null `documents` range with a dataset loaded is dropped without a word | Blind Hunter | low, rejected | A null range means no rows of that kind, not a failed read, which says so |
+| 23 | The VAT limitation names a document a visitor cannot open | Blind Hunter | false | Meinich's decision of 2026-12-07 (answer 5) removed the path |
+| 24 | «De feilleste tallene sto i kolonner som ikke stemte» rests on nothing a test reads | Blind Hunter | false | The headline counts misreads in reconciled columns; with 2 misreads on the page (held to the report) and 0 there, they stood in columns that did not reconcile |
+| 25 | `e2e/db-down.spec.ts` counts 6 sections, `e2e/analysis-states.spec.ts` writes «Kilder og lisens» as a literal | Blind Hunter | low, rejected | Both are oracles written in the test: a seventh section should fail them, and the literal is the accepted copy |
+| 26 | «Innhold» is an h2 beside the six sections | Blind Hunter | low, rejected | The contents are a landmark with its own heading; the tests read `main section h2` |
+| 27 | The spec is `in-progress`, its tasks unchecked, no session file or AI-log entry | Blind Hunter, Acceptance Auditor | false | Written in this pass: the status commit sets the spec to `in-review` and the story to `review` |
+| 28 | The PR's «Planning documents:» line and screenshots | Acceptance Auditor | false | For the PR; screenshots at 1280, 375 and 320 px are in `.local/screenshots/story-5.6/` |
+
+### Found, not fixed
+
+- `e2e/db-down.spec.ts:40`, the analysis paths, run close to the 30 000 ms test limit (one timeout on `.next` from `1adc69a`, 28,2 s on a rerun; 18,0–19,5 s in CI for PR #107). Unchanged by this story. `deferred-work.md`, owner Story 5.7 or a GitHub issue, Meinich to decide (`5df5569`).
 
 ## Verification
 
@@ -123,3 +165,22 @@ Each row names the test that fails when its code is removed. The implementation 
 5. `pnpm build`, `check:routes`.
 6. `pnpm test:e2e --project=chromium`, `--project=db-down`, `--project=synthetic --no-deps`.
 7. `restore:explanations`, `explain --plan --all`, `restore:documents`.
+
+**Results** (2026-12-07):
+- Steps 1–2 on the review fixes (`9ba2deb`): pins, env, lint, typecheck; 2 882 unit tests. `pnpm build` and `check:routes` pass.
+- Step 3: the table equalled dump `20261204T081007Z` (4 611 rows), so `dump:explanations` wrote nothing. Seed ×2 loaded 4 541 explained and 32 failed, withholding 0; `seed:export` left `seed/` unchanged.
+- Step 4 on `1adc69a`: 287 and 392 passed. The rerun on the review fixes was stopped by Claude Code on low system memory, before it ended; open for Meinich's run.
+- Step 6 (Meinich's terminal, the review session read the results), on `.next` from `1adc69a`: chromium 232 passed; synthetic 44 passed; db-down 7 passed on a rerun, after one timeout of `e2e/db-down.spec.ts:40` (Review Triage Log, «Found, not fixed»). Not yet rerun on the review fixes.
+- Step 7, before the step-4 rerun:
+  - `restore:explanations` from `20261204T081007Z`: 38 inserted, 4 573 skipped as identical; md5 per (sample, status) equal to the manifest.
+  - `explain --plan --all`: would send 0; unchanged 4 541; failed unchanged 32; none withheld.
+  - `restore:documents`: documents 2 785, columns 5 556, fingerprints 2 537.
+  - The seed run that followed emptied this again; step 7 is to be run again.
+- The guard demonstrations (each in its own build, only its test run):
+  - Row 2 (e2e): `SOURCES_ID` changed; "the footer and the popover links land on their sections" fails on the URL.
+  - Row 8: `try/catch` removed; the db-down server's readiness URL is this page, so the server was started by hand under a temporary config. The test fails on `expect(response.status()).toBe(200)`, received 500.
+  - Row 9: the phone border removed; fails `border-top-width` with `0px` (after `8c2c0e0`; before it, the test passed, triage before pass 1, row 2).
+  - Row 10: `md:sticky` removed; fails with `static`.
+  - The footer fix: with the old footer, `e2e/about.spec.ts:37` fails at 375 and 320 px with «inactive».
+  - Rows 1–8 and 11–12 (unit parts) were shown in the first session.
+- Screenshots at 1280, 375 and 320 px: `.local/screenshots/story-5.6/`, for the PR.

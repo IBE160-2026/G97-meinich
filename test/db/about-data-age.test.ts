@@ -27,14 +27,14 @@ describe('the data age', () => {
     const [who] = await readerSql()<{ who: string }[]>`select current_user as who`;
     expect(who?.who).toBe('reader');
 
-    const [filings] = await owner<{ lo: Date; hi: Date; n: string }[]>`
-      select min(read_at) as lo, max(read_at) as hi, count(*)::text as n from register.filing`;
-    const [documents] = await owner<{ lo: Date; hi: Date; n: string }[]>`
-      select min(read_at) as lo, max(read_at) as hi, count(*)::text as n from register.document`;
+    const [filings] = await owner<{ lo: Date; hi: Date; any: boolean }[]>`
+      select min(read_at) as lo, max(read_at) as hi, count(*) > 0 as any from register.filing`;
+    const [documents] = await owner<{ lo: Date; hi: Date; any: boolean }[]>`
+      select min(read_at) as lo, max(read_at) as hi, count(*) > 0 as any from register.document`;
     const [dataset] = await owner<{ dataset: string }[]>`select dataset from register.dataset`;
     // The loaded seed holds filings, documents and its manifest, so every part is read.
-    expect(Number(filings?.n)).toBeGreaterThan(0);
-    expect(Number(documents?.n)).toBeGreaterThan(0);
+    expect(filings?.any).toBe(true);
+    expect(documents?.any).toBe(true);
     expect(dataset?.dataset).toBe('demo');
 
     const age = await loadDataAge();

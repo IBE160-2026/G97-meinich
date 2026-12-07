@@ -84,8 +84,11 @@ test('the contents stay in view and move focus', async ({ page }) => {
     await expect(page.locator(`h2#${section.id}`)).toBeInViewport();
     await expect(contents(page)).toBeInViewport();
   }
-  // Scrolled to the end, the contents are still in view.
+  // Scrolled to the end, the contents are still in view. The loop ends on the first section, so
+  // the page is scrolled from where it stands to its foot, not only past 0 (Story 5.6 review).
   await page.mouse.wheel(0, 20_000);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1))
+    .toBe(true);
   await expect(contents(page)).toBeInViewport();
 });

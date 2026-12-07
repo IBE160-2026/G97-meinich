@@ -4,7 +4,7 @@
 // e2e/about.spec.ts "no horizontal scroll at 375 and 320 px" is the browser's
 // half: it clicks the footer link on /slik-fungerer-peerless and needs focus
 // on #kilder.
-import { createElement } from 'react';
+import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,8 +18,11 @@ vi.mock('next/link', () => ({
 
 const { hrefPath, SectionLink } = await import('../src/components/section-link.tsx');
 
+// The children go as createElement's third argument (react/no-children-prop), which its types do not count toward the props.
+const Linked = SectionLink as FunctionComponent<{ href: string; className?: string }>;
+
 const HREF = '/slik-fungerer-peerless#kilder';
-const render = () => renderToStaticMarkup(createElement(SectionLink, { href: HREF, className: 'c', children: 'Kilder og lisens' }));
+const render = () => renderToStaticMarkup(createElement(Linked, { href: HREF, className: 'c' }, 'Kilder og lisens'));
 
 describe('SectionLink', () => {
   beforeEach(() => {

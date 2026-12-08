@@ -39,14 +39,23 @@ const RENDERED_DETAILS = [...DETAILS, /digest/i];
 
 const FAILING_PATHS = ['/', `/analyse/${ORGNR}`, `/analyse/${ORGNR}/peers`, `/analyse/${ORGNR}/oversikt?band=x`] as const;
 
+// Story 5.7 (deferred-work.md, the db-down entry): the analysis paths took 18-30 s, because postgres.js's reconnect
+// backoff grew with every failed connection (src/server/db.ts). Each answer must now come within 10 s, measured
+// around the request and the navigation; the `db-down` project's own limit is 15 s (playwright.config.ts).
+const ANSWER_MS = 10_000;
+
 for (const path of FAILING_PATHS) {
   test(`${path} answers 500 with the alert and no error details`, async ({ page, request }) => {
+    const asked = performance.now();
     const response = await request.get(path, { maxRedirects: 0 });
+    expect(performance.now() - asked).toBeLessThan(ANSWER_MS);
     expect(response.status()).toBe(500);
     const body = await response.text();
     for (const detail of DETAILS) expect(body, String(detail)).not.toMatch(detail);
 
+    const opened = performance.now();
     const shown = await page.goto(path);
+    expect(performance.now() - opened).toBeLessThan(ANSWER_MS);
     expect(shown?.status()).toBe(500);
     // Next.js serves its error shell and renders on the client: the root
     // layout with src/app/analyse/error.tsx in it, or for / the global error

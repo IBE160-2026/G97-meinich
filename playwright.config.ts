@@ -71,6 +71,8 @@ export default defineConfig({
     {
       name: 'db-down',
       testMatch: /db-down\.spec\.ts/,
+      // Story 5.7: a path that again takes 18 s fails here, not only at Playwright's 30 s (e2e/db-down.spec.ts).
+      timeout: 15_000,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${dbDownPort}` },
     },
     {

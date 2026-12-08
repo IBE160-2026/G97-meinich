@@ -16,12 +16,12 @@ Routine work that went as expected is not logged.
 
 | Tag | Entries |
 |---|---|
-| auth | 50 |
+| auth | 51 |
 | money | 41 |
 | parsing | 22 |
 | llm-boundary | 17 |
-| scope | 19 |
-| docs | 40 |
+| scope | 20 |
+| docs | 41 |
 
 ## Entry template
 
@@ -1393,3 +1393,16 @@ Each fails with its rule removed (session file, "R14").
 6. **The labelled set.** The measurement figures are totals from the committed reports, and no orgnr, label or text of a labelled-set company is on the page or in these documents. No test; process.
 **Caught by:** removing each guard and running only its test; review pass 1 (spec Review Triage Log, pass 1 rows 1–28); Meinich's e2e runs.
 **Outcome:** commits `dc22f16`..HEAD on `story/5.6-about-page`; session file `docs/ai-sessions/2026-12-06-story-5-6-about-page.md`.
+
+### 2026-12-08 — Story 5.7: runs from a fresh clone, a reconnect backoff behind an 18 s error page, and a guard that cannot be shown to fail
+**Tags:** auth, scope, docs
+**Tool:** Claude Code (Opus 5.5): an implementation subagent of the BMAD session
+**Asked:** Build Story 5.7 (FR-73, NFR31/SM-9) from its spec: cut Story 5.3 from the planning documents, end a failed COPY in the seed loader, check that a second seed load leaves the same state, guard that nothing leaves for the network, add `pnpm seed:full`, finish the 320 px checks, make the db-down paths answer within 10 s, hold peer assembly by a median, and rewrite the README for a clean machine.
+**Got:** the eight commits of the spec's decision 9 on `story/5.7-fresh-clone`.
+**Problem:** what could go wrong, and what was done:
+1. **The reader client's reconnect backoff (data access).** With the database down, the db-down paths took 18–30 s although the port refuses at once. The subagent found the cause in postgres.js: its default reconnect backoff grows with every failed connection across the pool, up to 20 s, so a later read waited before it could fail (30 sequential reads against a closed port: worst 10,4 s with the default, 52 ms with a fixed 0,1 s). `src/server/db.ts` now sets `backoff: () => 0.1`. What could go wrong: a database that is up but briefly refusing is retried every 0,1 s instead of backing off, so a burst of requests can make many connection attempts; the pool's `max` still bounds the connections, and the reader stays read-only, so it can neither write nor widen what it reads. Test: e2e/db-down.spec.ts, each path's request and navigation held under 10 000 ms.
+2. **`pnpm seed:full` writes a whole dataset outside the seed's guards (data access, scope).** Its export skips the allow-list, the OCR reference refusal and the labelled-set document refusal, since the result is never published. What could go wrong is that it lands somewhere git would commit: the output must lie under `.local/` and be ignored by `git check-ignore`, or it refuses before any step runs (test/seed-full.test.ts, the output-path refusals). It never writes a labelled-set fingerprint, writes no explanation and its import graph and the scripts it runs reach no model client (test/classify/key-boundary.test.ts). It is tested only with fake steps and a rolled-back `full` fixture load (test/db/seed-full.test.ts "a full load inserts no explanation"); the real run is the fresh-clone run on the second PC.
+3. **A guard no test can be shown to need.** The COPY fix destroys the writable on a failed statement. The new test "leaves no open transaction after a failed COPY" (test/db/seed.test.ts) fails (times out at 60 s) when the reject path is removed, but passes when only the destroy is removed: the hang seen under load in Story 3.3 was not reproduced, so the destroy is defensive, and is said to be.
+4. **Story 5.3 cut (scope).** FR-68 is cut in the PRD, `epics.md`, the technical note and `sprint-status.yaml` in the same commit, and SM-1 reports three layers.
+**Caught by:** removing each guard and running only its test (the story's implementation report).
+**Outcome:** commits on `story/5.7-fresh-clone`; the fresh-clone run on a second PC and its timings follow (`docs/fresh-clone-checklist.md`).

@@ -17,7 +17,7 @@ function steps(text: string): Step[] {
 }
 
 const all = steps(workflow);
-const seedSteps = all.filter((step) => /\brun: pnpm seed\s*$/m.test(step.text) || /\brun: .*scripts\/no-egress.*pnpm seed\s*$/m.test(step.text));
+const seedSteps = all.filter((step) => /^ {8}run: pnpm seed$/m.test(step.text));
 
 describe('the CI workflow', () => {
   it('has its steps cut out', () => {
@@ -40,5 +40,19 @@ describe('the CI workflow', () => {
     expect(all[second]?.text).toContain(
       'node scripts/seed-state.ts --compare "$RUNNER_TEMP/seed-state-1.json" "$RUNNER_TEMP/seed-state-2.json"',
     );
+  });
+});
+
+// Story 5.7: the first seed load runs with the no-egress guard preloaded, and the next step checks its log.
+describe('the seed load without egress', () => {
+  it('preloads the guard into the first seed load and checks its log after it', () => {
+    const names = all.map((step) => step.name);
+    const load = names.indexOf('Load the demo seed (no egress)');
+    expect(load).toBeGreaterThan(-1);
+    expect(all[load]?.text).toMatch(/^ {10}NODE_OPTIONS: --import \.\/test\/no-egress\.mjs$/m);
+    expect(all[load]?.text).toMatch(/^ {10}PEERLESS_EGRESS_DIR: \$\{\{ runner\.temp \}\}\/egress-seed$/m);
+    expect(all[load]?.text).toMatch(/^ {8}run: pnpm seed$/m);
+    expect(all[load + 1]?.name).toBe('No egress during the seed load');
+    expect(all[load + 1]?.text).toContain('run: node test/no-egress.mjs --check "$RUNNER_TEMP/egress-seed" seed-load.ts');
   });
 });

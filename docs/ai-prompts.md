@@ -7665,6 +7665,357 @@ Issue #105's points became Story 5.8 and were built before Story 5.6 in one PR. 
 - E2e on `528fbeb`: chromium 227 passed, db-down 7, synthetic 44.
 - The review session's review with nine line comments, two asking for a change before merge, fixed in `988b84a`: https://github.com/IBE160-2026/G97-meinich/pull/107#pullrequestreview-6202153895.
 
+## Story 5.6: "Slik fungerer Peerless" in full (#108, PR #109)
+
+Every `Fra meg:` prompt below was drafted by the review session and pasted by the human, who made the decisions in it. The story ran in two BMAD sessions: the first was compacted once (2026-12-06 17:35) and then ended, and that summary is not a prompt. The second began with no history, so its first prompt gives the state read from git and from the first session's transcript. E2e was run in Meinich's own Terminal panel by the review session, which read the final lines. One prompt holds an error of the review session's, found by the BMAD session: the 21:34 prompt asked for chromium to be run without first putting the database back to the state `pnpm seed` leaves, after step 7 had restored the sample and document rows.
+
+### Prompts to the BMAD session
+
+**2026-12-06 15:51**: `/bmad-build` Story 5.6, stopping at checkpoint 1.
+```
+Fra meg:
+
+/bmad-build Story 5.6: «"Slik fungerer Peerless" in full» (epics.md, linje 2785–2816, FR-72). Det finnes ikke noe issue for den ennå (gh issue list har ingen åpne): opprett ett med tittel som navngir storyen og FR-72, slik AGENTS.md krever. Lag branchen story/5.6-about-page fra origin/main (d90e2e2), ikke fra lokal main, som har 19 loggcommits som skal forbli lokale, og fjern upstream.
+
+Stopp ved sjekkpunkt 1 før du endrer kode. Les tallene og påstandene nedenfor selv, og si fra hvis noe ikke stemmer. Kildene står ved hvert punkt.
+
+(a) Utsatt arbeid. Review-sesjonen fant ingen oppføring i deferred-work.md som nevner 5.6 (grep etter «5.6»). Søk selv etter «5.6», «Slik fungerer», «about page» og «FR-72». epics.md:240 har «deferred reconcile item 7» (en peker fra technical-note-architecture.md til EXPERIENCE-vokabularet og meldingsfilene), og storyen tar den. Sjekk om notatet allerede har en slik peker.
+
+(b) Målingene. Begge rapportene finnes: analysis/output/layer-measurement-62100.md (SM-1) og analysis/output/ocr-sm2.md (SM-2). Setningen «Målingen pågår …» skal derfor ikke vises. Foreslå i specen:
+   - hvilke tall fra hver rapport siden viser, med ordlyd på norsk, og hvilken linje i rapporten hvert tall leses fra;
+   - hvordan testen feiler når siden viser et måletall uten rapport bak, etter mønster av test/analysis/whole-band-report.test.ts (som leser hele linjer fra rapporten). Testen skal feile når vakten fjernes. Si i I/O-matrisen hvilken tekst den leser;
+   - om SM-4 (figurtesten) og frasetesten skal ha tall på siden, eller bare de to faste setningene i akseptkriteriet. Les PRD §10 (SM-4, prd.md:1259) først;
+   - klassifiseringsresultatet og regelen (minst 3,0 pp mer presisjon og høyst 3,0 pp mindre recall), lest fra SM-1-rapporten, slik issue #105 sin andre kommentar ber om.
+
+(c) Spørsmål til sjekkpunktet, med din anbefaling for hvert:
+   - Ordlyden i seksjonene, særlig de fem trinnene i trakten uten formler, og at trinn 4 og 5 er målt og slått av i v1. Den må stemme med peers.funnel.notApplied og peers.funnel.wholeBand i nb.json fra Story 5.8.
+   - Hva «data age» skal vise, og hvor tallet kommer fra (AD-18, register.filing.read_at, datasettets tag?). Det skal leses, ikke skrives for hånd.
+   - Begrensningene: hver av de fem i akseptkriteriet med én setning, og om noe mangler.
+   - Innholdsfortegnelsen: sticky på desktop og en boks med ramme på telefon. Hvordan den holdes i sync med seksjonene.
+
+(d) Det som skal holdes uendret: «Kilder og lisens» og dokumentavsnittet (#arsregnskap), som Story 5.4 la dem, og anker-id-ene som footeren og «Ikke i demodataene» lenker til (src/components/about-anchors.ts). En test skal feile hvis de endres.
+
+(e) Regler som gjelder hele veien:
+   - Ingen modellkall.
+   - Rader endres bare gjennom pnpm seed, restore:documents, restore:explanations og explain sine egne skrivinger. Spør meg før noe annet. Når register.explanation har rader før pnpm seed, kjører du pnpm dump:explanations først, slik AGENTS.md steg 3 sier.
+   - Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+   - All tekst går i nb.json. Tall på siden går gjennom src/engine/format.ts.
+   - E2e med én worker og ett prosjekt om gangen, synthetic sist. Stopper en kjøring på minne, stopp og si fra, så kjører jeg den i terminalen min. Ikke del opp eller hopp over tester.
+   - Commit i logiske steg. Review-rettinger i en egen commit.
+   - Hver rad i I/O-matrisen navngir testen som feiler når koden fjernes. Implementeringsrapporten viser vakten som ble fjernet og testens utdata.
+   - Planning documents: endrer storyen noe i PRD-en, technical-note-architecture.md, epics.md eller EXPERIENCE.md, skjer det i samme PR, med en (change)-linje.
+
+Stopp ved sjekkpunkt 1 med specutkastet.
+```
+*Changed:* issue #108; the branch `story/5.6-about-page` from `d90e2e2`; the spec draft with nine questions on the funnel wording, the measurement figures, the AI sentences, the data age, the limitations, the contents and the front page's promise.
+
+**16:00**: approved, with the answers and the report lines the review session checked.
+```
+Fra meg: Godkjenn og fortsett. Review-sesjonen har sjekket rapportene: +2,967 pp står i analysis/output/layer-measurement-62100.md:133, og regelen er L2 mot L2 + tekst (:187). Tekst mot L1 (+3,919/−2,370) er «reported, not used» (:189). L1 og L2 har begge presisjon 36,6 %, og L2 har recall 73,0 % (:42–43). ocr-sm2.md:82 har 89,9 % av 804, med 2 feillest, og :92 har 17 av 20. Issue #108 og branchen stemmer.
+
+Svar på spørsmål 1–9:
+1. Som du anbefaler: trinnnavnene fra trakten, og peers.funnel.notApplied og peers.funnel.wholeBand ordrett.
+2. Som du anbefaler, med to endringer:
+   - SM-1: vis både presisjon og recall for fingeravtrykket alene (36,6 % og 73,0 %). Med presisjonen alene ser det ut som fingeravtrykket ikke gjorde noe. Tekst mot L1 står ikke på siden.
+   - SM-2: ikke vis «7 før transkripsjonene ble rettet». De var feil i fasiten, ikke i lesingen. Si heller at 2 av 804 tall ble feillest, at ingen av dem var i en avstemt kolonne og derfor ingen nådde beregningene, og at 20 regnskap er et lite utvalg (slik rapporten sier). Hvert tall holdes fortsatt til én hel linje i rapporten.
+3. Som du anbefaler: bare de to faste setningene.
+4. Som du anbefaler: «Målingen pågår …» fjernes, og EXPERIENCE-raden og UX-DR64 markeres som erstattet, med (change)-linjer i samme PR.
+5. Som du anbefaler, uten nyeste regnskapsår. Siden får nå en databaselesning, så e2e/db-down.spec.ts «/slik-fungerer-peerless, which reads only the header coverage, still answers 200» endres i samme PR. Den skal dekke at siden svarer 200 og sier at datoene ikke kunne leses. Loggfeltet går gjennom src/logger.ts med en fast hendelse. Les datoene som reader gjennom readerSql().
+6. Som du anbefaler, med den sjette begrensningen. Momssetningen skal vise til docs/key-figures.md der regelen står. Bransjenavnet leses fra databasen.
+7. Som du anbefaler.
+8. Ja: front.steps.2.body rettes i denne PR-en. «AI built it» står ikke på siden. Det tas i README eller rapporten (Story 5.7).
+9. Specen holdes samlet.
+
+Commit specen og epic-5-context.md før koden, i hver sin commit.
+
+Regler som før: ingen modellkall; rader endres bare gjennom pnpm seed, restore:documents, restore:explanations og explain sine egne skrivinger, og pnpm dump:explanations kjøres før pnpm seed når register.explanation har rader; bare totaler for det merkede settet; e2e med én worker og ett prosjekt om gangen, synthetic sist, og stopper en kjøring på minne, stopp og si fra; commit i logiske steg; hver rad i I/O-matrisen navngir testen som feiler når vakten fjernes. Stopp før push og PR.
+```
+*Changed:* the spec (`dc22f16`), the Epic 5 context (`83396f1`), the story in progress (`be8a51f`); an implementation subagent built the «Kilder og lisens» capture (`363e319`), the measurement figures (`9e8ead8`), the data age read as `reader` (`042d71e`), the page (`baece75`), its e2e and the db-down test (`9cc25eb`), the planning documents and AGENTS.md (`c900d71`) and the implementation notes (`6067009`). Every step but e2e passed; the first chromium run was stopped on low memory, and the session reported five copy questions and the frozen row 5's error about the space before a unit.
+
+**2026-12-07 17:57**: the second BMAD session, with the state and Meinich's answers to the five copy questions.
+```
+Fra meg: Fortsett Story 5.6 «"Slik fungerer Peerless" in full» (FR-72, issue #108). Forrige økt ble avsluttet, så du har ikke historikken. Sjekk det jeg skriver her mot repoet før du handler.
+
+Tilstand (lest av review-sesjonen med git log origin/main..HEAD og fra forrige økts transkript 65e2011a-cfb7-49a3-994c-de3bb063af83.jsonl):
+- Branch story/5.6-about-page, 10 lokale commits fra dc22f16 til 6067009. Rent arbeidstre. Ikke pushet, ingen PR.
+- Spec: _bmad-output/implementation-artifacts/spec-5-6-slik-fungerer-peerless-in-full.md (status in-progress). Les hele, også Decisions, I/O-matrisen, Implementation Notes og Verification. Les også AGENTS.md om /slik-fungerer-peerless.
+- Forrige økt rapporterte følgende. Det er bestått: check:pins, check:env, lint, typecheck, pnpm test (2 873), dump:explanations (ingen endring), seed to ganger og seed:export uten endring, test:db (287), test:ingest (392), build og check:routes. Vaktene for rad 1–8 og 11–12 er vist å feile.
+- Ikke kjørt: e2e i alle tre prosjektene (chromium ble stoppet på lite minne), steg 7, skjermbilder på 1280, 375 og 320 px, review, sesjonsfil, AI-logg og sesjonslogg.
+
+Mine svar på spørsmålene fra forrige økt:
+1. «Treffsikkerhet» blir «dekning» overalt i about.*.
+2. about.measure.ocr.engine sier «… så ingen av dem nådde beregningene», uten tall. En test skal kreve at tallet i rapportlinjen er 0 så lenge setningen står, på samme måte som reportSaysBothOff. Rad 6 skal fortsatt holde.
+3. about.measure.peers.fingerprint slutter med «I denne versjonen er trinnet slått av.» i stedet for «og derfor brukes den ikke». Grunnen er at stopp av trinn 4 var min beslutning (layer-measurement-62100.md, linje 187–188).
+4. about.limits.small får en setning om at et selskap derfor kan få færre eller ingen sammenlignbare selskaper.
+5. Filstien fjernes fra about.limits.vat. Testen fortsetter å kreve at punktet står i docs/key-figures.md.
+6. Teksten agenten la til utover spec-en godtas.
+7. Rad 5: skriv en linje i Spec Change Log om mellomrommet før enhet. Datoen er i dag, og beslutningen er min.
+Sjekk at hver tekstendring fortsatt består figure- og phrase-testens forventede lister.
+
+Rekkefølge:
+a) Sjekk at Docker og databasen kjører (pnpm db:start ved behov). Ikke stopp noen containere.
+b) Gjør tekstendringene og Spec Change Log-linjen i én egen commit. Kjør deretter steg 1–2, og steg 3 med dump:explanations før seed.
+c) Kjør pnpm build og check:routes, og stopp der. Jeg kjører e2e selv i en terminalfane, ett prosjekt om gangen med én worker og synthetic til slutt, slik vi gjorde i 5.8. Ikke start e2e selv.
+d) Når jeg har gitt deg resultatene: kjør steg 7 (restore:explanations, explain --plan --all, restore:documents), og oppgi antallene. Vis at vaktene for rad 9 og 10 og e2e-delen av rad 2 og 8 feiler når vakten fjernes: bygg .next uten vakten og kjør bare den ene testen. Ta skjermbilder.
+e) Gjennomfør review pass 1, med triage i spec-en. Skriv sesjonsfilen i docs/ai-sessions/ og ai-log. Sett spec-en til in-review og storyen til review i samme commit. Skriv sesjonsloggen med neste ledige nummer under .logs/christian-meinich/ (928 er tatt på lokal main, så sjekk der).
+f) Stopp før push og PR, og rapporter.
+
+Regler som gjelder hele tiden:
+- Ingen modellkall.
+- Rader endres bare med seed, restore:documents og restore:explanations. Spør meg før enhver annen DELETE, TRUNCATE eller UPDATE.
+- Bare totaler for det merkede settet.
+- Små commits.
+- Ingen push.
+- Gi disse reglene til alle subagenter.
+```
+*Changed:* the copy after the answers, the OCR sentence held to its report by `reportSaysNoMisreadReachedEngine`, and the Spec Change Log (`9e7a0b6`); steps 1–5 passed. The session found that `pnpm dump:explanations` refused 38 fewer rows than the newest dump, the sample rows `pnpm seed` empties, and ran it without `--allow-fewer`.
+
+**18:37**: the e2e results, with the footer's focus failure, to be fixed in the code.
+```
+Fra meg: E2e-resultatene på .next bygget fra 9e7a0b6. Review-sesjonen kjørte dem i terminalfanen min og leste sluttlinjene der.
+- chromium: 230 bestått, 2 feilet (9,1 min).
+- db-down: 7 bestått, også «/slik-fungerer-peerless answers 200 and says the dates could not be read».
+- synthetic --no-deps: 44 bestått.
+Etterpå (psql): register.explanation har 4 541 explained og 32 failed, ingen sample. register.document har 1 595 rader. Ingen SYNTETISK-selskaper. 331 document_figure_orgnrs i register.dataset, likt seed/demo/manifest.json.
+
+Begge feilene er e2e/about.spec.ts:37 «no horizontal scroll at 375 and 320 px» (375 og 320), på linje 61: expect(locator('#kilder')).toBeFocused() får «inactive». Review-sesjonens lesning, som du skal sjekke:
+- Footer-lenken er en Next <Link> (src/components/site-footer.tsx).
+- FocusManager (src/components/analysis/focus-manager.tsx, useEffect på pathname) flytter bare fokus når pathname endres. Et klikk på footer-lenken mens man står på /slik-fungerer-peerless endrer bare hashen, så ingen får fokus.
+- Innholdslisten bruker vanlige <a>, og der fokuserer nettleseren selv. Det er derfor 1280-testen består.
+- Feilen finnes allerede på main. Testen avdekker den, men lager den ikke.
+
+Min beslutning: rett koden, ikke testen. En tastaturbruker som trykker på footer-lenken på denne siden, skal få fokus på #kilder, slik som fra andre sider og fra innholdslisten.
+- Velg løsningen selv, og begrunn den.
+- Den skal ikke endre fokus ved fanebytte eller ved vanlig navigasjon. Ta med FocusManager-testene som finnes.
+- Skriv en linje i Spec Change Log og en rad i triage. Vis at about.spec.ts:37 feiler uten rettingen og består med den.
+
+Deretter:
+1. Kjør steg 1–2 og pnpm build og check:routes. Stopp og si fra. Jeg kjører e2e igjen i alle tre prosjektene, fordi FocusManager gjelder alle sider.
+2. Når jeg har gitt deg resultatet, fortsett med punkt d) til f) fra forrige prompt:
+   - steg 7 med dump 20261204T081007Z, med antall og md5 per (sample, status);
+   - vaktene for rad 9 og 10 og e2e-delen av rad 2 og 8;
+   - skjermbilder;
+   - review pass 1;
+   - sesjonsfil, ai-log, spec in-review og story review i samme commit;
+   - sesjonslogg.
+   Stopp før push.
+
+Reglene gjelder fortsatt:
+- Ingen modellkall.
+- Rader endres bare med seed og restore.
+- Bare totaler for det merkede settet.
+- Små commits.
+- Ingen push.
+- Reglene gis videre til alle subagenter.
+```
+*Changed:* `SectionLink`, a plain `<a>` on the page it links into and a `next/link` elsewhere, with `FocusManager` unchanged (`8bfca1f`), its change-log line and triage (`38cf5d9`) and a lint fix (`1adc69a`); `about.spec.ts:37` shown failing without the fix.
+
+**19:15**: the e2e results, the db-down time limit as found, not fixed, and on to the guards, review and docs.
+```
+Fra meg: E2e på .next bygget fra 1adc69a. Review-sesjonen kjørte dem i terminalfanen min og leste sluttlinjene.
+- chromium: 232 bestått (7,9 min). Begge about.spec.ts:37 består nå.
+- synthetic --no-deps: 44 bestått.
+- db-down første gang: 6 bestått, 1 feilet. db-down.spec.ts:40 «/analyse/922425620/oversikt?band=x answers 500 …» fikk tidsavbrudd: page.goto overskred testgrensen på 30 000 ms.
+- db-down kjørt på nytt alene: 7 bestått, men den samme testen tok 28,2 s.
+
+Feilen kommer ikke fra 5.6. Testen er uendret på branchen. I CI-kjøringen for PR #107 (gh run view 47507260371 --log) tok de tre analysestiene i db-down.spec.ts:40 allerede 18,0 s, 19,5 s og 18,8 s. Den ligger altså nær grensen fra før.
+- Ikke rett den i denne storyen.
+- Før den opp i deferred-work.md med tallene over og en story som eier den. Gi en begrunnelse, eller foreslå et GitHub-issue, så avgjør jeg.
+- Skriv den i PR-en under «found, not fixed».
+
+Fortsett nå med d) til f):
+- steg 7 fra dump 20261204T081007Z, med antall og md5 per (sample, status), explain --plan --all (skal sende 0) og restore:documents med antallene;
+- vaktene for rad 9 og 10 og e2e-delen av rad 2 og 8, hver vist feilende uten vakten (bygg uten vakten og kjør bare den ene testen);
+- skjermbilder på 1280, 375 og 320 px;
+- review pass 1, med triage under «Before pass 1»-tabellen;
+- sesjonsfil og ai-log;
+- spec in-review og story review i samme commit;
+- sesjonslogg med neste ledige nummer.
+Stopp før push og PR.
+
+Reglene gjelder fortsatt:
+- Ingen modellkall.
+- Rader endres bare med seed og restore.
+- Bare totaler for det merkede settet.
+- Små commits.
+- Ingen push.
+- Reglene gis videre til alle subagenter.
+```
+*Changed:* the row 9 test, which could not fail because Tailwind gives every element `border-style: solid` at width 0, now holds the border's width (`8c2c0e0`); the db-down entry in `deferred-work.md` (`5df5569`); review pass 1 with 28 rows, fixed in `71acfb0`…`9ba2deb`, among them each table figure held to its column and each sentence held whole; spec in review (`7d469fb`), session file and AI log (`f97ffc7`) and the session log (`5e74079`). `test:db` and `test:ingest` were stopped on low memory.
+
+**20:28**: `test:db`, `test:ingest` and e2e results, 5.7 as the db-down entry's owner, and Meinich's decisions on the copy rows 12–17 and the result sentence.
+```
+Fra meg: Testene på seed-tilstanden og .next bygget fra 9ba2deb er kjørt. Review-sesjonen kjørte dem i terminalfanen min og leste sluttlinjene.
+- test:db: 287 bestått (28 filer).
+- test:ingest: 392 bestått.
+- chromium: 232 bestått (9,6 min).
+- synthetic --no-deps: 44 bestått.
+- db-down: 6 bestått, 1 feilet. Det er det kjente bruddet: db-down.spec.ts:40 «/analyse/922425620/oversikt?band=x» gikk ut på tid etter 30,1 s. Det står allerede i deferred-work.md med 5.7 som eier. Jeg godtar 5.7 som eier.
+
+Mine beslutninger på tekstvalgene (triage pass 1, rad 12–17) og på din egen setning:
+- 12 about.funnel.intro: stryk «, og hvert trinn tar bort selskaper som ikke passer». Setningen blir «Peerless velger sammenlignbare selskaper i fem trinn.», og resten står som før.
+- 13 peers.funnel.wholeBand: la den stå. Beslutning 1 krever at den er ordrett lik fanen, og en endring der hører ikke til denne storyen.
+- 14 about.age.filings og filingsOneDay: snevre inn til nøkkeltallene, for eksempel «Nøkkeltallene ble lest fra Brønnøysundregistrene mellom {fra} og {til}.», fordi bare register.filing.read_at leses.
+- 15 about.ai.explanation: «hvert tall i den lenker til der Peerless har regnet det ut» blir «tallene i den lenker til der Peerless har regnet dem ut». Årstallet og rangordet er ingen lenker.
+- 16 front.steps.2.title: la den stå. Brødteksten sier nå hva gruppen velges ut fra.
+- 17 about.funnel.stage1: «På siden Sammenlignbare» blir «På fanen Sammenlignbare».
+- about.ai.result: «Endringen ble {presisjon} i presisjon og {dekning} i dekning.» blir «Klassifiseringen endret presisjonen med {presisjon} og dekningen med {dekning}.». Testene som holder setningen hel og plassholderne på riktig sted, skal fortsatt feile ved ombytting.
+
+Gjør dette:
+1. Gjør tekstendringene i én commit. Før beslutningene inn i triage-radene 12–17 (dato 2026-12-07, besluttet av Meinich) og skriv en linje i Spec Change Log. Oppdater de håndskrevne forventede listene i figure- og phrase-testen hvis treffene endres, og si hvilke.
+2. Kjør steg 1–2 og pnpm build og check:routes. Stopp og si fra. Jeg kjører e2e i alle tre prosjektene i terminalen min.
+3. Når jeg har gitt deg resultatet:
+   - kjør steg 7 (restore:explanations fra 20261204T081007Z, explain --plan --all, restore:documents) med antallene;
+   - oppdater sesjonsfilen, testtallene i spec-ens Verification og sesjonslogg 927 med en ny seksjon;
+   - stopp før push og PR.
+
+Reglene gjelder fortsatt:
+- Ingen modellkall.
+- Rader endres bare med seed og restore.
+- Bare totaler for det merkede settet.
+- Små commits.
+- Ingen push.
+- Reglene gis videre til alle subagenter.
+```
+*Changed:* the copy (`8b44fb5`) and the decisions in the triage and the change log (`f1c80b9`).
+
+**20:58**: the e2e results on `f1c80b9`, step 7 and the docs.
+```
+Fra meg: E2e på .next bygget fra f1c80b9. Review-sesjonen kjørte dem i terminalfanen min og leste sluttlinjene.
+- chromium: 232 bestått (10,4 min).
+- db-down: 7 bestått (1,3 min). db-down.spec.ts:40 «oversikt?band=x» gikk igjennom denne gangen. Den feilet etter 30,1 s i forrige runde, på 9ba2deb.
+- synthetic --no-deps: 44 bestått (2,0 min).
+Etterpå (psql): register.explanation har 4 541 explained og 32 failed, ingen sample. register.document har 1 595 rader. Ingen SYNTETISK-selskaper. 331 document_figure_orgnrs.
+
+Testene før tekstendringene, på seed-tilstanden og 9ba2deb: test:db 287 bestått (28 filer), test:ingest 392 bestått.
+
+Fortsett:
+1. Kjør steg 7: restore:explanations fra 20261204T081007Z med antall og md5 per (sample, status), explain --plan --all (skal sende 0) og restore:documents med antallene.
+2. Oppdater sesjonsfilen og spec-ens Verification med tallene over. Skriv også at db-down-bruddet kom på 1adc69a og 9ba2deb, men ikke på f1c80b9.
+3. Legg en ny seksjon i sesjonslogg 927.
+4. Stopp før push og PR, og rapporter commitene.
+
+Reglene gjelder fortsatt:
+- Ingen modellkall.
+- Rader endres bare med seed og restore.
+- Bare totaler for det merkede settet.
+- Små commits.
+- Ingen push.
+```
+*Changed:* step 7 (38 rows restored, 4 573 skipped as identical; the plan would send 0; 2 785 documents back); Verification and `deferred-work.md` (`1274bc2`), the session file (`b55e45d`) and the session log (`4fa7ef6`).
+
+**21:08**: push and open the PR.
+```
+Fra meg: Review-sesjonen har sjekket det du rapporterte:
+- git log: 32 commits over origin/main, rent arbeidstre.
+- psql etter steg 7: 4 541/32/36/2 per (sample, status), 2 785 dokumenter, 5 556 kolonner, 2 537 fingeravtrykk.
+- .local/screenshots/story-5.6/: 7 skjermbilder.
+- Ingen lagt til linje utenfor seed/ har et orgnr fra analysis/labelled-set/document-run.json.
+
+Push branchen og åpne PR-en mot main. PR-teksten skal ha:
+- Closes #108 og FR-72.
+- Hvordan det er testet: kommandoene og tallene fra Verification. E2e ble kjørt i Meinichs terminal, og review-sesjonen leste sluttlinjene.
+- Lenke til docs/ai-sessions/2026-12-06-story-5-6-about-page.md.
+- Hva reviewen fant og rettet i AI-generert kode, blant annet:
+  - footerens fokus på samme side (SectionLink);
+  - rad 9-testen som ikke kunne feile (border-style uten bredde);
+  - tallene holdt til riktig kolonne, ikke bare riktig linje;
+  - resultatsetningen med «+2,967 pp høyere».
+- «Planning documents:» med det som er oppdatert, eller «none affected».
+- «Found, not fixed»: db-down.spec.ts:40, med tallene og eier 5.7.
+- Skjermbilder: skriv at Meinich legger dem ved fra .local/screenshots/story-5.6/.
+
+Når PR-en er åpnet: legg PR-lenken inn i sesjonsfilen i en egen commit, push den, og rapporter PR-nummeret og CI-kjøringen.
+Ikke merge, og ikke be om review.
+```
+*Changed:* PR #109 opened; the session file links it (`c478955`).
+
+**21:34**: the review's findings, with Meinich's yes to both copy choices.
+```
+Fra meg: Review-sesjonen har postet review 6230011486 på PR #109 med 10 linjekommentarer, på c478955. Se https://github.com/IBE160-2026/G97-meinich/pull/109#pullrequestreview-6230011486. Les kommentarene med gh api repos/IBE160-2026/G97-meinich/pulls/109/comments før du handler.
+
+Rett dette i én review-commit (bare dokumenter):
+1. docs/ai-log.md, punkt 3 i Story 5.6-oppføringen (linje 1390): setningen som siteres, «Endringen ble +2,967 pp i presisjon …», er ikke lenger på siden. Skriv den nåværende ordlyden i about.ai.result: «Klassifiseringen endret presisjonen med {presisjon} og dekningen med {dekning}.» Skriv også at den kom fra meg etter review pass 1 (8b44fb5). Testen som nevnes, skal fortsatt holde det oppføringen sier.
+2. Sesjonsfilen: legg CI-kjøringen ved PR-lenken. Run 47919625632 på c478955 er grønn og tok 19 min. 47919591144 på 4fa7ef6 ble avbrutt av pushen etter.
+
+Mine beslutninger på de to tekstvalgene, i en egen commit:
+3. FR-72 «not by instruction» (kommentaren på nb.json:324): ja. Legg til en egen setning rett etter about.ai.figureTest, med egen nøkkel eller i samme avsnitt, slik du mener er ryddigst: «Regelen håndheves av testen, ikke ved å be språkmodellen om å følge den.»
+   - Ikke endre about.ai.figureTest. Den er epics.md-setningen ordrett.
+   - Sjekk figure- og phrase-testens forventede lister, og si hvilke treff som kom til.
+   - Rad 6-testen (ingen \p{N} i about.ai.*) skal fortsatt holde.
+4. about.age.notUpdated (kommentaren på nb.json:357): ja. «… regnskapsåret og datoen tallene ble lest» blir «… regnskapsåret og datoen tallene ble hentet».
+Skriv en linje i Spec Change Log for 3 og 4, datert 2026-12-07, besluttet av Meinich.
+
+Kjør steg 1–2 og pnpm build og check:routes. Stopp, og si fra. Jeg kjører e2e chromium i terminalen min.
+
+Etter at jeg har gitt deg resultatet:
+- skriv reviewen inn i spec-ens triage som pass 2, med hvem som fant hva;
+- oppdater sesjonsfilen med review-rettingene, hvem som fant dem og det som ble avvist;
+- push.
+Rapporter commitene og CI-kjøringen. Ikke merge.
+
+Reglene gjelder fortsatt:
+- Ingen modellkall.
+- Rader endres bare med seed og restore.
+- Bare totaler for det merkede settet.
+- Små commits.
+```
+*Changed:* the AI log quotes the sentence the page holds, and the session file names the CI run (`1270026`); `about.ai.notInstruction` and «hentet» (`cb00caa`). The BMAD session pointed out that the database stood as step 7 leaves it, so chromium had to wait for `pnpm dump:explanations` and `pnpm seed`.
+
+**21:50**: the chromium result after the seed, step 7 again, pass 2 and push.
+```
+Fra meg: Review-sesjonen har kjørt dette i terminalfanen min og lest sluttlinjene:
+- pnpm dump:explanations: skrev ingenting, tabellen var lik 20261204T081007Z (4611 rader, md5 484f81d4…);
+- pnpm seed;
+- pnpm test:e2e --project=chromium på .next bygget fra cb00caa: 232 bestått (7,9 min).
+Etterpå (psql): register.explanation har 4 541 explained og 32 failed, register.document 1 595, ingen SYNTETISK-selskaper. git status seed/ er rent.
+Takk for at du sa fra om seed-tilstanden. Det hadde review-sesjonen glemt.
+
+At du rettet ai-log på stedet er greit. Oppføringen hører til denne PR-en og er ikke merget. Skriv det i triagen.
+
+Fortsett:
+1. Kjør steg 7 på nytt fra 20261204T081007Z, med antall og md5 per (sample, status), explain --plan --all (skal sende 0) og restore:documents.
+2. Skriv reviewen inn i spec-ens triage som pass 2, med hvem som fant hva. Ta med e2e-resultatet over i Verification.
+3. Oppdater sesjonsfilen med review-rettingene, hvem som fant dem og det som ble avvist, og legg en ny seksjon i sesjonslogg 927.
+4. Push. Rapporter commitene og CI-kjøringen. Ikke merge.
+
+Reglene gjelder fortsatt:
+- Ingen modellkall.
+- Rader endres bare med seed og restore.
+- Bare totaler for det merkede settet.
+- Små commits.
+```
+*Changed:* step 7 with the same counts; review pass 2 in the triage with eleven rows (`8a56779`), the session file (`d502b38`) and the session log (`0723eda`), pushed.
+
+### Prompts to the review session
+
+- `gi prompt for 5.6` (2026-12-05 10:30): the review session drafted the `/bmad-build` prompt, which Meinich pasted the next day.
+- The checkpoint 1 report with nine questions (2026-12-06 15:56): the review session checked the report lines it would cite (`layer-measurement-62100.md` lines 42–43, 133, 187 and 189; `ocr-sm2.md` lines 82 and 92) and the read dates in the database, and drafted the 16:00 prompt with three adjustments: precision and recall both for L2, the OCR result without the count before the transcriptions were corrected, and the db-down test changed in the same PR.
+- `hvor er vi nå og hva skal jeg skrive til BMAD - forrige økt ble avsluttet så har ikke samtalehistorikken i bmad` (2026-12-07 17:54): the review session read the branch with git and the first BMAD session's transcript, found the build stopped before e2e with five copy questions, recommended an answer to each, and drafted the 17:57 prompt.
+- The report of steps b and c (2026-12-07 18:23): the review session checked `9e7a0b6`, the build time of `.next`, the row counts and the dump's sample groups, ran the three e2e projects in a Terminal panel tab, traced the two failures to `FocusManager` following only the pathname, and drafted the 18:37 prompt.
+- The report of the footer fix (2026-12-07 19:00): the review session checked `SectionLink`, ran e2e again, ran db-down a second time after a timeout, compared CI for PR #107 (18,0–19,5 s on the same paths), and drafted the 19:15 prompt.
+- The report of steps d to f (2026-12-07 20:06): the review session checked the commits and the build, ran `test:db`, `test:ingest` and e2e in the tab, and recommended answers to the six copy rows and a wording for the result sentence.
+- `ja til alle, gi prompt når testene er ferdige` (2026-12-07 20:13): the review session read the results (db-down timed out again) and drafted the 20:28 prompt.
+- The report of the copy (2026-12-07 20:36): the review session checked the diff of `nb.json`, ran e2e, all green, and drafted the 20:58 prompt.
+- The report of step 7 and the docs (2026-12-07 21:07): the review session checked the commits, the row counts and the screenshots, scanned the added lines for labelled-set orgnrs and secrets, and drafted the 21:08 prompt.
+- The report of PR #109 (2026-12-07 21:17): the review session checked the PR and its CI run.
+- `lag review-utkast` (2026-12-07 21:31): the review session read the diff, the reports behind the figures and FR-72, and drafted ten line comments: the AI log's stale quotation, the CI link, two copy choices left to Meinich, and six checks with no change asked.
+- `post review` (2026-12-07 21:33): the review session posted it on `c478955` and drafted a prompt with the two copy choices open.
+- `bytt ut med det du anbefaler` (2026-12-07 21:34): the review session put its recommendation, yes to both, into the 21:34 prompt.
+- The report of the review fixes (2026-12-07 21:37): the review session ran `pnpm dump:explanations`, `pnpm seed` and chromium in the tab, as the BMAD session had pointed out, and drafted the 21:50 prompt.
+- The report of the push (2026-12-08 16:33): the review session checked CI on `0723eda` and that the PR could be merged, and reminded Meinich to attach the screenshots.
+- `merget` (2026-12-08 16:35): the review session reset `main`, deleted the branch, set the spec and the story to `done`, added the session file's Merge section (`8ad5ea5`), and wrote this section.
+
+### Result
+
+`/slik-fungerer-peerless` now has a contents list and six sections: how peers are chosen, under the funnel's own stage names; where AI is used, that it never calculates and that a test, not an instruction, enforces it; the SM-1 and SM-2 figures, each held to its cell of a committed report; six limitations; «Kilder og lisens» byte for byte as before; and the age of the data, read as `reader`, with the page answering 200 when the read fails. The e2e for the page found a focus fault already on `main`, and the footer's link now focuses «Kilder og lisens» from the page itself too. The review found a test that could not fail and figures held only to their row. The db-down analysis paths run close to the e2e time limit; Story 5.7 owns that. PR #109 was merged on 2026-12-08 as `a814412` and closed #108.
+
+### Checks before merging
+
+- CI green on `c478955` (run 47919625632, 19 min) and on `0723eda` (run 47928207846, 19 min).
+- E2e: chromium 232 on `cb00caa` after `pnpm seed`; db-down 7 and synthetic 44 on `f1c80b9`; `test:db` 287 and `test:ingest` 392 on `9ba2deb`.
+- The review session's review with ten line comments, one asking for a change before merge, fixed in `1270026`: https://github.com/IBE160-2026/G97-meinich/pull/109#pullrequestreview-6230011486.
+
 ---
 
 ## Going forward

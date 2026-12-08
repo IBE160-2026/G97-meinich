@@ -134,7 +134,21 @@ export async function copyIn(tx: postgres.TransactionSql, table: string, columns
     (reject as (error: unknown) => void)(error);
   };
   const writable = await query.writable();
-  await Promise.race([pipeline(Readable.from([bytes]), writable), failed]);
+  const piped = pipeline(Readable.from([bytes]), writable);
+  try {
+    await Promise.race([piped, failed]);
+  } catch (error) {
+    // The reject path (Story 5.7; deferred-work.md, the copyIn entry): the
+    // pipeline is still waiting for a CommandComplete that will not come, and
+    // the writable stays live on the connection. Destroy it so the pipeline
+    // settles here, before the caller's ROLLBACK runs, and no COPY state is
+    // left behind on the connection. postgres.js's destroy sends CopyFail,
+    // which the server ignores outside copy mode. No query.cancel(): a cancel
+    // request would hit whatever the backend runs next, the ROLLBACK included.
+    writable.destroy();
+    await piped.catch(() => {});
+    throw error;
+  }
 }
 
 /**

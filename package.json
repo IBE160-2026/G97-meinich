@@ -27,6 +27,7 @@
     "test:ingest": "uv --directory ingest run --frozen pytest",
     "seed:export": "node scripts/seed-export.ts",
     "seed": "node scripts/seed-load.ts",
+    "seed:full": "node scripts/seed-full.ts",
     "ingest:document-set": "node scripts/document-set.ts",
     "analysis:sm2": "node scripts/ocr-sm2.ts",
     "analysis:document-run": "node scripts/document-run-counts.ts",

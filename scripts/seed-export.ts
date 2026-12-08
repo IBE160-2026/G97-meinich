@@ -33,6 +33,13 @@
 //   set's file is required, so a missing file refuses rather than letting
 //   its fingerprints through.
 // - Running it twice on the same database gives byte-identical files.
+// - Story 5.7: `pnpm seed:full` (scripts/seed-full.ts) calls exportSeed with
+//   the `full` target: the manifest's dataset is `full`, the files go to a
+//   directory under the gitignored /.local/ (refused anywhere else), and
+//   explanation.csv is not written (decision 3). The allow-list, the
+//   reference draw's and the labelled set's document refusals guard what is
+//   published, so they are skipped for `full`, which is never committed;
+//   fingerprints are written for every company but the labelled set's.
 //
 // A later migration invalidates the seed: the PR that adds a migration runs
 // `pnpm exec supabase migration up` on a loaded database and then this
@@ -48,10 +55,10 @@ import {
   ALLOW_LIST_FILE,
   COVERAGE_FILE,
   DATASET,
+  type Dataset,
   type Manifest,
   MANIFEST_FILE,
   SEED_DIR,
-  SEED_TABLES,
   SEED_VERSION,
   type SeedTable,
   SeedRefusal,
@@ -73,6 +80,7 @@ import {
   refuseUnlistedDocumentFigures,
   refuseUnstoredDrawn,
   seedFileName,
+  seedTablesFor,
   sha256,
   splitStoredAllowList,
   stableJson,
@@ -182,8 +190,20 @@ export async function refuseUnfinishedClassifications(sql: Sql): Promise<void> {
   }
 }
 
+/** Where `pnpm seed:full` exports: the `full` dataset into `dir`, which must lie under <root>/.local/ (Story 5.7). */
+export type FullTarget = { readonly dataset: 'full'; readonly dir: string };
+
+/** Refuses a `full` export directory outside <root>/.local/, the gitignored directory the full seed is kept in. */
+export function refuseFullDirOutsideLocal(root: string, dir: string): void {
+  const local = path.resolve(root, '.local');
+  const relative = path.relative(local, path.resolve(dir));
+  if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
+    throw new SeedRefusal(`${dir}: the full seed is written only under ${local}, which git ignores; it is never committed`);
+  }
+}
+
 // Writes the seed into outRoot (the repository root unless a test passes a
-// scratch directory). Reads coverage.json and the migrations from root.
+// scratch directory), or, with a `full` target, into the target's directory. Reads coverage.json and the migrations from root.
 // sql must be a transaction: the settings are SET LOCAL. notice receives each
 // line meant for stderr (an allow-list entry dropped, Story 2.4; the licence
 // gate read as closed, Story 2.5). gateFile is docs/licence-gate.json under
@@ -194,7 +214,10 @@ export async function exportSeed(
   outRoot: string = root,
   notice: (line: string) => void = (line) => process.stderr.write(`${line}\n`),
   gateFile: string = path.join(root, ...LICENCE_GATE_FILE.split('/')),
+  full?: FullTarget,
 ): Promise<Manifest> {
+  const dataset: Dataset = full === undefined ? DATASET : full.dataset;
+  if (full !== undefined) refuseFullDirOutsideLocal(root, full.dir);
   await sql.unsafe(`SET LOCAL TimeZone = 'UTC'`);
   await sql.unsafe(`SET LOCAL DateStyle = 'ISO, YMD'`);
   await sql.unsafe(`SET LOCAL client_encoding = 'UTF8'`);
@@ -225,27 +248,32 @@ export async function exportSeed(
   if (!existsSync(drawFile)) throw new SeedRefusal(`${REFERENCE_DRAW_FILE}: missing`);
   // Story 2.4: a company deleted after 410 Gone is in no seed file, since
   // the cascade removed its rows, and leaves the allow-list here, named on
-  // stderr. A drawn reference orgnr that is not stored refuses (D6).
+  // stderr. A drawn reference orgnr that is not stored refuses (D6). The
+  // allow-list is the demo seed's: a `full` export neither reads nor writes it.
   const stored = new Set(
     (await sql<{ orgnr: string }[]>`select orgnr from register.company`).map((row) => row.orgnr),
   );
   const drawn = parseDrawn(JSON.parse(readFileSync(drawFile, 'utf8')));
-  refuseUnstoredDrawn(drawn, stored);
-  const { kept, dropped } = splitStoredAllowList(parseAllowListEntries(allowListJson), stored);
-  for (const entry of dropped) {
-    notice(`seed:export: dropped from ${ALLOW_LIST_FILE}, not a stored company (withdrawn?): ${entry.orgnr} (${entry.reason})`);
+  let allowList: ReturnType<typeof withReferenceOrgnrs> = [];
+  if (full === undefined) {
+    refuseUnstoredDrawn(drawn, stored);
+    const { kept, dropped } = splitStoredAllowList(parseAllowListEntries(allowListJson), stored);
+    for (const entry of dropped) {
+      notice(`seed:export: dropped from ${ALLOW_LIST_FILE}, not a stored company (withdrawn?): ${entry.orgnr} (${entry.reason})`);
+    }
+    allowList = withReferenceOrgnrs(kept, drawn);
   }
-  const allowList = withReferenceOrgnrs(kept, drawn);
   // Story 5.4, decision 2: the labelled set, required.
   const labelledFile = path.join(root, ...LABELLED_SET_FILE.split('/'));
   if (!existsSync(labelledFile)) throw new SeedRefusal(`${LABELLED_SET_FILE}: missing`);
   const labelled = parseLabelledSet(JSON.parse(readFileSync(labelledFile, 'utf8')));
 
-  // Story 2.5: fingerprints are filtered by the licence gate.
-  const gate = readLicenceGate(gateFile, notice);
+  // Story 2.5: fingerprints are filtered by the licence gate. A `full` export is never published: every
+  // company's fingerprint but the labelled set's (the gate read as open, with no allow-list).
+  const gate = full === undefined ? readLicenceGate(gateFile, notice) : { open: true };
   await refuseUnfinishedClassifications(sql);
   const outputs = new Map<string, Buffer>();
-  for (const table of SEED_TABLES) {
+  for (const table of seedTablesFor(dataset)) {
     outputs.set(
       seedFileName(table),
       await copyTable(
@@ -258,11 +286,14 @@ export async function exportSeed(
     );
   }
   const texts = new Map([...outputs].map(([file, bytes]) => [file, bytes.toString('utf8')]));
-  refuseUnlistedDocumentFigures(
-    texts,
-    allowList.map((entry) => entry.orgnr),
-  );
-  refuseLabelledDocuments(texts, labelled, drawn);
+  // The publication guards (Stories 2.3 and 5.4): the demo seed is committed, the full seed never is.
+  if (full === undefined) {
+    refuseUnlistedDocumentFigures(
+      texts,
+      allowList.map((entry) => entry.orgnr),
+    );
+    refuseLabelledDocuments(texts, labelled, drawn);
+  }
   const documentFigures = await sql<{ orgnr: string }[]>`
     select distinct orgnr from register.document_column
   `;
@@ -277,7 +308,7 @@ export async function exportSeed(
   }
 
   const manifest: Manifest = {
-    dataset: DATASET,
+    dataset,
     document_figure_orgnrs: documentFigures.map((r) => r.orgnr).sort(compareBytes),
     fetched_codes: fetched.map((r) => r.code).sort(compareBytes),
     files: Object.fromEntries([...outputs].map(([file, bytes]) => [file, sha256(bytes)])),
@@ -285,6 +316,18 @@ export async function exportSeed(
     migration_id: migrationId,
     read_at: { max: range.max, min: range.min },
   };
+
+  if (full !== undefined) {
+    // The full seed's directory belongs to the export, as seed/demo does: a stale file would be refused as unlisted.
+    mkdirSync(full.dir, { recursive: true });
+    const names = new Set([...outputs.keys(), MANIFEST_FILE]);
+    for (const file of readdirSync(full.dir)) {
+      if (!names.has(file)) rmSync(path.join(full.dir, file), { recursive: true });
+    }
+    for (const [file, bytes] of outputs) writeFileSync(path.join(full.dir, file), bytes);
+    writeFileSync(path.join(full.dir, MANIFEST_FILE), stableJson(manifest));
+    return manifest;
+  }
 
   const written = new Map<string, Buffer | string>();
   for (const [file, bytes] of outputs) written.set(`${SEED_DIR}/${file}`, bytes);

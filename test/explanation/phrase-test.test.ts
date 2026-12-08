@@ -624,6 +624,8 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     // Story 4.4: the card's own sentence for a default analysis that names nothing, never the model's.
     ['explanation.card.nothing', 'absence_claim', 'ingen gap'],
     ['explanation.card.nothing', 'absence_claim', 'ingen styrke'],
+    // Story 5.7, decision 2: the card's notice on the `full` dataset (Meinich's wording), UI copy, not a model's text.
+    ['explanation.card.fullDataset', 'note_paraphrase', 'datasettet'],
     ['legend: plassering', 'meta_text', 'sloten'],
     ['legend: retning', 'direction_phrase_outside_slot', 'lik medianen'],
     ['legend: retning', 'meta_text', 'teksten'],

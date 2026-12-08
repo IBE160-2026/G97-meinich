@@ -15,10 +15,18 @@ import path from 'node:path';
 
 export const SEED_VERSION = 1;
 export const MANIFEST_FILE = 'manifest.json';
-export const DATASET = 'demo';
+/** The two datasets a database can hold (AD-9): the committed demo seed, and the local full seed. */
+export type Dataset = 'demo' | 'full';
+/** The committed seed's dataset, `pnpm seed`'s and `pnpm seed:export`'s default. */
+export const DATASET: Dataset = 'demo';
 
 // Relative to the repository root.
 export const SEED_DIR = 'seed/demo';
+/**
+ * Where `pnpm seed:full` writes and loads the full seed (Story 5.7): under the
+ * gitignored /.local/, never committed while the licence gate is closed.
+ */
+export const FULL_SEED_DIR = '.local/seed-full';
 export const COVERAGE_FILE = 'seed/coverage.json';
 export const ALLOW_LIST_FILE = 'seed/allow-list.json';
 export const MIGRATIONS_DIR = 'supabase/migrations';
@@ -95,6 +103,19 @@ export const SEED_TABLES: readonly SeedTable[] = [
 export const LOADER_TABLES: readonly string[] = ['dataset', 'covered_industry'];
 
 export const seedFileName = (table: SeedTable): string => `${table.name}.csv`;
+
+/** The explanation table: the one seed table a `full` seed leaves out (Story 5.7, decision 3). */
+export const EXPLANATION_TABLE_NAME = 'explanation';
+
+/**
+ * The seed tables a dataset's files hold: every one for `demo`; for `full`
+ * every one but register.explanation, whose texts are written against the
+ * demo dataset only (Story 5.7, decision 3). `pnpm seed:full` neither writes
+ * nor reads explanation.csv, and the load leaves the table empty.
+ */
+export function seedTablesFor(dataset: Dataset): readonly SeedTable[] {
+  return dataset === 'full' ? SEED_TABLES.filter((table) => table.name !== EXPLANATION_TABLE_NAME) : SEED_TABLES;
+}
 
 export class SeedRefusal extends Error {}
 
@@ -324,6 +345,7 @@ export function checkManifest(
   root: string,
   json: unknown,
   dir: string,
+  dataset: Dataset = DATASET,
 ): { manifest: Manifest; files: Map<string, Buffer> } {
   const manifest = manifestShape(json);
   if (manifest.format_version !== SEED_VERSION) {
@@ -337,11 +359,11 @@ export function checkManifest(
       `${MANIFEST_FILE}: field migration_id is ${manifest.migration_id}, the latest migration is ${latest}; re-export the seed`,
     );
   }
-  if (manifest.dataset !== DATASET) {
-    throw new SeedRefusal(`${MANIFEST_FILE}: field dataset is ${manifest.dataset}, expected ${DATASET}`);
+  if (manifest.dataset !== dataset) {
+    throw new SeedRefusal(`${MANIFEST_FILE}: field dataset is ${manifest.dataset}, expected ${dataset}`);
   }
 
-  const expected = SEED_TABLES.map(seedFileName);
+  const expected = seedTablesFor(dataset).map(seedFileName);
   const listed = Object.keys(manifest.files);
   for (const file of listed) {
     if (!expected.includes(file)) throw new SeedRefusal(`${MANIFEST_FILE}: lists ${file}, which is not a seed table`);
@@ -374,6 +396,8 @@ export interface SeedPaths {
   coverageFile: string;
   // Report paths in coverage.json resolve against this; root when absent.
   reportRoot?: string;
+  // The dataset the manifest must name; DATASET (`demo`) when absent.
+  dataset?: Dataset;
 }
 
 export const defaultSeedPaths = (root: string): SeedPaths => ({
@@ -400,7 +424,7 @@ export function prepareSeed(paths: SeedPaths): SeedPlan {
   } catch (error) {
     throw new SeedRefusal(`${MANIFEST_FILE}: cannot be read as JSON (${(error as Error).message})`);
   }
-  const { manifest, files } = checkManifest(paths.root, json, paths.seedDir);
+  const { manifest, files } = checkManifest(paths.root, json, paths.seedDir, paths.dataset ?? DATASET);
   const coverage = readCoverage(paths.coverageFile);
   checkDeclaredFetched(coverage, manifest.fetched_codes);
   checkMeasured(paths.reportRoot ?? paths.root, coverage);

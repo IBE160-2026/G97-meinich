@@ -371,6 +371,9 @@ type ExplanationRow = {
   loaded_dataset: string | null;
 };
 
+/** EXPLANATION_SQL's one row: the loaded tag, and the company's row's columns, all null when it has none. */
+type ExplanationReadRow = { [K in keyof ExplanationRow]: K extends 'loaded_dataset' ? string | null : ExplanationRow[K] | null };
+
 // The company's full-run row and the loaded dataset's tag, in one statement
 // (Story 4.4; FR-52, AD-13): the full-run row (`not sample`; a sample row is
 // never shown and never stands in for the full-run one), with the columns
@@ -378,6 +381,9 @@ type ExplanationRow = {
 // test and the phrase test against the current default analysis
 // (src/analysis/explanation-card.ts), never here.
 // `not e.sample` is the card's only filter: the figure test decides the rest.
+// One row always (Story 5.7): the left join keeps the loaded tag when the
+// company has no row, as on the `full` dataset, which holds none and whose
+// card says so (decision 2).
 export const EXPLANATION_SQL = `
 select e.status,
        e.template,
@@ -386,9 +392,13 @@ select e.status,
        e.analysis_digest,
        e.dataset,
        (select d.dataset from register.dataset d) as loaded_dataset
-  from register.explanation e
- where e.orgnr = $1::text
+  from (select 1) as one
+  left join register.explanation e
+    on e.orgnr = $1::text
    and not e.sample`;
+
+/** The company's full-run row, or null, and the tag of the dataset loaded now (null: no seed is loaded). */
+export type ExplanationRead = { readonly stored: StoredExplanation | null; readonly loadedDataset: DatasetTag | null };
 
 /** A stored dataset tag, checked against the two the tables allow; about.ts reads the loaded tag through it too. */
 export function datasetTag(value: string, column: string): DatasetTag {
@@ -412,13 +422,19 @@ export function toStoredExplanation(row: ExplanationRow): StoredExplanation {
   };
 }
 
-/** The company's full-run explanation, or null when it has none. Throws when the read fails. */
-export async function loadExplanation(orgnr: string, sql: AnalysisSql = readerSql()): Promise<StoredExplanation | null> {
-  const rows = await sql.unsafe<ExplanationRow[]>(EXPLANATION_SQL, [orgnr]);
+/** The company's full-run explanation, or null when it has none, with the loaded tag. Throws when the read fails. */
+export async function loadExplanation(orgnr: string, sql: AnalysisSql = readerSql()): Promise<ExplanationRead> {
+  const rows = await sql.unsafe<ExplanationReadRow[]>(EXPLANATION_SQL, [orgnr]);
   // The key (orgnr, sample) leaves one full-run row at most: a second is a sample row the filter let through.
   if (rows.length > 1) throw new RangeError('more than one full-run explanation');
   const row = rows[0];
-  return row === undefined ? null : toStoredExplanation(row);
+  if (row === undefined) throw new RangeError('the explanation read returned no row');
+  const loadedDataset = row.loaded_dataset === null ? null : datasetTag(row.loaded_dataset, 'dataset.dataset');
+  // The join found no row: every column of the table is null, its key and checked columns included.
+  if (row.status === null) return { stored: null, loadedDataset };
+  const { status, template, slot_ids, filing_year, analysis_digest, dataset } = row;
+  if (filing_year === null || analysis_digest === null || dataset === null) throw new TypeError('explanation: a NOT NULL column read as null');
+  return { stored: toStoredExplanation({ status, template, slot_ids, filing_year, analysis_digest, dataset, loaded_dataset: row.loaded_dataset }), loadedDataset };
 }
 
 /**
@@ -426,7 +442,7 @@ export async function loadExplanation(orgnr: string, sql: AnalysisSql = readerSq
  * failing as lookupSubject does: a fixed message, and only the error's
  * class and SQLSTATE in the log.
  */
-export const lookupExplanation = cache(async (orgnr: string): Promise<StoredExplanation | null> => {
+export const lookupExplanation = cache(async (orgnr: string): Promise<ExplanationRead> => {
   try {
     return await loadExplanation(orgnr);
   } catch (error) {

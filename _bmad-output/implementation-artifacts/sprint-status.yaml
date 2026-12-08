@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-10-2026 21:44
-last_updated: 12-08-2026 16:45
+last_updated: 12-08-2026 18:53
 project: Peerless
 project_key: NOKEY
 tracking_system: file-system
@@ -93,12 +93,12 @@ development_status:
   epic-5: in-progress
   5-1-the-labelled-set: done
   5-2-layer-by-layer-measurement: done
-  5-3-embeddings-last-and-cut-first: backlog
+  5-3-embeddings-last-and-cut-first: backlog  # cut (Meinich, 2026-12-08)
   5-4-the-demo-seed: done  # issue #86, PR #87
   5-5a-the-explanation-input-and-the-new-full-run: done  # split from 5.5 by the Epic 4 retrospective (Meinich, 2026-12-01)
   5-5b-30-explanations-read-by-a-person-and-the-seed: done  # issue #104, PR #106
   5-6-slik-fungerer-peerless-in-full: done  # issue #108, PR #109
-  5-7-runs-from-a-fresh-clone: backlog
+  5-7-runs-from-a-fresh-clone: in-progress
   5-8-the-first-visit-examples-questions-and-the-peer-list: done  # issue #105, PR #107; built before 5.6 (Meinich, 2026-12-04)
   epic-5-retrospective: optional
 
@@ -122,7 +122,6 @@ delivery_order:
     - 5-5b-30-explanations-read-by-a-person-and-the-seed
     - 5-8-the-first-visit-examples-questions-and-the-peer-list  # issue #105, before 5.6 so the about page describes the interface as it ends
     - 5-6-slik-fungerer-peerless-in-full
-    - 5-3-embeddings-last-and-cut-first  # cut first
     - 5-7-runs-from-a-fresh-clone
   backlog:
     - epic-6    # stage 2 and stage 3: no stories until v1 runs from a fresh clone (5.7)

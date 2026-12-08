@@ -1,0 +1,194 @@
+---
+title: 'Story 5.7: Runs from a fresh clone'
+type: 'feature'
+created: '2026-12-08'
+status: 'in-progress'
+baseline_commit: '30af3f60075e1da56ea75d7dc5b2845eb1e39283'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-5-context.md'
+  - '{project-root}/_bmad-output/planning-artifacts/epics.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** v1 is not yet shown to run from a fresh clone on a clean machine without the authors' keys (FR-73, NFR31/SM-9, NFR29/SM-7; issue #110). Nothing proves that no request leaves for the register or a model host. `pnpm seed:full` does not exist. Several states are unchecked at 320 px, and six deferred entries that name this story are open.
+
+**Approach:** Close the gaps with tests that fail when their guard is removed:
+- a no-egress guard on the built server and on `pnpm seed`;
+- a per-table seed-state comparison across two loads;
+- `pnpm seed:full` as a wrapper over the existing batch steps and loader;
+- the missing 320 px states;
+- the deferred timing and flake fixes.
+
+Then Meinich runs the README from a fresh clone on a second PC, following a checklist, and the PR records the run together with `pnpm audit`.
+
+## Decisions (Meinich, 2026-12-08)
+
+1. **Story 5.3 is cut.** Its own commit in this PR edits:
+   - `epics.md`: 5.3 marked «Cut»; the FR-68 and FR-72 coverage lines and the order list corrected.
+   - `sprint-status.yaml`: 5-3 gets `# cut (Meinich, 2026-12-08)` and leaves the delivery order.
+   - PRD: FR-68, :1082, :1119, and SM-1 with three layers.
+   - Technical note: :337, :448, :559, :602. pgvector stays Deferred.
+
+   Each document that keeps a `.memlog.md` gets a `(change)` line.
+2. **Notice under `full` (approved).** `explanation.card.fullDataset`: «Forklaringstekstene er bare skrevet for demodataene. Med det fulle datasettet vises ingen forklaring.» It replaces `explanation.card.noText` on `full`. `explanation.card.nothing`, which is computed and needs no stored text, still comes first.
+2b. **"Five commands" becomes "the README's commands"** in the AC (`epics.md:2828`), in FR-73 (`epics.md:76`, and the PRD's «~five»), and in technical note :526. The README is not cut to five. The correction is recorded under Spec Change Log.
+3. **No explanation text on `full`. The figure test is unchanged.** Under `full`:
+   - `pnpm seed:full` neither exports nor loads `explanation.csv`.
+   - The card shows a notice instead; its wording is proposed at checkpoint 1b.
+   - A test fails if a `full` load inserts an explanation.
+   - FR-73 (`epics.md:76` and the PRD, «explanations shown only where their digest matches») and AD-13 are corrected to say this, in this PR, with `(change)` lines.
+4. **Clean machine.** The run is on a second physical PC with Docker, following `docs/fresh-clone-checklist.md`, after the README commit. No second clone or stack is made on the development machine.
+5. **Testing `seed:full`.**
+   - Automated: fake steps, plus a rolled-back load of a small `full` fixture.
+   - Real run: on the second PC only, `pnpm seed:full` with a one-company document list, timed. If a full ingest takes too long, the PR and the README say so.
+   - It never runs against the development database.
+6. **`defaultAnalysis`'s share of the seed's load time (deferred-work.md:399) is accepted for v1.** The entry is closed with this decision. The guard is `timeout-minutes: 6` on CI's seed steps.
+7. **`restore:documents`' real path (deferred-work.md:229) moves out of 5.7.** A real-path test would commit rows and be a fourth such test, where AGENTS.md allows exactly three. A fresh clone has no dump. The entry stays in deferred-work.md with a GitHub issue for Epic 6's first follow-ups as its owner, linked from the entry.
+7b. **Classifications under `seed:full`.** `seed:full` runs `pnpm seed` first, so `register.classification` always holds the committed seed's rows, whether the database starts empty, holds `demo` or holds `full`. When `register.explanation` holds rows, it runs `pnpm dump:explanations` before that `pnpm seed`. If the dump refuses (for example, fewer rows than the newest dump), `seed:full` stops before the seed with the dump's message. The order is: dump if rows, then `pnpm seed`, then `pnpm ingest`, then `--documents <file>` if a list is given, then export, then the `full` load.
+7c. **db-down's limit can fail.**
+   - The `db-down` project in `playwright.config.ts` gets `timeout: 15_000`, so a path that again takes 18 s fails there and not only at 30 s.
+   - In `e2e/db-down.spec.ts`, each test measures its `request.get` and its `page.goto` with `performance.now()` and asserts each is under 10 000 ms. This is a duration, not a page value.
+7d. **The network guard patches at a low level:** `net.Socket.prototype.connect`, `tls.connect`, `dns.lookup` and `dns.promises.lookup`. `fetch` (undici), `http.get`/`https.get` and a raw `net.connect` all pass through these.
+8. **`cross-spawn` goes to 7.1.1 in the lockfile only**, as PR #85 did for zod. minimatch stays. Afterwards `pnpm audit` shows 0 critical and 0 high, and its output goes into the PR beside the result for `next`.
+9. The spec is kept whole. It lands in eight commits:
+   1. the 5.3 cut and the document corrections;
+   2. `copyIn` and the seed-twice tests;
+   3. the no-network test;
+   4. `seed:full`;
+   5. 320 px;
+   6. db-down and peer-assembly;
+   7. the README;
+   8. the lockfile.
+
+   Review fixes go in their own commit.
+
+## Boundaries & Constraints
+
+**Always:**
+- Calls and secrets:
+  - No model call.
+  - `ANTHROPIC_API_KEY` stays in `.env` and is never printed, committed or logged.
+- Database rows:
+  - Rows change only through `pnpm seed`, `restore:documents`, `restore:explanations` and `explain`'s own writes.
+  - `pnpm dump:explanations` runs before `pnpm seed` when `register.explanation` holds rows.
+  - No dump is deleted and no container is stopped.
+  - `pnpm seed:full` and `pnpm ingest` never run here.
+- Output: totals only for labelled-set companies.
+- Copy: all of it in `nb.json`; every displayed number goes through `src/engine/format.ts`.
+- E2e:
+  - one worker, one project at a time, `synthetic` last, on the seeded database;
+  - AGENTS.md step 7 after.
+- I/O matrix: each row names the test that fails without its code. The implementation report shows the guard removed and the test's output.
+
+**Never:**
+- No change to the figure test or the phrase test.
+- No fourth row-committing test.
+- `seed:full` is never in the request path.
+- No push before Meinich says so.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected | Test that fails without it |
+|---|---|---|---|
+| No egress, unit | guard preloaded in a child process | `fetch`, `http.get`, `https.get` and a raw `net.connect` to a non-local host are each refused and logged; a connection to the local database host and port passes | `test/no-egress.test.ts`: "refuses fetch", "refuses http.get and https.get", "refuses a raw net.connect", "lets the database connection through" |
+| No egress, server | built app on the seeded DB, every e2e project | no socket to any host but the DB's; the browser requests only its own origin | `e2e/global-teardown.ts`: the guard log is empty and the load marker is present (a missing preload fails); `e2e/fixtures.ts` cross-origin listener |
+| copyIn | `test/db/seed.test.ts` "rolls back a load that fails after TRUNCATE" | after the deliberate FK error, the loader connection is idle (`pg_stat_activity` shows no `idle in transaction` for it) | `test/db/seed.test.ts` "leaves no open transaction after a failed COPY" (deferred-work.md:191) |
+| db-down timing | each of the 4 paths on the server whose DB is unreachable | `request.get` and `page.goto` each under 10 000 ms; project limit 15 000 ms | `e2e/db-down.spec.ts` "… answers 500 …" with its duration asserts; `playwright.config.ts` `db-down` `timeout` (deferred-work.md:590) |
+| Peer assembly | demo A and B, bands 0–2, with exclusions | warm-up run, then the median of 5 runs under 1 000 ms | `test/db/peer-assembly-time.test.ts` (deferred-work.md:276) |
+| Seed time guard | CI's two seed steps | each step has `timeout-minutes: 6`; a slower load fails CI | `test/ci-workflow.test.ts` "both seed steps carry timeout-minutes 6" (reads `.github/workflows/ci.yml`) |
+| `seed:full`, classifications | empty DB, `demo` DB or `full` DB | dump explanations if rows, `pnpm seed`, then ingest; classifications are the seed's | `test/seed-full.test.ts` "runs pnpm seed before ingest", "dumps explanations first when the table holds rows", "stops before the seed when the dump refuses" |
+| No egress, seed | `pnpm seed` with the guard preloaded (CI) | load completes, guard log empty, marker present | CI step "Load the demo seed (no egress)"; `test/no-egress.test.ts` |
+| Seed twice | second `pnpm seed` | per-table digest of every `register` table (excluding `register.dataset.loaded_at`) equals the first load's | `scripts/seed-state.ts` and the CI step comparing its two outputs |
+| `seed:full`, no list | `pnpm seed:full` | `pnpm ingest` (derive included), export to `.local/seed-full/`, load as `full`; no `--documents` | `test/seed-full.test.ts` "without a list reads no document" |
+| `seed:full`, list | `pnpm seed:full --documents <file>` | plain ingest, then `--documents <file>`, then export and load | `test/seed-full.test.ts` "with a list runs the documents pass after the plain run" |
+| `seed:full`, no model | its import graph | names no model client, `scripts/classify` or `scripts/explain` | `test/classify/key-boundary.test.ts` (extended) |
+| `seed:full`, path | output dir | under `/.local/`; refuses a path git does not ignore | `test/seed-full.test.ts` "refuses an output path git does not ignore" |
+| `full` and explanations | `full` load | no `explanation.csv` written or read; `register.explanation` empty after the load; card shows the `full` notice | `test/db/seed-full.test.ts` "a full load inserts no explanation"; `test/analysis/explanation-card.test.ts` "on full data the card shows the full notice" |
+| Popover | `keyFigures.notInDataset.popover` | EXPERIENCE's text; no `pnpm`, no `seed:full`, no «hele datasettet» | `test/messages.test.ts` :171 and a new "names no command" case |
+| 320 px | each state under Tasks | body does not scroll sideways | the named e2e tests |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `scripts/seed-format.ts:18,21,340,380`
+  - Holds `SEED_DIR`, `DATASET = 'demo'`, the dataset refusal and `defaultSeedPaths`.
+  - Parameterise the dir and the dataset; `demo` stays the default.
+- `scripts/seed-export.ts:143–310`
+  - `exportSeed(outRoot)`.
+  - The allow-list and labelled-set refusals are publication guards: kept for `demo`, skipped for `full` only under `/.local/`.
+  - For `full`, no explanation file. Classifications come from the DB, as loaded from the committed seed.
+- `scripts/seed-load.ts:114,197–288,385`
+  - `copyIn` (deferred-work.md:191).
+  - `loadExplanations` is skipped for `full`.
+- `scripts/run-ingest.ts:43–50,88–102,251–265`
+  - Runs derive itself.
+  - `seed:full` calls `main(root, [])`, then `['--documents', file]`, and never `pnpm derive` again.
+- `src/server/analysis.ts:381`, `src/analysis/explanation-card.ts:65–134` -- the loaded dataset at request time; the card states (a new `full` state).
+- `src/server/about.ts:37,52`, `nb.json` `about.age.dataset.full` -- the existing `full` copy.
+- `test/db/peers.test.ts:124,325` -- network spies and the forbidden-host list to reuse.
+- `playwright.config.ts:26,62–78` -- two `webServer`s. Add `NODE_OPTIONS=--import` of the guard and `NEXT_TELEMETRY_DISABLED=1`.
+- `e2e/seed.ts:291` -- `noSidewaysScroll`.
+- `test/db/peer-assembly-time.test.ts:27` -- `LIMIT_MS`.
+- `e2e/db-down.spec.ts:40` -- the analysis paths take 18–30 s although the DB at `127.0.0.1:1` refuses at once.
+- `.github/workflows/ci.yml:18,64–68` -- the seed steps: 106 s and 104 s on 2026-12-08. CI has seeded since `d1e79bb` (PR #18, Story 1.3b).
+- `.gitignore:67` -- `/.local/`.
+
+## Tasks & Acceptance
+
+**Execution** (grouped by decision 9's commits):
+1. Planning docs, `sprint-status.yaml`, the memlogs -- decisions 1–3, with Spec Change Log entries.
+2. Seed loading and the seed-twice check:
+   - `scripts/seed-load.ts` `copyIn`, `test/db/seed.test.ts` -- end the COPY on the reject path; assert the connection is idle after the failing-load test.
+   - `scripts/seed-state.ts`, `.github/workflows/ci.yml`, `test/ci-workflow.test.ts` -- a digest per table after each load, compared; `timeout-minutes: 6` on both seed steps, held by the test.
+3. `test/no-egress.mjs`, `test/no-egress.test.ts`, `playwright.config.ts`, `e2e/fixtures.ts`, `e2e/global-teardown.ts`, `ci.yml` -- the guard on both servers and on CI's seed; the browser fixture; the teardown.
+4. `seed:full`:
+   - `scripts/seed-full.ts`, `package.json`, `seed-format.ts`, `seed-export.ts`, `seed-load.ts`, `test/seed-full.test.ts`, `test/db/seed-full.test.ts` -- the wrapper; the dir and dataset parameters; the rolled-back `full` fixture load.
+   - `explanation-card.ts`, `nb.json`, `test/messages.test.ts` -- the `full` notice and the popover check.
+5. e2e at 320 px:
+   - not an AS; empty peer group; search failure; unknown route 404;
+   - the three db-down 500 states and the about page with the DB down;
+   - the failed subject's `verdi`;
+   - the loading fallback, held by a route delay if that is deterministic; otherwise the PR names it as unchecked.
+6. Timing tests:
+   - `e2e/db-down.spec.ts`, `src/server/db.ts` -- find the 18 s; each path answers within 10 s (deferred-work.md:590).
+   - `test/db/peer-assembly-time.test.ts` -- the median of 5 runs after warm-up stays under 1 000 ms (deferred-work.md:276).
+7. Docs and the README:
+   - `README.md` -- Design Notes' findings and the second PC's timings (a follow-up commit after the run). It also covers `pnpm seed:full`:
+     - what it builds: register data and API key figures for all of 62.100, and documents only for a list the user gives, at about 21 s per document;
+     - that it runs `pnpm seed` first;
+     - that it calls no model and needs no key;
+     - that it shows no explanation text;
+     - that new classifications need `pnpm classify`, run separately with a key;
+     - how long a full ingest took on the second PC.
+   - `docs/fresh-clone-checklist.md` -- every README command in order, what to note (time per step, Windows and Docker versions, Node, errors), and what the PR records.
+   - `deferred-work.md` -- the entries at :191, :276, :393, :399 and :590 marked resolved or closed with their decision. :229 gets its owner: a GitHub issue for Epic 6's first follow-ups, because no v1 story owns a dev-only path that a fresh clone never runs.
+   - `AGENTS.md` -- `seed:full`, the guard, `seed-state`.
+8. `pnpm-lock.yaml` -- `cross-spawn` 7.1.1.
+
+**Acceptance Criteria:**
+- **Fresh clone.** Given the second PC with only the README's prerequisites and no keys, when the checklist runs, then demo A, B and C open and steps 1–6 of the full verification pass. The PR records the time per step, and the real `seed:full` run on one company.
+- **Audit.** Given the delivered commit, when `pnpm audit` runs, then nothing is in `next` and nothing is critical or high. The output is in the PR.
+- **CI history.** Given the PR, it says that CI has loaded the committed seed on a fresh database since Story 1.3b (`d1e79bb`, PR #18).
+
+## Spec Change Log
+
+- 2026-12-08, Meinich: the AC's «the README's five commands» reads «the README's commands» (decision 2). The README has seven, and the story was worded from technical note :526.
+- 2026-12-08, Meinich: FR-73's «explanations shown only where their digest matches» reads «no explanation text on `full`, with a notice» (decision 3).
+
+## Design Notes
+
+README walk-through, from "Running Peerless locally" to "Seed". It was read, not run:
+1. Prerequisites lack uv 0.12.10, which `pnpm test:ingest` needs. On Linux, Playwright needs `install --with-deps chromium`.
+2. On Windows, `corepack enable` needs an administrator shell when Node lives under Program Files.
+3. The first `pnpm db:start` pulls the Supabase images, which the README does not say: 51 s on CI, and longer on a home line.
+4. The "Checks" block omits `pnpm test:db`, `pnpm test:ingest` and the e2e project order.
+5. :59 names one row-committing spec; there are three.
+6. `pnpm seed` is given as 3–4 min. It took 198–205 s on the development machine and 105 s on CI; the second PC's figure replaces it.
+7. There is no total time, while a grader has 15–20 minutes.
+8. `pnpm seed:full` is absent.

@@ -102,6 +102,14 @@ Meinich pasted every «Fra meg:» prompt. The review session wrote several of th
 - After the e2e, Meinich read with psql: `register.explanation` held 4 541 explained and 32 failed, no sample; `register.document` 1 595; no SYNTETISK company; 331 `document_figure_orgnrs`.
 - Then step 7, with the counts above.
 
+## Merge
+
+- **CI:** green on `c478955` (run 47919625632, 19 min) and on the final head `0723eda` (run 47928207846, 19 min). Run 47919591144 on `4fa7ef6` was cancelled by the next push.
+- **Review:** the review session drafted it and Meinich posted it on `c478955`, with ten line comments: https://github.com/IBE160-2026/G97-meinich/pull/109#pullrequestreview-6230011486. One asked for a change before merge, the AI log quoting a sentence the page no longer held; it was fixed in `1270026`, with the CI run in this file. Meinich decided both copy choices the review left to him, the FR-72 sentence «not by instruction» and «hentet» for «lest», in `cb00caa`. The triage is in the spec, pass 2.
+- **E2e before merge:** chromium 232 passed on `.next` from `cb00caa`, after `pnpm dump:explanations` and `pnpm seed` (the BMAD session pointed out that the database stood as step 7 leaves it); db-down 7 and synthetic 44 on `f1c80b9`.
+- **Merged:** PR #109 by Meinich, 2026-12-08 16:35:15 UTC, as `a814412`. Issue #108 is closed.
+- `deferred-work.md`: the one entry from this story, the db-down time limit, is owned by Story 5.7 (Meinich, 2026-12-07).
+
 ## Links
 
 - Spec: `_bmad-output/implementation-artifacts/spec-5-6-slik-fungerer-peerless-in-full.md` (Spec Change Log, Review Triage Log)

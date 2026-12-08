@@ -68,8 +68,9 @@ export default defineConfig({
     },
     {
       command: `pnpm start --port ${dbDownPort}`,
-      // /slik-fungerer-peerless reads nothing but the coverage for the header,
-      // which renders without it, so it answers 200 with the database down.
+      // /slik-fungerer-peerless answers 200 with the database down: the
+      // header renders without its coverage, and the page says its data age
+      // could not be read (Story 5.6).
       url: `http://localhost:${dbDownPort}/slik-fungerer-peerless`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

@@ -12,28 +12,13 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { reportSaysBothOff, STAGE_4_OFF, STAGE_5_NOT_KEPT } from '../../src/analysis/measurement.ts';
 import { PeerFunnel } from '../../src/components/analysis/peer-funnel.tsx';
 import { V1_FUNNEL, type FunnelCounts, type FunnelOptions } from '../../src/engine/peers.ts';
 import nb from '../../src/messages/nb.json' with { type: 'json' };
 
 const root = path.resolve(import.meta.dirname, '../..');
 const REPORT = readFileSync(path.join(root, 'analysis/output/layer-measurement-62100.md'), 'utf8');
-
-/** The report's verdict on stage 5 and the decision on stage 4, each a whole line of the committed report. */
-const STAGE_5_NOT_KEPT = '**Verdict: stage 5 is not kept.**';
-const STAGE_4_OFF = "2. **Stage 4 off, by Meinich's decision.**";
-
-/**
- * Whether the sentence may be shown: the report says, each as the start of
- * one of its lines, that stage 5 is not kept and that stage 4 is off, and
- * the funnel reads neither signal.
- */
-function reportSaysBothOff(report: string, funnel: FunnelOptions): boolean {
-  const lines = report.split(/\r?\n/);
-  const stage5 = lines.some((line) => line === STAGE_5_NOT_KEPT);
-  const stage4 = lines.some((line) => line.startsWith(STAGE_4_OFF));
-  return stage5 && stage4 && !funnel.textSignal && !funnel.fingerprintSignal;
-}
 
 const counts: FunnelCounts = {
   stage1: 40,

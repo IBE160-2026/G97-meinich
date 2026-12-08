@@ -49,7 +49,7 @@ Document-derived rows join the table as the seed's document figures land (TN wee
 | Analyse · Nøkkeltall og gap | same, own `{fane}` | Tab, "Se alle nøkkeltall" | Benchmark table with fold-outs |
 | Analyse · Verdi | same, own `{fane}` | Tab, "Endre i Verdi" | Closable-share control, amount cards, multiple field |
 | Uncovered result | `/analyse/{orgnr}`, no tabs | Search result outside 62.100 | Three API figures and the statement (FR-4) |
-| Slik fungerer Peerless | `/slik-fungerer-peerless` | Header on every page, front page link, footer "Kilder og lisens" | Funnel in plain words, where AI is used, what is measured, sources and licence, limitations, data age (FR-72) |
+| Slik fungerer Peerless | `/slik-fungerer-peerless` | Header on every page, front page link, footer "Kilder og lisens" | A table of contents (sticky in a left column from `md`, a bordered box above the sections on the phone; a click focuses the section's `h2`), then six sections in this order: the funnel in plain words, where AI is used, what is measured, limitations, sources and licence, data age (FR-72; Story 5.6). The data age names the read-date ranges of the register figures and the filed documents and the loaded dataset; when it cannot be read, the section and the coverage sentence say so and the page still renders |
 
 - **One header on every page:** wordmark, search field, "Slik fungerer Peerless". No menu items for features not in v1. On the front page the header search is hidden; the hero search takes its place.
 - Footer on every page: the source line (FR-65).
@@ -246,7 +246,7 @@ Behavioural. Visual specs are in `DESIGN.md` Components.
 | Lookup error | Search field, analysis | `role="alert"`: "Noe gikk galt. Prøv igjen om litt." No partial figures. |
 | Data date | Every analysis | The data-date string (Vocabulary) in the company header and in every provenance drill-down (FR-64). |
 | Source attribution | Every page | Footer source line; on Slik fungerer Peerless, the NLOD credit for API figures and a separate paragraph for document figures (FR-65): "Tall fra innsendte årsregnskap er lest av Peerless fra dokumentene i Regnskapsregisteret. Registeret oppgir ingen lisens for disse dokumentene. Demoversjonen inneholder derfor bare et avgrenset utvalg av slike tall, og for resten av bransjen bare avledede kategorier." Publication waits for the licence assessment (FR-73; [Open questions](#open-questions)). The "Ikke i demodataene" popover links to it. |
-| Measurement pending | Slik fungerer Peerless | Before measurement results exist: "Målingen pågår. Resultatene publiseres her når de foreligger." No placeholder figures. A plain paragraph, not a live region. The measurement is part of v1, so the delivered page shows its results (FR-72); this does not conflict with PRD §6.1. |
+| Measurement pending | Slik fungerer Peerless | **Replaced by the results (Story 5.6, decision 4).** SM-1 and SM-2 have committed reports, so the page shows their figures, each held by a test to a line of its report; this sentence is not in the message file and has no code path. Before the results existed it read: "Målingen pågår. Resultatene publiseres her når de foreligger." No placeholder figures. A plain paragraph, not a live region. |
 
 ## Interaction Primitives
 

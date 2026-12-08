@@ -64,10 +64,26 @@ test('the search endpoint answers 500 with an empty object', async ({ request })
   expect(await response.json()).toEqual({});
 });
 
-// The sources page reads nothing but the header's coverage, and the header
-// renders without its search when that read fails, so it still answers 200.
-test('/slik-fungerer-peerless, which reads only the header coverage, still answers 200', async ({ request }) => {
-  expect((await request.get('/slik-fungerer-peerless')).status()).toBe(200);
+// Story 5.6: the about page reads the data age and the covered industries.
+// A failed read is logged (about.dataAgeFailed) and the page still answers
+// 200, with every section, and with the data-age section and the coverage
+// sentence saying the figures could not be read, and no error detail. The
+// header renders without its search when its own read fails.
+test('/slik-fungerer-peerless answers 200 and says the dates could not be read', async ({ page, request }) => {
+  const response = await request.get('/slik-fungerer-peerless');
+  expect(response.status()).toBe(200);
+  const body = await response.text();
+  for (const detail of DETAILS) expect(body, String(detail)).not.toMatch(detail);
+
+  const shown = await page.goto('/slik-fungerer-peerless');
+  expect(shown?.status()).toBe(200);
+  await expect(page.locator('main h1')).toHaveText(nb['about.title']);
+  await expect(page.locator('main section h2')).toHaveCount(6);
+  await expect(page.getByTestId('about-age')).toHaveText(nb['about.age.failed']);
+  await expect(page.getByTestId('about-limit-coverage')).toHaveText(nb['about.age.failed']);
+  await expect(page.getByTestId('documents-credit')).toHaveText(nb['about.sources.documents']);
+  await expect(page.locator('main [role="alert"]')).toHaveCount(0);
+  for (const detail of RENDERED_DETAILS) await expect(page.locator('body'), String(detail)).not.toContainText(detail, { useInnerText: true });
 });
 
 // Story 2.8: the analysis's error boundaries go back only while a

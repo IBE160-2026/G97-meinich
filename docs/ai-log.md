@@ -16,12 +16,12 @@ Routine work that went as expected is not logged.
 
 | Tag | Entries |
 |---|---|
-| auth | 49 |
+| auth | 50 |
 | money | 41 |
 | parsing | 22 |
-| llm-boundary | 16 |
+| llm-boundary | 17 |
 | scope | 19 |
-| docs | 39 |
+| docs | 40 |
 
 ## Entry template
 
@@ -1378,3 +1378,18 @@ Each fails with its rule removed (session file, "R14").
 7. **The labelled set in test output.** One guard run's Playwright error named a peer of demo A that is in the labelled set. Its orgnr and name were kept out of the spec, the session file and this entry; only the failure is described. No test; process.
 **Caught by:** removing each guard once and running only its test (spec triage, "Full verification and the guard demonstration"); the four-layer review (spec Review Triage Log rows 1–24); the full e2e run; demo A's quartiles computed by hand (spec Design Notes).
 **Outcome:** commits `0395f39`..`38940cc` on `story/5.8-first-visit`; session file `docs/ai-sessions/2026-12-04-story-5-8-first-visit.md`.
+
+### 2026-12-07 — Story 5.6: the about page, a figure held to its row but not its cell, and a test that could not fail
+**Tags:** auth, llm-boundary, docs
+**Tool:** Claude Code (Opus 5.5): two BMAD sessions and a four-layer `bmad-code-review` in subagents
+**Asked:** Build Story 5.6 (FR-72): `/slik-fungerer-peerless` says how peers are chosen, where AI is used and that the model never calculates, the SM-1 and SM-2 results, the limitations and how old the data is. Every figure is held to a line of its committed report, and «Kilder og lisens» stays byte for byte.
+**Got:** the page as specified, with six sections from one `ABOUT_SECTIONS`, 14 figures in `MEASUREMENT` and the data age read as `reader`.
+**Problem:** what could go wrong, and what was done:
+1. **A new read in the request path (data access).** `loadDataAge` reads `register.filing`, `register.document` and `register.dataset` on every request, as `reader` through `readerSql()`, read-only, with no input from the request, so it can neither leak user data nor write. A failed read must not take the page down or show error detail. It is logged as `about.dataAgeFailed` with the error's class only, and the page answers 200 saying so. Tests: test/db/about-data-age.test.ts "reads the loaded read dates and the dataset tag" (as `reader`, against the owner's SQL); e2e/db-down.spec.ts "/slik-fungerer-peerless answers 200 and says the dates could not be read" (shown failing with the `try/catch` removed); test/about/about-page-read.test.ts for the log line; test/request-path-client.test.ts for the optional client.
+2. **A figure on the page that the measurement does not support (the model never calculates, and neither does the copy).** The first check held each figure to a whole line of its report, which is not enough. Verification Gap and Blind Hunter showed that 32 (passing filings) in place of 17 (reconciled filings), or 0 (phantoms) in place of 2 (misreads), stood on the same line and passed. Each table figure now names its column, and the test reads that cell. Verification Gap also showed that swapping two placeholders in a sentence passed, because the test only asked that every figure stood somewhere on the page. Each sentence is now held whole with hand-written values. Tests: test/analysis/measurement-report.test.ts "every figure is on its line of the committed report" and its probes; test/about/about-page.test.ts "each measurement sentence has each figure in its own place".
+3. **A sign written twice.** `formatPercentagePointsFine` signs its value, so «Den ga +2,967 pp høyere presisjon» said the direction twice; three layers raised it. The BMAD session's first fix read «Endringen ble +2,967 pp i presisjon …» (`71acfb0`). After review pass 1, Meinich chose the wording that `about.ai.result` holds now: «Klassifiseringen endret presisjonen med {presisjon} og dekningen med {dekning}.» (`8b44fb5`). Test: test/about/about-page.test.ts "each measurement sentence has each figure in its own place" renders the sentence whole.
+4. **A test that could not fail.** "no horizontal scroll at 375 and 320 px" checked the phone contents' border with `border-top-style: solid`. Tailwind's preflight gives every element that style at width 0, so the test passed with the border removed. Caught by the BMAD session while removing the guard; the test now also requires `border-top-width: 1px` (e2e/about.spec.ts).
+5. **A focus fault on `main`, found by the new test.** The footer's `next/link`, clicked on the about page itself, only pushed the hash, and `FocusManager` follows the pathname, so `#kilder` was not focused. The review session diagnosed it; Meinich decided to fix the code. `SectionLink` is a plain `<a>` there and a `next/link` elsewhere, and `FocusManager` is unchanged. Tests: test/section-link.test.ts; e2e/about.spec.ts "no horizontal scroll at 375 and 320 px" (failing on a build with the old footer).
+6. **The labelled set.** The measurement figures are totals from the committed reports, and no orgnr, label or text of a labelled-set company is on the page or in these documents. No test; process.
+**Caught by:** removing each guard and running only its test; review pass 1 (spec Review Triage Log, pass 1 rows 1–28); Meinich's e2e runs.
+**Outcome:** commits `dc22f16`..HEAD on `story/5.6-about-page`; session file `docs/ai-sessions/2026-12-06-story-5-6-about-page.md`.

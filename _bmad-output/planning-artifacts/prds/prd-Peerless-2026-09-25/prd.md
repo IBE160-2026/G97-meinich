@@ -424,6 +424,7 @@ Any change to the peer group recomputes every key figure, aggregate, percentile 
 Peer group assembly returns in under one second.
 
 **Consequences (testable):**
+- The time is measured as the median of five timed runs after one warm-up run (Meinich, 2026-12-08, Story 5.7), so one slow run on a busy machine does not fail it (`test/db/peer-assembly-time.test.ts`).
 - Assembly reads stored key figures and profiles only.
 - No document is fetched or OCR'd during a user request, for the subject or for any peer (FR-59), and no peer is classified.
 - **In v1 no model call can be triggered by a user request** (FR-73). Stage 2 adds exactly two: classifying a user-entered subject description (FR-5), and a signed-in user regenerating the explanation for an adjusted peer group (FR-52). Both are rate-limited. Regeneration additionally requires an account; description classification is available on the open route under FR-6's limits.
@@ -1180,7 +1181,7 @@ Each metric names what it validates. v1 states no quality target for SM-1 or SM-
 
 **Secondary**
 
-- **SM-5 — Latency.** Peer group assembly under one second; complete analysis within a few seconds. Validates FR-20.
+- **SM-5 — Latency.** Peer group assembly under one second, as the median of five runs after a warm-up; complete analysis within a few seconds. Validates FR-20.
 - **SM-6 — Engine correctness.** All hand-calculated reference cases pass, including negative equity, zero revenue, missing components and non-calendar financial year; both algebraic identities hold exactly; the two no-double-counting assertions pass. Validates FR-21, FR-23, FR-30.
 - **SM-7 — Responsiveness.** No horizontal page scrolling at any width from 320 px upwards. Validates FR-55, FR-56.
 - **SM-8 — A complete analysis needs nothing but an organisation number** — no account, no upload, no configuration. Validates FR-1, and from stage 2 FR-42.

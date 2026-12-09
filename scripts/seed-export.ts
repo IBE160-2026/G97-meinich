@@ -59,6 +59,7 @@ import {
   type Manifest,
   MANIFEST_FILE,
   SEED_DIR,
+  SEED_TABLES,
   SEED_VERSION,
   type SeedTable,
   SeedRefusal,
@@ -202,6 +203,30 @@ export function refuseFullDirOutsideLocal(root: string, dir: string): void {
   }
 }
 
+/**
+ * Why a `full` export may not write into `dir`, or null: a directory that exists, is not empty and holds no
+ * manifest.json with dataset `full` is someone else's (a dump under .local/, for example), so it is refused and
+ * left as it is (Story 5.7 review).
+ */
+export function foreignFullDirRefusal(dir: string): string | null {
+  if (!existsSync(dir)) return null;
+  const entries = readdirSync(dir);
+  if (entries.length === 0) return null;
+  const manifestFile = path.join(dir, MANIFEST_FILE);
+  if (entries.includes(MANIFEST_FILE)) {
+    try {
+      const manifest: unknown = JSON.parse(readFileSync(manifestFile, 'utf8'));
+      if (typeof manifest === 'object' && manifest !== null && (manifest as { dataset?: unknown }).dataset === 'full') return null;
+    } catch {
+      // unreadable: refused below
+    }
+  }
+  return `${dir}: not empty and holds no ${MANIFEST_FILE} with dataset full; the full seed is not written over another directory`;
+}
+
+/** The only names a `full` export removes from its directory: the seed tables' CSV files and the manifest. */
+const FULL_SEED_FILE_NAMES: ReadonlySet<string> = new Set([...SEED_TABLES.map(seedFileName), MANIFEST_FILE]);
+
 // Writes the seed into outRoot (the repository root unless a test passes a
 // scratch directory), or, with a `full` target, into the target's directory. Reads coverage.json and the migrations from root.
 // sql must be a transaction: the settings are SET LOCAL. notice receives each
@@ -217,7 +242,11 @@ export async function exportSeed(
   full?: FullTarget,
 ): Promise<Manifest> {
   const dataset: Dataset = full === undefined ? DATASET : full.dataset;
-  if (full !== undefined) refuseFullDirOutsideLocal(root, full.dir);
+  if (full !== undefined) {
+    refuseFullDirOutsideLocal(root, full.dir);
+    const foreign = foreignFullDirRefusal(full.dir);
+    if (foreign !== null) throw new SeedRefusal(foreign);
+  }
   await sql.unsafe(`SET LOCAL TimeZone = 'UTC'`);
   await sql.unsafe(`SET LOCAL DateStyle = 'ISO, YMD'`);
   await sql.unsafe(`SET LOCAL client_encoding = 'UTF8'`);
@@ -318,11 +347,12 @@ export async function exportSeed(
   };
 
   if (full !== undefined) {
-    // The full seed's directory belongs to the export, as seed/demo does: a stale file would be refused as unlisted.
+    // A stale seed file would be refused as unlisted, so one this export does not write goes; only seed-table CSV
+    // names and the manifest are ever removed, never another entry.
     mkdirSync(full.dir, { recursive: true });
     const names = new Set([...outputs.keys(), MANIFEST_FILE]);
     for (const file of readdirSync(full.dir)) {
-      if (!names.has(file)) rmSync(path.join(full.dir, file), { recursive: true });
+      if (FULL_SEED_FILE_NAMES.has(file) && !names.has(file)) rmSync(path.join(full.dir, file));
     }
     for (const [file, bytes] of outputs) writeFileSync(path.join(full.dir, file), bytes);
     writeFileSync(path.join(full.dir, MANIFEST_FILE), stableJson(manifest));

@@ -568,7 +568,7 @@ That is the whole rationale. Authorization is what this project is assessed on m
 
 ## Performance targets
 
-Peer group assembly under one second, since it reads stored key figures and profiles.
+Peer group assembly under one second, since it reads stored key figures and profiles; measured as the median of five timed runs after one warm-up run (Meinich, 2026-12-08, Story 5.7), so one slow run on a busy machine does not fail it.
 
 A complete analysis under a few seconds, because it reads stored figures for every company involved — the subject included. The subject must be in a covered industry to receive a **peer analysis**, and covered industries are fully pre-warmed, so no recognition happens at query time. An uncovered company is not turned away empty-handed: it is shown the three API-sourced key figures from the register's latest-year summary — operating margin, return on assets, equity ratio — with no peer group and no comparison of any kind. The twelve figures needing a document component are simply absent, because nothing has been extracted for that industry and extraction never runs during a request. No documents are fetched or OCR'd during a user request, for the subject or for peers. In v1 no model call is reachable from a user request. Stage 2 adds exactly two: classifying a user-entered subject description, once per text and cached against that text; and a signed-in user regenerating the explanation for an adjusted peer group. Both are rate-limited, and regeneration additionally requires an account. Peer group assembly triggers neither.
 

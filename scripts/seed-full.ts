@@ -26,7 +26,12 @@
 //
 // The output directory must lie under /.local/ and be ignored by git
 // (`git check-ignore`), so the full seed is never committed while the
-// licence gate is closed. Both are checked before step 1.
+// licence gate is closed. Both are checked before step 1, and so is that the
+// directory is empty, absent or an earlier full seed (a manifest.json with
+// dataset `full`), so `--out` never writes over a dump under .local/.
+//
+// Once step 2 has run, the database holds the demo seed: a stop after it
+// says so, with whatever step 1 wrote, and that `pnpm seed` restores the demo.
 //
 // It is a manual batch run, never in a user's request path, and it names no
 // model client, scripts/classify or scripts/explain
@@ -41,7 +46,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import postgres from 'postgres';
 import { main as ingestMain, setting } from './run-ingest.ts';
-import { exportSeed } from './seed-export.ts';
+import { exportSeed, foreignFullDirRefusal } from './seed-export.ts';
 import { FULL_SEED_DIR, defaultSeedPaths, prepareSeed } from './seed-format.ts';
 import { loadSeed } from './seed-load.ts';
 
@@ -90,6 +95,12 @@ export function outputRefusal(root: string, out: string, isIgnored: (dir: string
   return null;
 }
 
+/** What a stop after step 2 leaves: the demo seed, and whatever step 1 wrote under the `demo` tag. */
+const AFTER_SEED =
+  'stopped. The database holds the demo seed plus whatever step 1 wrote before it stopped, not the full dataset; `pnpm seed` restores the demo seed';
+
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
 export async function seedFull(root: string, argv: readonly string[], steps: SeedFullSteps): Promise<number> {
   const args = seedFullArgs(argv);
   if ('error' in args) {
@@ -99,6 +110,11 @@ export async function seedFull(root: string, argv: readonly string[], steps: See
   const refusal = outputRefusal(root, args.out, steps.isIgnored);
   if (refusal !== null) {
     steps.say(`seed:full: refused, nothing run: ${refusal}`);
+    return 2;
+  }
+  const foreign = foreignFullDirRefusal(path.resolve(root, args.out));
+  if (foreign !== null) {
+    steps.say(`seed:full: refused, nothing run: ${foreign}`);
     return 2;
   }
   if (args.documents !== undefined) {
@@ -123,26 +139,36 @@ export async function seedFull(root: string, argv: readonly string[], steps: See
   // 2. The committed seed, for its classifications.
   const seeded = steps.seed();
   if (seeded !== 0) {
-    steps.say(`seed:full: pnpm seed failed (exit ${seeded}); stopped`);
+    steps.say(`seed:full: pnpm seed failed (exit ${seeded}); stopped, so the full seed was not loaded`);
     return seeded;
   }
   // 3. Step 1 for the covered industries, then derive (run-ingest runs it).
   const ingested = steps.ingest([]);
   if (ingested !== 0) {
-    steps.say(`seed:full: pnpm ingest failed (exit ${ingested}); stopped before the export, so the full seed was not loaded`);
+    steps.say(`seed:full: pnpm ingest failed (exit ${ingested}); ${AFTER_SEED}`);
     return ingested;
   }
   // 4. Documents only for a list the user gives.
   if (args.documents !== undefined) {
     const read = steps.ingest(['--documents', args.documents]);
     if (read !== 0) {
-      steps.say(`seed:full: pnpm ingest --documents failed (exit ${read}); stopped before the export, so the full seed was not loaded`);
+      steps.say(`seed:full: pnpm ingest --documents failed (exit ${read}); ${AFTER_SEED}`);
       return read;
     }
   }
   // 5. and 6. Export as `full`, and load it through the same loader.
-  await steps.exportFull(out);
-  await steps.loadFull(out);
+  try {
+    await steps.exportFull(out);
+  } catch (error) {
+    steps.say(`seed:full: the export failed (${messageOf(error)}); ${AFTER_SEED}`);
+    return 1;
+  }
+  try {
+    await steps.loadFull(out);
+  } catch (error) {
+    steps.say(`seed:full: the load failed (${messageOf(error)}); ${AFTER_SEED}`);
+    return 1;
+  }
   steps.say(
     `seed:full: loaded the full dataset from ${args.out}; no explanation is loaded, and new classifications need pnpm classify, run separately with a key`,
   );

@@ -105,7 +105,12 @@ describe('loadExplanation', () => {
   it('a company with no row reads as none', async () => {
     await rolledBack(async (tx) => {
       await company(tx);
-      expect((await readAsReader(tx)).stored).toBeNull();
+      const [loaded] = await tx<{ dataset: string }[]>`select dataset from register.dataset`;
+      expect(loaded?.dataset).toBe('demo');
+      const read = await readAsReader(tx);
+      expect(read.stored).toBeNull();
+      // The left join still reads the loaded tag when the company has no row.
+      expect(read.loadedDataset).toBe('demo');
     });
   });
 });

@@ -348,7 +348,14 @@ describe('refusals', () => {
   // transaction is rolled back when the load rejects (nothing is committed either way), and the connection must then be
   // idle, never `idle in transaction`, and answer the next query.
   it('leaves no open transaction after a failed COPY', async () => {
-    await expect(loader.begin((tx) => loadSeed(tx, foreignKeyFailure(), UNCHECKED))).rejects.toMatchObject({ code: '23503' });
+    // The load runs at top level, as `pnpm seed` runs it, but can never commit: were the plan ever to stop
+    // failing, the Rollback below would reject instead, and that is not the 23503 the test requires.
+    const failed = loader.begin(async (tx) => {
+      await loadSeed(tx, foreignKeyFailure(), UNCHECKED);
+      throw new Rollback();
+    });
+    await expect(failed).rejects.toBeInstanceOf(postgres.PostgresError);
+    await expect(failed).rejects.toMatchObject({ code: '23503' });
     const [own] = await loader<{ pid: number }[]>`select pg_backend_pid() as pid`;
     expect(own?.pid).toEqual(expect.any(Number));
     const open = await admin<{ pid: number }[]>`

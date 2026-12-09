@@ -114,7 +114,7 @@ PRD ids are kept (FR numbers are stable; out-of-order ids are as in the PRD). St
 
 ### NonFunctional Requirements
 
-- NFR1: Peer group assembly under 1 s (PRD §7 Performance; TN "Performance targets"; FR-20).
+- NFR1: Peer group assembly under 1 s, as the median of five runs after a warm-up (Meinich, 2026-12-08) (PRD §7 Performance; TN "Performance targets"; FR-20).
 - NFR2: A complete analysis renders within a few seconds, reading only stored figures (PRD §7; TN "Performance targets").
 - NFR3: Money is never a float: filed amounts integer øre, derived amounts/ratios exact decimals, including intermediates; rounding only at display (AGENTS.md non-negotiable; PRD §7 Correctness of money; AD-8).
 - NFR4: The model never calculates: only fixed-category classification and explanatory text; enforced by the FR-53 test, never weakened (AGENTS.md; PRD §8 Safety of generated text).

@@ -1,10 +1,10 @@
 // The `full` dataset through the real loader and exporter (Story 5.7; FR-73,
 // decision 3, decision 5): a small `full` fixture, built from the committed
 // seed's files with explanation.csv left out and the manifest's dataset set
-// to `full`, is loaded as `loader` in a transaction that is rolled back, so
+// to `full`, is loaded as the database owner and read as `reader` in a transaction that is rolled back, so
 // the database is left as it was. `pnpm seed:full` itself, with its real
 // ingest, is never run here (test/seed-full.test.ts runs it with fakes).
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import postgres from 'postgres';
@@ -12,13 +12,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { exportSeed } from '../../scripts/seed-export.ts';
 import { MANIFEST_FILE, SEED_DIR, SeedRefusal, defaultSeedPaths, prepareSeed, stableJson } from '../../scripts/seed-format.ts';
 import { loadSeed } from '../../scripts/seed-load.ts';
-import { root, setting } from './db-env.ts';
+import { loadExplanation } from '../../src/server/analysis.ts';
+import { root, setting, supabaseDbUrl } from './db-env.ts';
 
-const loaderUrl = setting('LOADER_DATABASE_URL');
 const readerUrl = setting('READER_DATABASE_URL');
-if (loaderUrl === undefined || readerUrl === undefined) throw new Error('LOADER_DATABASE_URL and READER_DATABASE_URL must be set; run `pnpm db:roles`');
-const loader = postgres(loaderUrl, { max: 1, onnotice: () => {} });
+if (readerUrl === undefined) throw new Error('READER_DATABASE_URL must be set; run `pnpm db:roles`');
 const reader = postgres(readerUrl, { max: 1, onnotice: () => {} });
+// The database owner, which may switch to reader (loader may not): the load runs as the owner, the card's read as
+// reader, in one rolled-back transaction, because reader cannot see rows another transaction has not committed.
+const owner = postgres(supabaseDbUrl(), { max: 1, onnotice: () => {} });
 
 class Rollback extends Error {}
 
@@ -50,21 +52,33 @@ beforeAll(() => {
   manifest.dataset = 'full';
   delete manifest.files['explanation.csv'];
   writeFileSync(file, stableJson(manifest));
+  // .local/ is gitignored and absent on a fresh clone.
+  mkdirSync(path.join(root, '.local'), { recursive: true });
   localOut = mkdtempSync(path.join(root, '.local', 'test-seed-full-'));
 });
 
 afterAll(async () => {
   rmSync(scratch, { recursive: true, force: true });
   rmSync(localOut, { recursive: true, force: true });
-  await loader.end();
   await reader.end();
+  await owner.end();
 });
+
+// The committed seed's companies, counted from its own file (one per line after the header; no field holds a
+// line break), so the expectation follows a re-exported seed.
+function committedCompanies(): number {
+  const lines = readFileSync(path.join(root, SEED_DIR, 'company.csv'), 'utf8').split('\n').filter((line) => line !== '');
+  return lines.length - 1;
+}
+
+// Demo company A, a covered AS in every seed.
+const COVERED = '922425620';
 
 describe('a full load', () => {
   it('a full load inserts no explanation', async () => {
     const plan = prepareSeed({ ...defaultSeedPaths(root), seedDir: fixture, dataset: 'full' });
     expect(plan.files.has('explanation.csv')).toBe(false);
-    await rolledBack(loader, async (tx) => {
+    await rolledBack(owner, async (tx) => {
       const result = await loadSeed(tx, plan);
       expect(result).toEqual({ explainedLoaded: 0, failedLoaded: 0, withheld: [] });
       const [state] = await tx<{ dataset: string; explanation: number; company: number }[]>`
@@ -72,7 +86,10 @@ describe('a full load', () => {
                (select count(*)::int from register.explanation) as explanation,
                (select count(*)::int from register.company) as company
       `;
-      expect(state).toEqual({ dataset: 'full', explanation: 0, company: 17883 });
+      expect(state).toEqual({ dataset: 'full', explanation: 0, company: committedCompanies() });
+      // The card's read, as the request path makes it: no row, and the loaded tag `full`.
+      await tx`set local role reader`;
+      expect(await loadExplanation(COVERED, tx)).toEqual({ stored: null, loadedDataset: 'full' });
     });
   });
 
@@ -104,6 +121,32 @@ describe('a full export', () => {
     expect(existsSync(path.join(out, 'explanation.csv'))).toBe(false);
     // What it wrote is a plan the loader accepts as `full`.
     expect(prepareSeed({ ...defaultSeedPaths(root), seedDir: out, dataset: 'full' }).manifest.dataset).toBe('full');
+  });
+
+  it('refuses a non-empty directory without a full manifest and leaves its files', async () => {
+    const out = path.join(localOut, 'a-dump');
+    mkdirSync(out);
+    writeFileSync(path.join(out, 'explanation.csv'), 'kept');
+    await expect(
+      reader.begin('isolation level repeatable read read only', (tx) =>
+        exportSeed(tx, root, root, () => {}, undefined, { dataset: 'full', dir: out }),
+      ),
+    ).rejects.toThrow(/holds no manifest\.json with dataset full/);
+    expect(readdirSync(out)).toEqual(['explanation.csv']);
+    expect(readFileSync(path.join(out, 'explanation.csv'), 'utf8')).toBe('kept');
+  });
+
+  it('over an earlier full seed, removes only seed-file names it does not write', async () => {
+    const out = path.join(localOut, 'earlier');
+    mkdirSync(out);
+    writeFileSync(path.join(out, MANIFEST_FILE), JSON.stringify({ dataset: 'full' }));
+    writeFileSync(path.join(out, 'explanation.csv'), 'stale');
+    writeFileSync(path.join(out, 'notes.txt'), 'kept');
+    await reader.begin('isolation level repeatable read read only', (tx) =>
+      exportSeed(tx, root, root, () => {}, undefined, { dataset: 'full', dir: out }),
+    );
+    expect(existsSync(path.join(out, 'explanation.csv'))).toBe(false);
+    expect(readFileSync(path.join(out, 'notes.txt'), 'utf8')).toBe('kept');
   });
 
   it('refuses a directory outside .local/', async () => {

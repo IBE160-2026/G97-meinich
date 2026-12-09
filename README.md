@@ -13,7 +13,7 @@ Repoet inneholder gruppens applikasjon og dokumentasjon av utvikling, testing og
 **Prerequisites.** Git; Node 24.21.0 (see `.nvmrc`); Docker, running (Docker Desktop on Windows and macOS); and [uv](https://docs.astral.sh/uv/) 0.12.10, needed only for the step-1 tests (`pnpm test:ingest`). pnpm 12.11.2 comes from `packageManager` in `package.json` through corepack. No API key, account, email or hosted service is needed, and nothing the app does at runtime calls the register or a model.
 
 - On Windows, `corepack enable` writes into Node's install directory: when Node lives under `C:\Program Files`, run that one command in a terminal opened as administrator.
-- The first `pnpm db:start` pulls the Supabase database images (77 s on CI, including the database's start; longer on a home line).
+- The first `pnpm db:start` pulls the Supabase database images (the step "Start local Supabase Postgres", pull and start, took 51 s on CI run 48108313258 and 77 s on run 47509583138; longer on a home line).
 - On Linux, Playwright needs `pnpm exec playwright install --with-deps chromium` for the e2e tests; on Windows and macOS `pnpm exec playwright install chromium` is enough.
 
 ```sh
@@ -21,7 +21,7 @@ corepack enable
 pnpm install --frozen-lockfile
 pnpm db:start         # local Postgres with the roles, schemas and register tables
 pnpm db:roles         # writes the role passwords, READER_DATABASE_URL among them, into .env
-pnpm seed             # loads the committed demo seed (about 3–3½ minutes: it checks every stored explanation; times below)
+pnpm seed             # loads the committed demo seed (about 2–3½ minutes: it checks every stored explanation; times below)
 pnpm build
 pnpm start            # http://localhost:3000
 ```
@@ -43,7 +43,7 @@ Run the production build with `pnpm start`, as above, not `next dev`: the rate l
 - The address is the rightmost `X-Forwarded-For` entry. With no proxy in front, `next start` fills that header from the socket only when the client sent none, so a client can choose its own key. **A client that sends a new value with every request gets a fresh budget every time, so locally the limit does not stop anyone from harvesting the open pages.** It cannot lift the limit for anyone else, and an exhausted address stays refused. Each covered analysis also reads its industry's whole candidate pool, uncached. This is accepted for the local v1 run; the deployment gate below closes it.
 - **Persistent rate limiting is a gate before any public deployment** (technical note, AD-10): the limit must be shared across instances; the client address must be read from what the hosting platform sets, not from a header the client can send, with a test that a client-set `X-Forwarded-For` does not lift anyone else's limit; and an IPv6 address must be keyed by its /64 prefix, since one client usually holds a whole /64.
 
-Checks, as CI runs them on every pull request, in the order of AGENTS.md's "Full verification" (each step stops the run if it fails):
+The checks, in the order of AGENTS.md's "Full verification" (each step stops the run if it fails):
 
 ```sh
 pnpm check:pins       # every dependency pinned exactly, no ^ or ~
@@ -53,7 +53,7 @@ pnpm typecheck
 pnpm test --maxWorkers=2                # Vitest unit tests
 pnpm dump:explanations                  # only when register.explanation holds rows: pnpm seed empties it
 pnpm seed && pnpm seed                  # twice: the second load leaves the same state
-pnpm seed:export && git status seed/    # the export reproduces the committed seed: nothing changed
+pnpm seed:export && git diff --exit-code seed/   # the export reproduces the committed seed: exits 1 on any change
 pnpm test:db                            # grants, seed, search and the rest against the seeded database (all rolled back)
 pnpm test:ingest                        # batch step 1's tests (needs uv)
 pnpm build && pnpm check:routes         # the built app serves only the allowed routes, no server action
@@ -61,6 +61,14 @@ pnpm exec playwright install chromium   # once (Linux: --with-deps)
 pnpm test:e2e --project=chromium        # Playwright against the built app and the seeded database, at 1280, 375 and 320 px
 pnpm test:e2e --project=db-down         # the same build with its database unreachable
 pnpm test:e2e --project=synthetic --no-deps   # last: commits and removes synthetic companies
+```
+
+CI runs the same checks on every pull request and adds two: it writes the state of every `register` table (row count and md5) after each of the two loads and compares them, and it loads the seed once with the no-egress guard below and checks its log. To compare the two loads' state locally:
+
+```sh
+node scripts/seed-state.ts .local/seed-state-1.json   # after the first pnpm seed
+node scripts/seed-state.ts .local/seed-state-2.json   # after the second
+node scripts/seed-state.ts --compare .local/seed-state-1.json .local/seed-state-2.json   # exits 1, naming each table that differs
 ```
 
 **No egress.** Both e2e servers run with `test/no-egress.mjs` preloaded (`NODE_OPTIONS=--import`), which refuses and logs every connection and name lookup to a host off the loopback interface, where the local database runs; the run fails on a refused connection, on a server that did not load the guard (stop any `pnpm start` left running first), and on a page that requested another origin. CI also loads the seed once with the guard.
@@ -76,7 +84,7 @@ Requires Docker. The Supabase CLI (2.120.0) is a pinned dev dependency, so no gl
 ```sh
 pnpm db:start         # local Postgres; applies supabase/roles.sql and supabase/migrations
 pnpm db:roles         # creates .env from .env.example if missing, generates the role passwords into it, applies them
-pnpm seed             # load the committed demo seed (see "Seed" below; about 3–3½ minutes)
+pnpm seed             # load the committed demo seed (see "Seed" below; about 2–3½ minutes)
 pnpm test:db          # grants, db:roles, seed and search tests against the seeded database (all rolled back)
 pnpm db:reset         # recreate the database from the migrations; run pnpm db:roles again afterwards
 pnpm db:stop
@@ -162,14 +170,14 @@ pnpm db:start && pnpm db:roles   # the database and LOADER_DATABASE_URL in .env
 pnpm seed             # check everything, then truncate and replace every register table, as loader
 ```
 
-`pnpm seed` checks the manifest version, that the manifest's migration is the latest file in `supabase/migrations`, that every file in `seed/demo/` is listed with a matching checksum, the shape of `seed/coverage.json`, that every declared industry was fetched, and that a `measured: true` entry cites an existing report under `analysis/output/` with a matching SHA-256. Any failure exits non-zero, names the entry and the check, and loads nothing. Then it loads in one transaction, writes `register.covered_industry` from `seed/coverage.json` and stores the manifest in `register.dataset`. Each explained row of `explanation.csv` is checked in the same transaction with the figure test and then the phrase test against the analysis of the rows just loaded, and inserted only when both pass; a withheld row is printed with its orgnr and reason, never its text, and the count line reads `explanations: N explained loaded, M failed loaded, K withheld`. Computing those analyses is most of the load's time, most of the load's time. Running it twice leaves the same state: CI runs it twice on a freshly migrated database on every pull request, each load limited to 6 minutes, and compares a row count and md5 per table after each (`scripts/seed-state.ts`).
+`pnpm seed` checks the manifest version, that the manifest's migration is the latest file in `supabase/migrations`, that every file in `seed/demo/` is listed with a matching checksum, the shape of `seed/coverage.json`, that every declared industry was fetched, and that a `measured: true` entry cites an existing report under `analysis/output/` with a matching SHA-256. Any failure exits non-zero, names the entry and the check, and loads nothing. Then it loads in one transaction, writes `register.covered_industry` from `seed/coverage.json` and stores the manifest in `register.dataset`. Each explained row of `explanation.csv` is checked in the same transaction with the figure test and then the phrase test against the analysis of the rows just loaded, and inserted only when both pass; a withheld row is printed with its orgnr and reason, never its text, and the count line reads `explanations: N explained loaded, M failed loaded, K withheld`. Computing those analyses is most of the load's time: 185 s on the development machine, and 104–106 s on run 48108313258 (2026-12-08) and 172–176 s on run 47509583138 (2026-12-05). Running it twice leaves the same state: CI runs it twice on a freshly migrated database on every pull request, each load limited to 6 minutes, and compares a row count and md5 per table after each (`scripts/seed-state.ts`).
 
 **Measured times** (Story 5.7). These are from the development machine and from CI; the figures from a clean second PC follow its fresh-clone run (`docs/fresh-clone-checklist.md`) in a later commit.
 
 | Step | Development machine (Windows 11, database already pulled) | CI (`ubuntu-latest`) |
 |---|---|---|
-| first `pnpm db:start` (image pull and start) | — | 77 s |
-| `pnpm seed` | 185 s (198–205 s at Story 5.5b) | 176 s and 172 s (run 47509583138, 2026-12-05) |
+| first `pnpm db:start` (image pull and start) | — | 51 s (run 48108313258) and 77 s (run 47509583138) |
+| `pnpm seed` | 185 s (198–205 s at Story 5.5b) | 104–106 s on run 48108313258 (2026-12-08) and 172–176 s on run 47509583138 (2026-12-05) |
 | `pnpm test --maxWorkers=2` | 51 s | — |
 | lint, typecheck and the two checks | 15 s | — |
 
@@ -267,7 +275,7 @@ pnpm seed:full --documents <file>                # also reads the filed document
 pnpm seed                                        # back to the demo dataset
 ```
 
-It runs `pnpm dump:explanations` first when `register.explanation` holds rows (a refusal stops it before anything changes), then `pnpm seed` (so the classifications are the committed seed's), then `pnpm ingest` (the register's bulk download, about 210 MB, and every covered company's key figures, then `pnpm derive`), then `pnpm ingest --documents <file>` only when a list is given, and writes the result to `.local/seed-full/` (gitignored; `--out` names another directory, which must be under `.local/` and ignored by git) before loading it. It needs Docker and the network, calls no model and needs no key. Documents take about 21 s each to read. The `full` dataset carries no explanation text: the texts were written for the demo data, so the card says so on every company. The classifications are the committed seed's; refreshing them for new companies is `pnpm classify` (step 2, needs a key). The step-1 rules above apply: a stopped run can be started again and reads nothing twice.
+It runs `pnpm dump:explanations` first when `register.explanation` holds rows (a refusal stops it before anything changes), then `pnpm seed` (so the classifications are the committed seed's), then `pnpm ingest` (the register's bulk download, about 210 MB, and every covered company's key figures, then `pnpm derive`), then `pnpm ingest --documents <file>` only when a list is given, and writes the result to `.local/seed-full/` (gitignored; `--out` names another directory, which must be under `.local/`, ignored by git, and empty, absent or an earlier full seed, so it never writes over a dump) before loading it. It needs Docker and the network, calls no model and needs no key. Documents take about 21 s each to read; how long the full ingest takes is pending the fresh-clone run on the second PC. The `full` dataset carries no explanation text: the texts were written for the demo data, so the card says so on every company. The explanation rows it dumped before `pnpm seed` (the `sample` rows) come back with `pnpm restore:explanations` after you return to the demo with `pnpm seed`. The classifications are the committed seed's; refreshing them for new companies is `pnpm classify` (step 2, needs a key). A run that stops after its `pnpm seed` leaves the demo seed plus whatever step 1 wrote, says so, and `pnpm seed` restores the demo seed. A rerun starts again from the demo seed, whose `pnpm seed` removes the documents the stopped run read, so it reads the listed documents again.
 
 If your Node install blocks the `pnpm` shim that `corepack enable` writes, prefix each command with `corepack` instead (`corepack pnpm install …`).
 

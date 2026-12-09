@@ -62,7 +62,8 @@ jobs:
       # 1.5b), and the step-1 tests below, so both run against a loaded
       # database, as they would on a developer's.
       # Each load is held to 6 minutes (Story 5.7, decision 6): it took 104-106 s
-      # on CI on 2026-12-08, nearly all of it checking the committed
+      # on run 48108313258 (2026-12-08) and 172-176 s on run 47509583138
+      # (2026-12-05), nearly all of it checking the committed
       # explanations, so a load that slows down fails here
       # (test/ci-workflow.test.ts).
       # The first load runs with the no-egress guard preloaded (Story 5.7;

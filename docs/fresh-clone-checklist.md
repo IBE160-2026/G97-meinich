@@ -59,7 +59,7 @@ In this order; each step stops the run if it fails. Step 3 starts with `pnpm dum
 | 2 | `pnpm test --maxWorkers=2` | | |
 | 3a | `pnpm dump:explanations` | | |
 | 3b | `pnpm seed` (second load) | | |
-| 3c | `pnpm seed:export` then `git status seed/` | | must show nothing changed |
+| 3c | `pnpm seed:export` then `git diff --exit-code seed/` | | must exit 0 with no output |
 | 4a | `pnpm test:db` | | |
 | 4b | `pnpm test:ingest` (needs uv) | | |
 | 5 | `pnpm build; pnpm check:routes` | | |
@@ -70,7 +70,7 @@ In this order; each step stops the run if it fails. Step 3 starts with `pnpm dum
 
 The e2e runs start their own servers (ports 3100 and 3101) with the no-egress guard preloaded; make sure no `pnpm start` is still running. If a run stops on memory, write down where and with how much free memory, and do not split or skip tests.
 
-AGENTS.md's step 7 (restoring local rows) does not apply: a fresh clone has no dumps, and `pnpm restore:documents` and `pnpm restore:explanations` say so and exit 0. Run both once to confirm that:
+AGENTS.md's step 7 (restoring local rows) has nothing to restore on a fresh clone. `pnpm restore:explanations` finds the dump step 3a wrote, and every row in it is one the seed already holds, so it skips them all: it must print 0 inserted. `pnpm restore:documents` finds no document dump, says so and exits 0. Run both once to confirm that:
 
 | Command | Output |
 |---|---|
@@ -95,9 +95,10 @@ Measure-Command { pnpm seed:full --documents .local/one-company.json | Out-Defau
 | Time of the plain `pnpm ingest` (from its own output) | |
 | Documents read for the one company, and their time | |
 | The last line (`seed:full: loaded the full dataset …`) | |
+| 812664522 on «Nøkkeltall og gap»: document figures shown? | |
 | `git status` afterwards (must show nothing new: `.local/` is ignored) | |
 
-Then `pnpm build` is not needed again; `pnpm start` and open `/analyse/922425620`: the explanation card must say «Forklaringstekstene er bare skrevet for demodataene. Med det fulle datasettet vises ingen forklaring.» Open a 62.100 company outside the demo data: its document rows read «Ikke i demodataene».
+Then `pnpm build` is not needed again; `pnpm start` and open `/analyse/812664522`, the listed company, on «Nøkkeltall og gap»: its rows from the filed documents must show figures, not «Ikke i demodataene». Record what it shows (and, if a document could not be read, the reason the page gives). Then open `/analyse/922425620`: the explanation card must say «Forklaringstekstene er bare skrevet for demodataene. Med det fulle datasettet vises ingen forklaring.» Open a 62.100 company outside the demo data: its document rows read «Ikke i demodataene».
 
 If the full ingest takes too long to finish in the time you have, stop it with Ctrl-C, write down how far it got (its output names the industry and the count) and how long it ran: the PR and the README then say so. Afterwards `pnpm seed` puts the demo dataset back.
 
@@ -115,7 +116,7 @@ On the delivered commit:
 - Every command of sections 1–3 with its time and its result, and the total time from the clone to the first page of demo A.
 - Whether A, B and C opened as described, and the 320 px check.
 - The e2e counts per project (passed, failed, flaky) and the slowest `db-down` test's time.
-- The `pnpm seed:full` run: its total time, the plain ingest's time, the document count and time for the one company, and the card's notice.
+- The `pnpm seed:full` run: its total time, the plain ingest's time, the document count and time for the one company, whether 812664522 shows its document figures on «Nøkkeltall og gap», and the card's notice.
 - The `pnpm audit` output.
 - Every place where the README was wrong, missing a step or unclear, with what you did instead.
 - That CI has migrated a fresh database and loaded the committed seed on every pull request since Story 1.3b (`d1e79bb`, PR #18), so this run is the final confirmation on a clean machine, not the first.

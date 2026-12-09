@@ -2,7 +2,7 @@
 title: 'Story 5.7: Runs from a fresh clone'
 type: 'feature'
 created: '2026-12-08'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '30af3f60075e1da56ea75d7dc5b2845eb1e39283'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -178,8 +178,48 @@ Then Meinich runs the README from a fresh clone on a second PC, following a chec
 
 ## Spec Change Log
 
-- 2026-12-08, Meinich: the AC's «the README's five commands» reads «the README's commands» (decision 2). The README has seven, and the story was worded from technical note :526.
+- 2026-12-08, Meinich: the AC's «the README's five commands» reads «the README's commands» (decision 2b). The README has seven, and the story was worded from technical note :526.
 - 2026-12-08, Meinich: FR-73's «explanations shown only where their digest matches» reads «no explanation text on `full`, with a notice» (decision 3).
+
+## Review Triage Log
+
+Pass 1 (2026-12-09): Blind Hunter (BH), Edge Case Hunter (EC), Verification Gap (VG); one finding the BMAD session made itself (own).
+
+| # | Finding (layer) | Verdict | Evidence | Route |
+|---|---|---|---|---|
+| 1 | `--out` under `.local/` lets the `full` export `rmSync` every unknown entry: `--out .local/explanation-dumps` or `.local/document-run-5.4` deletes dumps (BH, EC, VG, own) | high | `scripts/seed-export.ts` full branch removes every entry not named in the export; `outputRefusal` accepts any `.local/` subdirectory | patch |
+| 2 | `test/db/seed-full.test.ts` makes its output dir under `<root>/.local` with `mkdtempSync`, which fails ENOENT on a fresh clone without `.local/` (EC) | high | line 53; `.local/` is gitignored, so a clone has none until something creates it; the second PC runs `pnpm test:db` | patch |
+| 3 | A failure after `pnpm seed` (ingest, documents pass, export or load) says "the full seed was not loaded" while the DB holds the demo seed plus partial step-1 writes under the `demo` tag (BH, EC×3) | medium | `seedFull` returns after step 2 has truncated and reloaded and step 1 has written; no message says to run `pnpm seed`; export/load rejections are not caught | patch |
+| 4 | `loadExplanation`'s no-row branch keeps the loaded tag, which no test asserts; dropping it would hide the `full` notice (VG) | medium | `test/db/explanation-read.test.ts` "a company with no row reads as none" checks only `.stored` | patch |
+| 5 | `readSeedState`, the digest behind CI's seed-twice check, is never run by a test (VG, BH) | medium | `test/seed-state.test.ts` runs only `--compare` on hand-written JSON | patch |
+| 6 | `seedFull`'s stops after a failing `pnpm seed` and a failing `--documents` pass have no test (VG, BH) | medium | the `seed` fake option is unused; the ingest-failure test fails the plain ingest first | patch |
+| 7 | The copyIn test's top-level `loader.begin` would commit a reload if the failing plan ever stopped failing (EC) | medium | `test/db/seed.test.ts` "leaves no open transaction after a failed COPY" has no Rollback guard, unlike its neighbours | patch |
+| 8 | README says a stopped `seed:full` "reads nothing twice"; its `pnpm seed` truncates the documents a stopped run read (BH) | medium | README `seed:full` section, last sentence; `seedFull` step 2 | patch |
+| 9 | The checklist says `restore:explanations` finds no dump, after its own step 3a wrote one (BH) | medium | `docs/fresh-clone-checklist.md` section 2 | patch |
+| 10 | The checklist's `seed:full` section never checks that the listed company's documents loaded (BH) | medium | section 3 checks only the card notice and another company | patch |
+| 11 | README "Checks" uses `git status seed/`, which always exits 0, and says "as CI runs them" while CI's seed-state and egress checks are absent locally (BH) | medium | README line 56; CI uses `git diff --exit-code seed/` | patch |
+| 12 | `docs/ai-log.md`'s new entry has claims that name no test (BH) | medium | the 5.3 cut and the pool `max` claim; "caught by removing each guard" overstates the copyIn destroy | patch |
+| 13 | `test/db/seed-full.test.ts` hard-codes `company: 17883` (BH) | medium | line 75; any legitimate re-export changes it | patch |
+| 14 | The median of five holds NFR1's 1 s differently, and the PRD does not say so (BH) | medium | Meinich decided the median (checkpoint 1b); the PRD's NFR1 still reads as one run | patch |
+| 15 | README repeats "most of the load's time" and lost the duration (BH) | low | README line 165 | patch |
+| 16 | CI seed timings differ across ci.yml (104–106 s), README (176/172 s) and the spec (105 s); `db:start` 77 s vs 51 s (BH, own) | low | both CI runs are real: 47509583138 (2026-12-05) and 48108313258 (2026-12-08); state the range once | patch |
+| 17 | `epic-5-context.md` still lists 5.3 as backlog, restore:documents as 5.7's, "five commands" open and CI at 30 min (BH) | low | the file was compiled before decisions 1–7 | patch |
+| 18 | Each Playwright run leaves a `peerless-egress-*` dir in the OS temp dir (BH) | low | `playwright.config.ts` creates it; nothing removes it | patch |
+| 19 | README `seed:full` section lacks the pending full-ingest timing and that dumped `sample` rows come back with `restore:explanations` after `pnpm seed` (BH) | low | spec task 7 lists both | patch |
+| 20 | `--documents` list is validated only after `pnpm seed` and a full ingest (EC) | medium | run-ingest refuses a malformed list late; an early check would duplicate the Python list rules | defer |
+| 21 | AGENTS.md's row-change rule does not name `pnpm seed:full`, which replaces every register table (BH) | medium | AGENTS.md "Things not to do"; the fix is a policy edit in an agent-context file, Meinich's to make | defer |
+| 22 | The guard's env does not turn off pnpm's update notifier or corepack's network, which could log a refusal on a grader's machine (own) | maybe-false | Meinich's runs logged no refusal (5 processes); settle by running e2e with an expired pnpm update-check cache | defer |
+| 23 | Importing `test/no-egress.mjs` for `checkLog` installs the guard in the Playwright runner and the vitest worker (EC) | low | no test or runner makes a non-loopback connection; the fix is a module split | reject |
+| 24 | `PEERLESS_EGRESS_DIR ??=` reuses a dir set in the shell (EC) | low | only when a developer sets it by hand | reject |
+| 25 | Only the `page` fixture records browser requests (EC, BH) | false | the one other context, `e2e/rate-limit.spec.ts:111`, is Playwright's API client, not an app page | reject |
+| 26 | `about:blank` (origin `null`) would count as foreign (EC) | low | Playwright fires no request event for `about:blank` | reject |
+| 27 | `dns.resolve*`, `dns.Resolver` and `dgram` are not patched (EC, BH) | low | a call to the register or a model host needs a TCP connect, which the patched `Socket.connect` refuses | reject |
+| 28 | `localhost.` and hex IPv4-mapped loopback are refused (EC) | low | a false positive only; nothing uses those forms | reject |
+| 29 | A partly written log line makes `checkLog` throw (EC) | low | only after a process is killed mid-append; the throw still fails the run | reject |
+| 30 | `parseState` throws a TypeError on a null entry (EC) | low | the files are written by the same script | reject |
+| 31 | «Ikke i demodataene» reads oddly under `full` (BH) | low | the AC fixes the popover text verbatim; `full` is local-only | reject |
+| 32 | The spec says `loaded_at`, which does not exist (EC) | low | the fix edits this spec | reject |
+| 33 | The spec's status and decision cross-references (BH) | false | `in-progress` was the step-3 status, now `in-review`; the change log's "(decision 2)" is corrected to 2b | reject |
 
 ## Design Notes
 

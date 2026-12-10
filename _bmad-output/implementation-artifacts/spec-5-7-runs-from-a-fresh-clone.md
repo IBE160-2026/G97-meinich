@@ -221,6 +221,14 @@ Pass 1 (2026-12-09): Blind Hunter (BH), Edge Case Hunter (EC), Verification Gap 
 | 32 | The spec says `loaded_at`, which does not exist (EC) | low | the fix edits this spec | reject |
 | 33 | The spec's status and decision cross-references (BH) | false | `in-progress` was the step-3 status, now `in-review`; the change log's "(decision 2)" is corrected to 2b | reject |
 
+Pass 2 (2026-12-09): the review session (RS), after its re-run of the verification on 7395e06 (Meinich's terminal tab «omkjoring 5.7»; all green, chromium and synthetic not re-run).
+
+| # | Finding (layer) | Verdict | Evidence | Route |
+|---|---|---|---|---|
+| 34 | README's `&&` lines fail with a parser error in Windows PowerShell 5.1, the default shell on Windows 11 and the one the checklist opens (RS) | high | `grep -n "&&" README.md` on 7395e06: :55, :56, :59, :102, :169; one command per line now, and the "Checks" lead-in says to run the next only when the last succeeded. The maintainer-only restore block (`cd ../peerless-seed && …`) is unchanged | patch |
+| 35 | The checklist's `Get-Date -AsUTC` exists only in PowerShell 7 ("A parameter cannot be found" in 5.1), and its `;`-joined rows (:58, :65) do not stop on a failure although the text says each step does (RS) | medium | `docs/fresh-clone-checklist.md` :20, :58, :65; now `(Get-Date).ToUniversalTime()` and one command per row (1a–1d, 5a–5b) | patch |
+| 36 | The checklist checks out `story/5.7-fresh-clone`, which is not on origin, so the second-PC run cannot start before a push (RS) | process | `git ls-remote --heads origin story/5.7-fresh-clone` gives 0 lines; `git branch -vv` shows no upstream. Order: push (on Meinich's yes), then the second-PC run, then the commit with its timings; written into the session file and the PR text | Meinich |
+
 ## Design Notes
 
 README walk-through, from "Running Peerless locally" to "Seed". It was read, not run:

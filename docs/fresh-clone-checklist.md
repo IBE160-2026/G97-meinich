@@ -1,57 +1,66 @@
 # Fresh-clone checklist (Story 5.7)
 
-Story 5.7's acceptance run: Peerless from a fresh clone on a second, clean Windows PC with Docker, following the README alone, with no key and no account (FR-73, NFR31/SM-9). Run it after the README commit of the Story 5.7 branch, on a machine that has never held this repository. Do not copy `.env`, `.local/` or `node_modules/` from the development machine.
+Story 5.7's acceptance run: Peerless from a fresh clone on a clean machine, a GitHub Codespace (standardLinux32gb: 4 cores, 16 GB, Linux) on `story/5.7-fresh-clone`, following the README alone, with no key and no account (FR-73, NFR31/SM-9; spec decision 4). A new clone on the development machine would share Docker and the Supabase stack with the development database, so the clean machine is the Codespace. Do not copy `.env`, `.local/` or `node_modules/` into it.
 
-Note the time of every step (a phone stopwatch is enough, or the `Measure-Command` lines below) and copy every error message whole. The last section says what goes into the pull request.
+The Windows-specific steps (`corepack enable` as administrator, Windows PowerShell 5.1) are not tested here: they are checked on the development machine and by reading, and the PR says so. Every command below runs in the Codespace's bash terminal.
+
+Time every step with `time <command>` (bash prints `real` after the command's own output) and copy every error message whole. The last section says what goes into the pull request.
 
 ## 0. The machine
 
-Write down before you start:
+In the browser, on the repository's page: **Code → Codespaces → … → New with options**, branch `story/5.7-fresh-clone`, machine type 4-core. Time from pressing **Create** until the terminal is ready.
 
-| What | How (PowerShell) | Value |
+| What | Command | Value |
 |---|---|---|
-| Windows edition and build | `[Environment]::OSVersion.Version`; `(Get-ComputerInfo).OsName` | |
-| CPU and memory | `(Get-ComputerInfo).CsProcessors.Name`; `(Get-ComputerInfo).CsTotalPhysicalMemory` | |
-| Docker Desktop and engine | `docker version` (both Client and Server) | |
+| Time from «Create» to a ready terminal | (stopwatch) | |
+| OS and kernel | `uname -a` | |
+| CPU cores | `nproc` | |
+| Memory | `free -h` | |
+| Docker (client and server) | `docker version` | |
 | Git | `git --version` | |
-| Node | `node -v` (must be 24.21.0, `.nvmrc`) | |
-| uv | `uv --version` (0.12.10, for `pnpm test:ingest`) | |
-| Network | home line or other, roughly how fast | |
-| Date and time (UTC) | `(Get-Date).ToUniversalTime()` | |
+| Node before the install below | `node -v` | |
+| Date and time (UTC) | `date -u` | |
+| The branch and commit the Codespace opened | `git status`; `git log -1` | |
 
-Prerequisites the README names: Git, Node 24.21.0, Docker Desktop running (WSL 2 backend), and uv 0.12.10 for the step-1 tests. Install exactly these and nothing else from the project. If one of them is missing from the README or named wrongly, that is a finding: write it down.
+### The prerequisites
 
-## 1. The README's commands (the demo)
-
-Open PowerShell. `corepack enable` writes into Node's install directory: when Node lives under `C:\Program Files`, run that one command in a PowerShell opened with "Run as administrator", and the rest in an ordinary one.
+The README's prerequisites: Git, Node 24.21.0 (`.nvmrc`), Docker running, uv 0.12.10 for the step-1 tests, pnpm through corepack, and on Linux Playwright's `--with-deps`. Install exactly these and nothing else from the project. Where the README gives no command for a step, that is a finding: write it down, with the command you used instead.
 
 | # | Command | Time | Notes / errors |
 |---|---|---|---|
-| 1 | `git clone https://github.com/IBE160-2026/G97-meinich.git peerless; cd peerless; git checkout story/5.7-fresh-clone` | | |
-| 2 | `corepack enable` (administrator shell if needed) | | |
-| 3 | `pnpm install --frozen-lockfile` | | |
-| 4 | `pnpm db:start` (the first run pulls the Supabase images) | | |
-| 5 | `pnpm db:roles` | | |
-| 6 | `pnpm seed` | | |
-| 7 | `pnpm build` | | |
-| 8 | `pnpm start` | | leave it running |
+| 1 | `nvm install` (reads `.nvmrc`), then `nvm use`, then `node -v` (must be 24.21.0). The README names Node 24.21.0 but no install command: a finding to record | | |
+| 2 | uv 0.12.10: the README links [uv](https://docs.astral.sh/uv/) but gives no install command, a finding to record. Install that exact version with the versioned installer from uv's installation page, copy the command used here, then `uv --version` | | |
+| 3 | `corepack enable` (no administrator on Linux) | | |
+| 4 | `pnpm exec playwright install --with-deps chromium` (run it after section 1's `pnpm install`; the README's Linux line) | | |
 
-To time a step: `Measure-Command { pnpm seed | Out-Default }` prints the time after the command's own output.
+## 1. The README's commands (the demo)
 
-With `pnpm start` running, open `http://localhost:3000` in a browser and check, for each demo company:
+The Codespace has already cloned the repository on the branch: the clone step is «the Codespace opened on the branch», recorded in section 0.
 
-| Company | URL | What must show | OK? |
+| # | Command | Time | Notes / errors |
+|---|---|---|---|
+| 1 | Codespace opened on `story/5.7-fresh-clone` (section 0) | | |
+| 2 | `time pnpm install --frozen-lockfile` | | |
+| 3 | `time pnpm db:start` (the first run pulls the Supabase images) | | |
+| 4 | `time pnpm db:roles` | | |
+| 5 | `time pnpm seed` | | |
+| 6 | `time pnpm build` | | |
+| 7 | `pnpm start` | | leave it running |
+
+With `pnpm start` running, open the **Ports** tab, find port 3000 and open its forwarded address in the browser. Check, for each demo company:
+
+| Company | Path | What must show | OK? |
 |---|---|---|---|
 | A — 922425620 TRETOEN AS | `/analyse/922425620` | Oversikt with the hero, the explanation card with a text, all four tabs filled, the margin waterfall on Nøkkeltall og gap | |
 | B — 912159329 HUMA AS | `/analyse/912159329` | a large gap in kroner, Verdi and EV/EBIT | |
 | C — 967534579 KANTALL AS | `/analyse/967534579` | the uncovered-industry state with three API figures, no tabs | |
 | About | `/slik-fungerer-peerless` | every section, the data age read | |
 
-Also open one of them with the browser window narrowed to phone width (or the developer tools' device mode at 320 px): the page must not scroll sideways. Stop `pnpm start` with Ctrl-C before the next section.
+Also open one of them in the developer tools' device mode at 320 px wide: the page must not scroll sideways. Stop `pnpm start` with Ctrl-C before the next section.
 
 ## 2. The full verification (AGENTS.md, steps 1–6)
 
-In this order, one command per row; each step stops the run if it fails, so run the next only when the last succeeded. Step 3 starts with `pnpm dump:explanations`, as AGENTS.md asks whenever `register.explanation` holds rows: on a fresh clone it writes the first dump, of the seed's own rows, under `.local/` (gitignored), which is harmless.
+In this order, one command per row, each as `time <command>`; each step stops the run if it fails, so run the next only when the last succeeded. Step 3 starts with `pnpm dump:explanations`, as AGENTS.md asks whenever `register.explanation` holds rows: on a fresh clone it writes the first dump, of the seed's own rows, under `.local/` (gitignored), which is harmless.
 
 | # | Command | Time | Result (counts, pass/fail) |
 |---|---|---|---|
@@ -67,7 +76,7 @@ In this order, one command per row; each step stops the run if it fails, so run 
 | 4b | `pnpm test:ingest` (needs uv) | | |
 | 5a | `pnpm build` | | |
 | 5b | `pnpm check:routes` | | |
-| 6a | `pnpm exec playwright install chromium` (once) | | |
+| 6a | Playwright's browser: installed with the prerequisites (section 0, row 4) | | |
 | 6b | `pnpm test:e2e --project=chromium` | | |
 | 6c | `pnpm test:e2e --project=db-down` | | |
 | 6d | `pnpm test:e2e --project=synthetic --no-deps` | | |
@@ -83,26 +92,25 @@ AGENTS.md's step 7 (restoring local rows) has nothing to restore on a fresh clon
 
 ## 3. `pnpm seed:full` with one company
 
-This replaces the demo dataset in the second PC's database with the `full` one. It needs Docker and the network: step 1 downloads the register's bulk file (about 210 MB) and requests the key figures of every 62.100 company, and the documents pass reads one company's filed documents by OCR (about 21 s per document). It calls no model and needs no key.
+This replaces the demo dataset in the Codespace's database with the `full` one. It needs Docker and the network: step 1 downloads the register's bulk file (about 210 MB) and requests the key figures of every 62.100 company, and the documents pass reads one company's filed documents by OCR (about 21 s per document). It calls no model and needs no key.
 
-Write the one-company list (a 62.100 company whose documents the seed does not hold):
+Write the one-company list (a 62.100 company whose documents the seed does not hold) and run it:
 
-```powershell
-New-Item -ItemType Directory -Force .local | Out-Null
-'["812664522"]' | Out-File -Encoding ascii .local\one-company.json
-Measure-Command { pnpm seed:full --documents .local/one-company.json | Out-Default }
+```sh
+mkdir -p .local && echo '["812664522"]' > .local/one-company.json
+time pnpm seed:full --documents .local/one-company.json
 ```
 
 | What | Value |
 |---|---|
-| Total time | |
+| Total time (`real`) | |
 | Time of the plain `pnpm ingest` (from its own output) | |
 | Documents read for the one company, and their time | |
 | The last line (`seed:full: loaded the full dataset …`) | |
 | 812664522 on «Nøkkeltall og gap»: document figures shown? | |
 | `git status` afterwards (must show nothing new: `.local/` is ignored) | |
 
-Then `pnpm build` is not needed again; `pnpm start` and open `/analyse/812664522`, the listed company, on «Nøkkeltall og gap»: its rows from the filed documents must show figures, not «Ikke i demodataene». Record what it shows (and, if a document could not be read, the reason the page gives). Then open `/analyse/922425620`: the explanation card must say «Forklaringstekstene er bare skrevet for demodataene. Med det fulle datasettet vises ingen forklaring.» Open a 62.100 company outside the demo data: its document rows read «Ikke i demodataene».
+Then `pnpm build` is not needed again; run `pnpm start`, open port 3000 from the **Ports** tab, and go to `/analyse/812664522`, the listed company, on «Nøkkeltall og gap»: its rows from the filed documents must show figures, not «Ikke i demodataene». Record what it shows (and, if a document could not be read, the reason the page gives). Then open `/analyse/922425620`: the explanation card must say «Forklaringstekstene er bare skrevet for demodataene. Med det fulle datasettet vises ingen forklaring.» Open a 62.100 company outside the demo data: its document rows read «Ikke i demodataene».
 
 If the full ingest takes too long to finish in the time you have, stop it with Ctrl-C, write down how far it got (its output names the industry and the count) and how long it ran: the PR and the README then say so. Afterwards `pnpm seed` puts the demo dataset back.
 
@@ -116,13 +124,17 @@ On the delivered commit:
 
 ## 5. What the PR records
 
-- The machine table from section 0, and the date and time (UTC).
-- Every command of sections 1–3 with its time and its result, and the total time from the clone to the first page of demo A.
+- The machine table from section 0, with the time from «Create» to a ready terminal, and the date and time (UTC).
+- The prerequisites of section 0 and every README finding there (no install command for Node or uv, or any other).
+- Every command of sections 0–3 with its time and its result, and the total time from «Create» to the first page of demo A.
 - Whether A, B and C opened as described, and the 320 px check.
 - The e2e counts per project (passed, failed, flaky) and the slowest `db-down` test's time.
 - The `pnpm seed:full` run: its total time, the plain ingest's time, the document count and time for the one company, whether 812664522 shows its document figures on «Nøkkeltall og gap», and the card's notice.
 - The `pnpm audit` output.
 - Every place where the README was wrong, missing a step or unclear, with what you did instead.
 - That CI has migrated a fresh database and loaded the committed seed on every pull request since Story 1.3b (`d1e79bb`, PR #18), so this run is the final confirmation on a clean machine, not the first.
+- That the clean machine was a Linux Codespace, so the Windows-specific steps were checked on the development machine and by reading, not on a clean machine.
 
 The README's timings are updated from this run in a follow-up commit on the branch.
+
+Afterwards, delete the Codespace (**Code → Codespaces → … → Delete**): a stopped Codespace keeps its storage.

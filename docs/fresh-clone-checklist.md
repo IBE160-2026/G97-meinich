@@ -28,8 +28,8 @@ The README's prerequisites: Git, Node 24.21.0 (`.nvmrc`), Docker running, uv 0.1
 
 | # | Command | Time | Notes / errors |
 |---|---|---|---|
-| 1 | `nvm install` (reads `.nvmrc`), then `nvm use`, then `node -v` (must be 24.21.0). The README names Node 24.21.0 but no install command: a finding to record | | |
-| 2 | uv 0.12.10: the README links [uv](https://docs.astral.sh/uv/) but gives no install command, a finding to record. Install that exact version with the versioned installer from uv's installation page, copy the command used here, then `uv --version` | | |
+| 1 | Node, as the README's Linux line says: `nvm install` (reads `.nvmrc`), then `nvm use`, then `node -v` (must be 24.21.0) | | |
+| 2 | uv, as the README's Linux line says: `curl -LsSf https://astral.sh/uv/0.12.10/install.sh \| sh`, then `uv --version` (must be 0.12.10; open a new terminal if `uv` is not found, and note it) | | |
 | 3 | `corepack enable` (no administrator on Linux) | | |
 | 4 | `pnpm exec playwright install --with-deps chromium` (run it after section 1's `pnpm install`; the README's Linux line) | | |
 

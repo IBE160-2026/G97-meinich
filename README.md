@@ -12,6 +12,8 @@ Repoet inneholder gruppens applikasjon og dokumentasjon av utvikling, testing og
 
 **Prerequisites.** Git; Node 24.21.0 (see `.nvmrc`); Docker, running (Docker Desktop on Windows and macOS); and [uv](https://docs.astral.sh/uv/) 0.12.10, needed only for the step-1 tests (`pnpm test:ingest`). pnpm 12.11.2 comes from `packageManager` in `package.json` through corepack. No API key, account, email or hosted service is needed, and nothing the app does at runtime calls the register or a model.
 
+- Node 24.21.0: on Linux and macOS with [nvm](https://github.com/nvm-sh/nvm), run `nvm install` and then `nvm use` in the repository (both read `.nvmrc`); on Windows, install `node-v24.21.0-x64.msi` from <https://nodejs.org/dist/v24.21.0/>.
+- uv 0.12.10, with uv's own installer for that version ([installation page](https://docs.astral.sh/uv/getting-started/installation/)): on Linux and macOS `curl -LsSf https://astral.sh/uv/0.12.10/install.sh | sh`; on Windows `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/0.12.10/install.ps1 | iex"`. Then `uv --version`.
 - On Windows, `corepack enable` writes into Node's install directory: when Node lives under `C:\Program Files`, run that one command in a terminal opened as administrator.
 - The first `pnpm db:start` pulls the Supabase database images (the step "Start local Supabase Postgres", pull and start, took 51 s on CI run 48108313258 and 77 s on run 47509583138; longer on a home line).
 - On Linux, Playwright needs `pnpm exec playwright install --with-deps chromium` for the e2e tests; on Windows and macOS `pnpm exec playwright install chromium` is enough.
@@ -99,7 +101,7 @@ pnpm db:stop
 
 Step 1 fetches Enhetsregisteret data and the key-figures API filings for every company whose primary industry is declared in `seed/coverage.json`, plus demo company C (`ingest/config.toml`), and stores them as filed, in øre, as the `ingest` role. Filed annual-accounts documents are read by OCR only in a separate run for a given list of companies (`pnpm ingest --documents <file>`, below). It is a manual batch run; the app never calls the register and never reads a document. The register is free and needs no key.
 
-Requires Docker, and [uv](https://docs.astral.sh/uv/) 0.12.10 for the tests (uv installs Python 3.14 from `ingest/.python-version`).
+Requires Docker, and uv 0.12.10 for the tests (installed as under "Prerequisites" above; uv installs Python 3.14 from `ingest/.python-version`).
 
 ```sh
 pnpm db:start        # the database

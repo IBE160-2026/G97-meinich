@@ -17,7 +17,7 @@ Write down before you start:
 | Node | `node -v` (must be 24.21.0, `.nvmrc`) | |
 | uv | `uv --version` (0.12.10, for `pnpm test:ingest`) | |
 | Network | home line or other, roughly how fast | |
-| Date and time (UTC) | `Get-Date -AsUTC` | |
+| Date and time (UTC) | `(Get-Date).ToUniversalTime()` | |
 
 Prerequisites the README names: Git, Node 24.21.0, Docker Desktop running (WSL 2 backend), and uv 0.12.10 for the step-1 tests. Install exactly these and nothing else from the project. If one of them is missing from the README or named wrongly, that is a finding: write it down.
 
@@ -51,18 +51,22 @@ Also open one of them with the browser window narrowed to phone width (or the de
 
 ## 2. The full verification (AGENTS.md, steps 1–6)
 
-In this order; each step stops the run if it fails. Step 3 starts with `pnpm dump:explanations`, as AGENTS.md asks whenever `register.explanation` holds rows: on a fresh clone it writes the first dump, of the seed's own rows, under `.local/` (gitignored), which is harmless.
+In this order, one command per row; each step stops the run if it fails, so run the next only when the last succeeded. Step 3 starts with `pnpm dump:explanations`, as AGENTS.md asks whenever `register.explanation` holds rows: on a fresh clone it writes the first dump, of the seed's own rows, under `.local/` (gitignored), which is harmless.
 
 | # | Command | Time | Result (counts, pass/fail) |
 |---|---|---|---|
-| 1 | `pnpm check:pins; pnpm check:env; pnpm lint; pnpm typecheck` | | |
+| 1a | `pnpm check:pins` | | |
+| 1b | `pnpm check:env` | | |
+| 1c | `pnpm lint` | | |
+| 1d | `pnpm typecheck` | | |
 | 2 | `pnpm test --maxWorkers=2` | | |
 | 3a | `pnpm dump:explanations` | | |
 | 3b | `pnpm seed` (second load) | | |
 | 3c | `pnpm seed:export` then `git diff --exit-code seed/` | | must exit 0 with no output |
 | 4a | `pnpm test:db` | | |
 | 4b | `pnpm test:ingest` (needs uv) | | |
-| 5 | `pnpm build; pnpm check:routes` | | |
+| 5a | `pnpm build` | | |
+| 5b | `pnpm check:routes` | | |
 | 6a | `pnpm exec playwright install chromium` (once) | | |
 | 6b | `pnpm test:e2e --project=chromium` | | |
 | 6c | `pnpm test:e2e --project=db-down` | | |

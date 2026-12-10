@@ -43,7 +43,7 @@ Run the production build with `pnpm start`, as above, not `next dev`: the rate l
 - The address is the rightmost `X-Forwarded-For` entry. With no proxy in front, `next start` fills that header from the socket only when the client sent none, so a client can choose its own key. **A client that sends a new value with every request gets a fresh budget every time, so locally the limit does not stop anyone from harvesting the open pages.** It cannot lift the limit for anyone else, and an exhausted address stays refused. Each covered analysis also reads its industry's whole candidate pool, uncached. This is accepted for the local v1 run; the deployment gate below closes it.
 - **Persistent rate limiting is a gate before any public deployment** (technical note, AD-10): the limit must be shared across instances; the client address must be read from what the hosting platform sets, not from a header the client can send, with a test that a client-set `X-Forwarded-For` does not lift anyone else's limit; and an IPv6 address must be keyed by its /64 prefix, since one client usually holds a whole /64.
 
-The checks, in the order of AGENTS.md's "Full verification" (each step stops the run if it fails):
+The checks, in the order of AGENTS.md's "Full verification", one command per line (each step stops the run if it fails, so run the next only when the last succeeded; Windows PowerShell 5.1 has no `&&`):
 
 ```sh
 pnpm check:pins       # every dependency pinned exactly, no ^ or ~
@@ -52,11 +52,14 @@ pnpm lint
 pnpm typecheck
 pnpm test --maxWorkers=2                # Vitest unit tests
 pnpm dump:explanations                  # only when register.explanation holds rows: pnpm seed empties it
-pnpm seed && pnpm seed                  # twice: the second load leaves the same state
-pnpm seed:export && git diff --exit-code seed/   # the export reproduces the committed seed: exits 1 on any change
+pnpm seed                               # twice: the second load leaves the same state
+pnpm seed
+pnpm seed:export                        # the export reproduces the committed seed:
+git diff --exit-code seed/              # exits 1 on any change
 pnpm test:db                            # grants, seed, search and the rest against the seeded database (all rolled back)
 pnpm test:ingest                        # batch step 1's tests (needs uv)
-pnpm build && pnpm check:routes         # the built app serves only the allowed routes, no server action
+pnpm build
+pnpm check:routes                       # the built app serves only the allowed routes, no server action
 pnpm exec playwright install chromium   # once (Linux: --with-deps)
 pnpm test:e2e --project=chromium        # Playwright against the built app and the seeded database, at 1280, 375 and 320 px
 pnpm test:e2e --project=db-down         # the same build with its database unreachable
@@ -99,7 +102,8 @@ Step 1 fetches Enhetsregisteret data and the key-figures API filings for every c
 Requires Docker, and [uv](https://docs.astral.sh/uv/) 0.12.10 for the tests (uv installs Python 3.14 from `ingest/.python-version`).
 
 ```sh
-pnpm db:start && pnpm db:roles   # the database and INGEST_DATABASE_URL in .env
+pnpm db:start        # the database
+pnpm db:roles        # INGEST_DATABASE_URL in .env
 pnpm test:ingest      # fixture and contract tests: recorded responses, no network; database tests roll back
 pnpm ingest           # builds ingest/Dockerfile and runs it once against the local database
 pnpm ingest --companies-only   # refreshes only the search fields, and an AS's register text, of companies already stored
@@ -166,7 +170,8 @@ pnpm analysis:spread   # writes analysis/output/fingerprint-spread-62100.{json,m
 The demo seed is the register data from a step-1 run, committed in `seed/demo/`: one CSV file per table (`company.csv`, `filing.csv`, `key_figures.csv`, `document.csv` and `document_column.csv`, which hold the read documents of the allow-listed companies — demo A and B, their peers whose documents are read, and the OCR reference set — `fingerprint.csv`, step 2's fingerprints of those documents, none for a company in the labelled set, and `explanation.csv`, the full run's explanations, explained and failed, never a `sample` row, since Story 5.5b) and `manifest.json`, which records the seed-format version, the latest migration, the dataset, the industry codes fetched, the orgnrs with document figures, the read-date range and each file's SHA-256. Who writes what under `seed/`: `pnpm seed:export` writes `seed/demo/` and `seed/allow-list.json`; `pnpm ingest:document-set` writes `seed/document-run.json`; `pnpm ingest:document-set --allow-list` writes the allow-list's entries for demo A, B and C and every company in A's and B's groups at bands 0, 1 and 2, each with its reason, which the export then writes back with the OCR reference entries; `seed/coverage.json` declares the covered industries and is the only hand-edited file. The allow-list names the orgnrs whose document figures the seed may hold, and a reviewer approves it in the pull request.
 
 ```sh
-pnpm db:start && pnpm db:roles   # the database and LOADER_DATABASE_URL in .env
+pnpm db:start        # the database
+pnpm db:roles        # LOADER_DATABASE_URL in .env
 pnpm seed             # check everything, then truncate and replace every register table, as loader
 ```
 

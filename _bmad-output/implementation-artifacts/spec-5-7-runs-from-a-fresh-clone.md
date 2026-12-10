@@ -24,7 +24,7 @@ context:
 - the missing 320 px states;
 - the deferred timing and flake fixes.
 
-Then Meinich runs the README from a fresh clone on a second PC, following a checklist, and the PR records the run together with `pnpm audit`.
+Then Meinich runs the README from a fresh clone in a GitHub Codespace, following a checklist, and the PR records the run together with `pnpm audit`.
 
 ## Decisions (Meinich, 2026-12-08)
 
@@ -42,10 +42,10 @@ Then Meinich runs the README from a fresh clone on a second PC, following a chec
    - The card shows a notice instead; its wording is proposed at checkpoint 1b.
    - A test fails if a `full` load inserts an explanation.
    - FR-73 (`epics.md:76` and the PRD, «explanations shown only where their digest matches») and AD-13 are corrected to say this, in this PR, with `(change)` lines.
-4. **Clean machine.** The run is on a second physical PC with Docker, following `docs/fresh-clone-checklist.md`, after the README commit. No second clone or stack is made on the development machine.
+4. **Clean machine.** The clean machine is a GitHub Codespace (standardLinux32gb, 4 cores/16 GB, Linux) on `story/5.7-fresh-clone`, following `docs/fresh-clone-checklist.md`. The Windows-specific steps (`corepack enable` as administrator, PowerShell 5.1) are not tested on a clean machine; they are checked on the development machine and by reading, and the PR says so. No second clone or stack is made on the development machine.
 5. **Testing `seed:full`.**
    - Automated: fake steps, plus a rolled-back load of a small `full` fixture.
-   - Real run: on the second PC only, `pnpm seed:full` with a one-company document list, timed. If a full ingest takes too long, the PR and the README say so.
+   - Real run: in the Codespace only, `pnpm seed:full` with a one-company document list, timed. If a full ingest takes too long, the PR and the README say so.
    - It never runs against the development database.
 6. **`defaultAnalysis`'s share of the seed's load time (deferred-work.md:399) is accepted for v1.** The entry is closed with this decision. The guard is `timeout-minutes: 6` on CI's seed steps.
 7. **`restore:documents`' real path (deferred-work.md:229) moves out of 5.7.** A real-path test would commit rows and be a fourth such test, where AGENTS.md allows exactly three. A fresh clone has no dump. The entry stays in deferred-work.md with a GitHub issue for Epic 6's first follow-ups as its owner, linked from the entry.
@@ -159,20 +159,20 @@ Then Meinich runs the README from a fresh clone on a second PC, following a chec
    - `e2e/db-down.spec.ts`, `src/server/db.ts` -- find the 18 s; each path answers within 10 s (deferred-work.md:590).
    - `test/db/peer-assembly-time.test.ts` -- the median of 5 runs after warm-up stays under 1 000 ms (deferred-work.md:276).
 7. Docs and the README:
-   - `README.md` -- Design Notes' findings and the second PC's timings (a follow-up commit after the run). It also covers `pnpm seed:full`:
+   - `README.md` -- Design Notes' findings and the Codespace's timings (a follow-up commit after the run). It also covers `pnpm seed:full`:
      - what it builds: register data and API key figures for all of 62.100, and documents only for a list the user gives, at about 21 s per document;
      - that it runs `pnpm seed` first;
      - that it calls no model and needs no key;
      - that it shows no explanation text;
      - that new classifications need `pnpm classify`, run separately with a key;
-     - how long a full ingest took on the second PC.
-   - `docs/fresh-clone-checklist.md` -- every README command in order, what to note (time per step, Windows and Docker versions, Node, errors), and what the PR records.
+     - how long a full ingest took in the Codespace.
+   - `docs/fresh-clone-checklist.md` -- every README command in order, what to note (time per step, OS and Docker versions, Node, errors), and what the PR records.
    - `deferred-work.md` -- the entries at :191, :276, :393, :399 and :590 marked resolved or closed with their decision. :229 gets its owner: a GitHub issue for Epic 6's first follow-ups, because no v1 story owns a dev-only path that a fresh clone never runs.
    - `AGENTS.md` -- `seed:full`, the guard, `seed-state`.
 8. `pnpm-lock.yaml` -- `cross-spawn` 7.1.1.
 
 **Acceptance Criteria:**
-- **Fresh clone.** Given the second PC with only the README's prerequisites and no keys, when the checklist runs, then demo A, B and C open and steps 1–6 of the full verification pass. The PR records the time per step, and the real `seed:full` run on one company.
+- **Fresh clone.** Given the Codespace with only the README's prerequisites and no keys, when the checklist runs, then demo A, B and C open and steps 1–6 of the full verification pass. The PR records the time per step, and the real `seed:full` run on one company.
 - **Audit.** Given the delivered commit, when `pnpm audit` runs, then nothing is in `next` and nothing is critical or high. The output is in the PR.
 - **CI history.** Given the PR, it says that CI has loaded the committed seed on a fresh database since Story 1.3b (`d1e79bb`, PR #18).
 
@@ -181,6 +181,7 @@ Then Meinich runs the README from a fresh clone on a second PC, following a chec
 - 2026-12-08, Meinich: the AC's «the README's five commands» reads «the README's commands» (decision 2b). The README has seven, and the story was worded from technical note :526.
 - 2026-12-08, Meinich: FR-73's «explanations shown only where their digest matches» reads «no explanation text on `full`, with a notice» (decision 3).
 - 2026-12-10, Meinich: `pnpm seed:full` joins AGENTS.md's rule on changing local rows, with its own explanation dump, the local rows put back by `pnpm seed` and the step-7 restores, and his yes before it runs on the development machine (triage row 21, `df89f63`).
+- 2026-12-10, Meinich: there is no second PC. The clean machine is a GitHub Codespace (standardLinux32gb, 4 cores/16 GB, Linux) on `story/5.7-fresh-clone` (decision 4), because a new clone on the development machine would share Docker and the Supabase stack with the development database (`pnpm db:roles` changes the role passwords, `pnpm seed` replaces the rows), and that stack is not stopped. The Windows-specific steps are checked on the development machine and by reading, not on a clean machine.
 
 ## Review Triage Log
 
@@ -228,7 +229,7 @@ Pass 2 (2026-12-09): the review session (RS), after its re-run of the verificati
 |---|---|---|---|---|
 | 34 | README's `&&` lines fail with a parser error in Windows PowerShell 5.1, the default shell on Windows 11 and the one the checklist opens (RS) | high | `grep -n "&&" README.md` on 7395e06: :55, :56, :59, :102, :169; one command per line now, and the "Checks" lead-in says to run the next only when the last succeeded. The maintainer-only restore block (`cd ../peerless-seed && …`) is unchanged | patch |
 | 35 | The checklist's `Get-Date -AsUTC` exists only in PowerShell 7 ("A parameter cannot be found" in 5.1), and its `;`-joined rows (:58, :65) do not stop on a failure although the text says each step does (RS) | medium | `docs/fresh-clone-checklist.md` :20, :58, :65; now `(Get-Date).ToUniversalTime()` and one command per row (1a–1d, 5a–5b) | patch |
-| 36 | The checklist checks out `story/5.7-fresh-clone`, which is not on origin, so the second-PC run cannot start before a push (RS) | process | `git ls-remote --heads origin story/5.7-fresh-clone` gives 0 lines; `git branch -vv` shows no upstream. Order: push (on Meinich's yes), then the second-PC run, then the commit with its timings; written into the session file and the PR text | Meinich |
+| 36 | The checklist checks out `story/5.7-fresh-clone`, which is not on origin, so the clean-machine run cannot start before a push (RS) | process | `git ls-remote --heads origin story/5.7-fresh-clone` gave 0 lines; `git branch -vv` showed no upstream. Order: push (done on Meinich's yes, `f851af6`), then the Codespace run (decision 4), then the commit with its timings; written into the session file and the PR text | Meinich |
 
 ## Design Notes
 
@@ -238,6 +239,6 @@ README walk-through, from "Running Peerless locally" to "Seed". It was read, not
 3. The first `pnpm db:start` pulls the Supabase images, which the README does not say: 51 s on CI, and longer on a home line.
 4. The "Checks" block omits `pnpm test:db`, `pnpm test:ingest` and the e2e project order.
 5. :59 names one row-committing spec; there are three.
-6. `pnpm seed` is given as 3–4 min. It took 198–205 s on the development machine and 105 s on CI; the second PC's figure replaces it.
+6. `pnpm seed` is given as 3–4 min. It took 198–205 s on the development machine and 105 s on CI; the Codespace's figure replaces it.
 7. There is no total time, while a grader has 15–20 minutes.
 8. `pnpm seed:full` is absent.

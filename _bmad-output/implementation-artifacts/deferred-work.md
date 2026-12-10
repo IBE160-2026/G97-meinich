@@ -603,6 +603,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-7-runs-from-a-fresh-clone.md`
   summary: AGENTS.md's rule on changing rows in the local database ("except through `pnpm seed`, `pnpm restore:documents` and `pnpm restore:explanations`") does not name `pnpm seed:full`, which truncates and replaces every register table and runs step 1's writes.
   evidence: Story 5.7 review pass 1, Blind Hunter (triage row 21). The rule is Meinich's policy; whether `seed:full` joins the list or stays forbidden on the development machine without his yes (as in Story 5.7) is his decision.
+  resolved: Story 5.7 (`story/5.7-fresh-clone`, `df89f63`), by Meinich's decision of 2026-12-10. AGENTS.md's rule names `pnpm seed:full`, with its own explanation dump, the local document rows put back by `pnpm seed` and the step-7 restores, and a question to Meinich before it runs on the development machine. A policy text, so no test backs it.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-7-runs-from-a-fresh-clone.md`
   summary: Unverified (would be medium): the e2e servers' no-egress env (`playwright.config.ts`, `NO_EGRESS`) does not turn off pnpm's update notifier or corepack's network, so a `pnpm start` wrapper on a grader's machine might make a registry request that the guard logs as a refusal, failing the e2e teardown.

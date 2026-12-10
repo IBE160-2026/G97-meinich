@@ -180,6 +180,7 @@ Then Meinich runs the README from a fresh clone on a second PC, following a chec
 
 - 2026-12-08, Meinich: the AC's «the README's five commands» reads «the README's commands» (decision 2b). The README has seven, and the story was worded from technical note :526.
 - 2026-12-08, Meinich: FR-73's «explanations shown only where their digest matches» reads «no explanation text on `full`, with a notice» (decision 3).
+- 2026-12-10, Meinich: `pnpm seed:full` joins AGENTS.md's rule on changing local rows, with its own explanation dump, the local rows put back by `pnpm seed` and the step-7 restores, and his yes before it runs on the development machine (triage row 21, `df89f63`).
 
 ## Review Triage Log
 
@@ -207,7 +208,7 @@ Pass 1 (2026-12-09): Blind Hunter (BH), Edge Case Hunter (EC), Verification Gap 
 | 18 | Each Playwright run leaves a `peerless-egress-*` dir in the OS temp dir (BH) | low | `playwright.config.ts` creates it; nothing removes it | patch |
 | 19 | README `seed:full` section lacks the pending full-ingest timing and that dumped `sample` rows come back with `restore:explanations` after `pnpm seed` (BH) | low | spec task 7 lists both | patch |
 | 20 | `--documents` list is validated only after `pnpm seed` and a full ingest (EC) | medium | run-ingest refuses a malformed list late; an early check would duplicate the Python list rules | defer |
-| 21 | AGENTS.md's row-change rule does not name `pnpm seed:full`, which replaces every register table (BH) | medium | AGENTS.md "Things not to do"; the fix is a policy edit in an agent-context file, Meinich's to make | defer |
+| 21 | AGENTS.md's row-change rule does not name `pnpm seed:full`, which replaces every register table (BH) | medium | AGENTS.md "Things not to do"; the fix is a policy edit in an agent-context file, Meinich's to make; Meinich chose the fix on 2026-12-10, `df89f63` | patch |
 | 22 | The guard's env does not turn off pnpm's update notifier or corepack's network, which could log a refusal on a grader's machine (own) | maybe-false | Meinich's runs logged no refusal (5 processes); settle by running e2e with an expired pnpm update-check cache | defer |
 | 23 | Importing `test/no-egress.mjs` for `checkLog` installs the guard in the Playwright runner and the vitest worker (EC) | low | no test or runner makes a non-loopback connection; the fix is a module split | reject |
 | 24 | `PEERLESS_EGRESS_DIR ??=` reuses a dir set in the shell (EC) | low | only when a developer sets it by hand | reject |

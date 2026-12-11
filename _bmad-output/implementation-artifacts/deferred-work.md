@@ -659,6 +659,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-9-epic-5-follow-ups.md`
   summary: A SIGTERM to step 1 that comes while `run.step1` is being started or ended (`write.start_run`, the success path's `write.end_run`, inside `_end_run_after_error`), or that interrupts a query so that the end write on the same connection fails, leaves the record open, as a SIGKILL does.
   evidence: Story 5.9 review, triage row 3 (edge-case hunter, verification gap). The handler in `run.py` `main` covers the whole `with write.connect(...)` block, and nothing masks it around the record's own writes; `test_sigterm_ends_record` covers only a SIGTERM in the run body. A fix would block SIGTERM around those writes (`signal.pthread_sigmask`, Linux only) or end the record on a fresh connection. The docs say which windows remain. `pnpm seed` prints such a record as not ended.
+  owner: Epic 6 (Meinich, 2026-12-11: both make the batch tools more robust, and neither is reached from a fresh clone)
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-9-epic-5-follow-ups.md`
   summary: `seed:full --documents` checks the list's form before `pnpm seed`, but not a dirty `ingest/` or an unreadable reader commit, which the `--documents` pass refuses only after `pnpm seed` and the plain ingest have replaced the local rows.
   evidence: Story 5.9 review, triage row 4 (edge-case hunter). This was already so before 5.9; decision 8 limits the early check to the list's form. `scripts/run-ingest.ts` refuses a documents run with uncommitted changes under `ingest/`, and `seedFull` could make the same check (`readerCommit(root)`) before `pnpm seed`.
+  owner: Epic 6 (Meinich, 2026-12-11: both make the batch tools more robust, and neither is reached from a fresh clone)

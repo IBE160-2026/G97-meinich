@@ -163,6 +163,8 @@ Review pass 1 (2026-12-11): three reviewers, blind hunter (BH), edge-case hunter
 | 19 | The README does not say seed:full's exit code on a refused list (BH) | low | reject |
 | 20 | `epic-5-context.md` still says 5.9 is backlog (BH) | low. A compiled context file | reject |
 
+The two deferred entries (rows 3 and 4) are owned by Epic 6 (Meinich, 2026-12-11): both make the batch tools more robust, and neither is reached from a fresh clone.
+
 ## Verification
 
 **Commands:**

@@ -121,7 +121,7 @@ select c.orgnr,
   left join register.filing f on f.orgnr = c.orgnr and f.regnskapstype = 'SELSKAP'
   left join register.key_figures k on k.brreg_id = f.brreg_id
   left join register.fingerprint fp on fp.orgnr = c.orgnr and fp.filing_year = f.filing_year
-  left join register.classification cl on cl.orgnr = c.orgnr${DOCUMENT_JOINS}
+  left join register.classification cl on cl.orgnr = c.orgnr and not cl.sample${DOCUMENT_JOINS}
  where c.orgnr = $1::char(9)`;
 
 /** A SUBJECT_SQL row that holds a filing, with what `subjectBenchmarkFiling` orders it by. */
@@ -300,7 +300,7 @@ select c.orgnr,
   join register.filing f on f.orgnr = c.orgnr and f.filing_year = $3::smallint
   left join register.key_figures k on k.brreg_id = f.brreg_id
   left join register.fingerprint fp on fp.orgnr = c.orgnr and fp.filing_year = f.filing_year
-  left join register.classification cl on cl.orgnr = c.orgnr${DOCUMENT_JOINS}
+  left join register.classification cl on cl.orgnr = c.orgnr and not cl.sample${DOCUMENT_JOINS}
  where c.naeringskode1 = $2::text
    and c.orgnr <> $1::char(9)`;
 

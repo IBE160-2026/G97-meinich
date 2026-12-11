@@ -309,6 +309,45 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await expect(visible).toHaveCount(group0.length);
   });
 
+  // Story 5.9 (FR-17, decision 2): the phone shows the first PHONE_CARDS
+  // cards and every excluded card, in the list's order, by the desktop
+  // table's rule; an excluded peer past them keeps its card without "Vis
+  // alle", and restoring it opens the list so the card and the focus on its
+  // button stay.
+  const pastCards = group0[DESKTOP_ROWS];
+  const phoneCards = (page: Page) => page.getByTestId('peer-cards').locator('[data-testid="peer-card"]:visible');
+
+  test('an excluded peer past card 8 is shown on the phone without «Vis alle»', async ({ page }) => {
+    if (pastCards === undefined) throw new Error(`demo A has fewer than ${DESKTOP_ROWS + 1} peers`);
+    await open(page, `${PEERS}?ekskl=${pastCards.orgnr}`, 375);
+    const cards = phoneCards(page);
+    await expect(cards).toHaveCount(PHONE_CARDS + 1);
+    await expect(cards.nth(PHONE_CARDS - 1).locator('p')).toHaveText(group0[PHONE_CARDS - 1]?.navn ?? '');
+    await expect(cards.nth(PHONE_CARDS)).toHaveAttribute('data-excluded', 'true');
+    await expect(cards.nth(PHONE_CARDS).locator('p')).toHaveText(`${pastCards.navn} ${nb['peers.excluded']}`);
+    await expect(action(page, pastCards.orgnr)).toHaveAccessibleName(fill('peers.action.restoreName', { navn: pastCards.navn }));
+    // "Vis alle" still names the whole group, and the rest are not drawn.
+    await expect(page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group0.length) }) })).toBeVisible();
+    await expect(page.getByTestId('peer-cards').locator('[data-testid="peer-card"]')).toHaveCount(PHONE_CARDS + 1);
+    await noSidewaysScroll(page);
+  });
+
+  test('restoring it keeps focus', async ({ page }) => {
+    if (pastCards === undefined) throw new Error(`demo A has fewer than ${DESKTOP_ROWS + 1} peers`);
+    await open(page, `${PEERS}?ekskl=${pastCards.orgnr}`, 375);
+    const restore = action(page, pastCards.orgnr);
+    await expect(restore).toHaveAccessibleName(fill('peers.action.restoreName', { navn: pastCards.navn }));
+    await restore.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => shown(page)).toBe(PEERS);
+    await expect(action(page, pastCards.orgnr)).toHaveAccessibleName(fill('peers.action.excludeName', { navn: pastCards.navn }));
+    await expect(action(page, pastCards.orgnr)).toBeFocused();
+    // The list opened first, so no card vanished.
+    await expect(phoneCards(page)).toHaveCount(group0.length);
+    await expect(phoneCards(page).nth(DESKTOP_ROWS).locator('p')).toHaveText(pastCards.navn);
+    await noSidewaysScroll(page);
+  });
+
   test('"Vis alle" at 375 px stays open across an exclusion and closes when the band changes', async ({ page }) => {
     await open(page, PEERS, 375);
     const cards = page.getByTestId('peer-cards').locator('[data-testid="peer-card"]:visible');
@@ -327,7 +366,10 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
 
     await page.locator('[data-band-step="1"]').click();
     await expect.poll(() => shown(page)).toBe(`${PEERS}?ekskl=${revealed?.orgnr ?? ''}&band=1`);
-    await expect(cards).toHaveCount(PHONE_CARDS);
+    // Closed again: the first cards and the excluded one wherever it falls (Story 5.9).
+    const at = group1.findIndex((peer) => peer.orgnr === revealed?.orgnr);
+    expect(at).toBeGreaterThanOrEqual(0);
+    await expect(cards).toHaveCount(PHONE_CARDS + (at >= PHONE_CARDS ? 1 : 0));
     await expect(page.getByRole('button', { name: fill('peers.showAll', { n: formatCount(group1.length) }) })).toBeVisible();
   });
 

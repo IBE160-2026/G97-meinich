@@ -428,11 +428,11 @@ test.describe('the first visit: peer links and the shorter list (Story 5.8)', ()
     await expect(excludedLink).toHaveText(excluded.navn);
     await expect(excludedLink).toHaveAttribute('href', `/analyse/${excluded.orgnr}/oversikt`);
 
-    // On the phone, every card's name links the same way.
+    // On the phone, every card's name links the same way; the excluded peer's card is shown too (Story 5.9).
     await page.setViewportSize({ width: 375, height: 800 });
     const cardLinks = page.getByTestId('peer-cards').locator('[data-testid="peer-card"]:visible p a');
-    await expect(cardLinks).toHaveCount(PHONE_CARDS);
-    await expect.poll(() => cardLinks.evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual(rows.slice(0, PHONE_CARDS).map((row) => `/analyse/${row.orgnr}/oversikt`));
+    await expect(cardLinks).toHaveCount(PHONE_CARDS + 1);
+    await expect.poll(() => cardLinks.evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual([...rows.slice(0, PHONE_CARDS), excluded].map((row) => `/analyse/${row.orgnr}/oversikt`));
     // A phone target: the name link is at least 44 px tall, as the row action is.
     await expect.poll(() => cardLinks.first().evaluate((a) => a.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
 

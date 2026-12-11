@@ -103,6 +103,7 @@ time pnpm seed:full --documents .local/one-company.json
 
 | What | Value |
 |---|---|
+| Source | `.local/codespace-5-7/fc-logs.tgz` (`fc-full2.log`; the review session's run, copied from the Codespace before it was deleted; local, gitignored) |
 | Total time (`real`) | 9 787,3 s, about 2 h 43 min; exit 0 (started 08:31:34 UTC 2026-12-11, commit `289c5e2`) |
 | Time of the plain `pnpm ingest` (from its own output) | «Wall time: 9464 s» (first attempt, 2026-12-10: 9 622 s) |
 | The withdrawal check | `run.step1` id 34: «194 of 17883 stored companies absent from the bulk file (1.08 %, limit 1.00 %)»; «pnpm ingest exited 1 with one failure, tolerated …» on stderr and in the last line |

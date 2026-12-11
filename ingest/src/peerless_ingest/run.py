@@ -100,7 +100,10 @@ The run record (Story 2.4). Every mode's run is recorded in run.step1:
 inserted when it starts, updated when it ends with its counts per outcome
 and every failure, also when it ends in an exception, whose class and
 message are recorded before it is raised again. Each deleted orgnr is
-appended in the deleting transaction.
+appended in the deleting transaction. SIGTERM (`docker stop`) is such an
+exception: the run raises `Terminated`, ends its record with it and exits
+143 (Story 5.9, L137). SIGKILL (`docker kill`, the OOM killer) cannot be
+caught: its record stays open, which `pnpm seed` prints as not ended.
 """
 
 from __future__ import annotations
@@ -109,6 +112,7 @@ import http.client
 import json
 import os
 import re
+import signal
 import sys
 import threading
 import time
@@ -1633,6 +1637,30 @@ def _end_run_after_error(
         )
 
 
+# The exit status of a run stopped by SIGTERM: 128 + 15, as a shell reports it.
+TERMINATED_EXIT = 143
+
+
+class Terminated(SystemExit):
+    """Raised in the main thread when the process receives SIGTERM (`docker
+    stop` sends it, then SIGKILL after its grace period). A SystemExit, so
+    nothing that catches Exception swallows it, and the process exits 143;
+    `main`'s `except BaseException` ends the run record with it first."""
+
+    def __init__(self) -> None:
+        super().__init__(TERMINATED_EXIT)
+
+    def __str__(self) -> str:
+        return f"SIGTERM received; the run was stopped (exit {TERMINATED_EXIT})"
+
+
+def _raise_terminated(signum: int, frame: object) -> None:
+    """The SIGTERM handler. A second SIGTERM is ignored, so it cannot cut
+    off the record's end that the first one starts."""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise Terminated()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """`argv` is the command line after the program name (sys.argv[1:] when
     None, as from the `peerless-ingest` script): empty for a normal run,
@@ -1678,34 +1706,46 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
         mode = "plain"
     summary: Summary | CompaniesOnlySummary | DocumentsOnlySummary | RereadSummary
-    with write.connect(config_module.database_url()) as conn:
-        # The run record (Story 2.4): inserted now, ended below, also when
-        # the run ends in an exception.
-        run_id = write.start_run(conn, mode, _now())
-        print(f"run record: run.step1 id {run_id} ({mode})", file=sys.stderr, flush=True)
-        # The summary as the run builds it, so a run that raises still
-        # records the counts and failures collected before the exception.
-        partial: list[RecordedSummary] = []
-        try:
-            if mode == "companies_only":
-                summary = run_companies_only(conn, transport, cfg, progress=_progress, on_summary=partial.append)
-            elif mode == "reread" and document_list is not None:
-                summary = run_reread(
-                    conn, transport, cfg, codes, document_list.orgnrs, years=document_list.years,
-                    reader_commit=reader_commit, progress=_progress, on_summary=partial.append, cache=cache,
-                    every_version=args[0] == REREAD_ALL,
-                )
-            elif mode == "documents" and document_list is not None:
-                summary = run_documents(
-                    conn, transport, cfg, codes, document_list.orgnrs, years=document_list.years,
-                    reader_commit=reader_commit, progress=_progress, on_summary=partial.append, cache=cache,
-                )
-            else:
-                summary = run(conn, transport, cfg, codes, progress=_progress, run_id=run_id, on_summary=partial.append)
-        except BaseException as error:
-            _end_run_after_error(conn, run_id, error, partial[0] if partial else None)
-            raise
-        write.end_run(conn, run_id, _now(), summary.record_counts(), summary.record_failures(), None)
+    # SIGTERM becomes Terminated from here on, so a stopped run ends its
+    # record (Story 5.9, L137). Python runs the handler in the main thread
+    # only, between bytecodes: a wait on a socket, a lock or a fetch worker
+    # (a daemon thread) is interrupted and the exception raised there.
+    # SIGKILL (`docker kill`, the OOM killer) cannot be caught: the record
+    # then stays open, which `pnpm seed` prints as not ended.
+    previous_sigterm = signal.signal(signal.SIGTERM, _raise_terminated)
+    try:
+        with write.connect(config_module.database_url()) as conn:
+            # The run record (Story 2.4): inserted now, ended below, also when
+            # the run ends in an exception.
+            run_id = write.start_run(conn, mode, _now())
+            print(f"run record: run.step1 id {run_id} ({mode})", file=sys.stderr, flush=True)
+            # The summary as the run builds it, so a run that raises still
+            # records the counts and failures collected before the exception.
+            partial: list[RecordedSummary] = []
+            try:
+                if mode == "companies_only":
+                    summary = run_companies_only(conn, transport, cfg, progress=_progress, on_summary=partial.append)
+                elif mode == "reread" and document_list is not None:
+                    summary = run_reread(
+                        conn, transport, cfg, codes, document_list.orgnrs, years=document_list.years,
+                        reader_commit=reader_commit, progress=_progress, on_summary=partial.append, cache=cache,
+                        every_version=args[0] == REREAD_ALL,
+                    )
+                elif mode == "documents" and document_list is not None:
+                    summary = run_documents(
+                        conn, transport, cfg, codes, document_list.orgnrs, years=document_list.years,
+                        reader_commit=reader_commit, progress=_progress, on_summary=partial.append, cache=cache,
+                    )
+                else:
+                    summary = run(conn, transport, cfg, codes, progress=_progress, run_id=run_id, on_summary=partial.append)
+            except BaseException as error:
+                _end_run_after_error(conn, run_id, error, partial[0] if partial else None)
+                if isinstance(error, Terminated):
+                    print(str(error), file=sys.stderr, flush=True)
+                raise
+            write.end_run(conn, run_id, _now(), summary.record_counts(), summary.record_failures(), None)
+    finally:
+        signal.signal(signal.SIGTERM, previous_sigterm)
     for line in summary.lines():
         print(line)
     return 1 if summary.needs_operator() else 0

@@ -8,7 +8,7 @@
 - a three-layer review in subagents: blind hunter, edge-case hunter and verification gap.
 
 **Story / issue:** #113, Story 5.9 (FR-70, FR-72, FR-17). #111 closes with the same PR.
-**Result:** branch `story/5.9-epic-5-follow-ups` from `origin/main` at `c60b499`, commits `b113e54`..`f22c7d7`. No PR yet; it waits for Meinich's yes.
+**Result:** branch `story/5.9-epic-5-follow-ups` from `origin/main` at `c60b499`, commits `b113e54`..`17ca200`. PR [#114](https://github.com/IBE160-2026/G97-meinich/pull/114), merged as `88bdc36`.
 
 ## Goal
 
@@ -82,10 +82,19 @@ Meinich pasted every «Fra meg:» prompt; the review session wrote them. They go
   - Two deferred.
   - The BMAD session settled the blind hunter's "`--check-list` never ran in the image" by running it in `peerless-ingest:verify`.
 
+## The PR and the merge
+
+- **PR [#114](https://github.com/IBE160-2026/G97-meinich/pull/114):** pushed after Meinich's yes.
+  - Before that, Meinich gave the two deferred entries Epic 6 as owner (17ca200).
+  - Step 1's image build in CI took 16 s on `main` (run 48796525134) and 23 s on the PR (run 48823416763, green). `ocr-image-check` took 55 s and 56 s. The snapshot was stable, so the fallback in decision 3 was not needed.
+- **Review 6302549542:** submitted 2026-12-11T16:40:31Z, before the merge, opening with «Utkast: review-sesjonen. Lest og postet av Meinich.». It has five line comments.
+  - The review session wrote four of them:
+    - a nit at AGENTS.md;
+    - three checks, at `ingest/Dockerfile`, `show-all-toggle.tsx` and `run.py`.
+  - Meinich wrote one, at `nb.json:338`, in Meinich's own words: «Meinich: Jeg har sjekket About-setningen med ChatGPT og godkjenner den». The review session added it to the pending review at Meinich's request.
+- **The merge:** 2026-12-11T16:40:53Z as `88bdc36`. #113 and #111 are closed.
+- **The nit:** AGENTS.md:26 said "Every mode writes one run record in `run.step1`", but `--check-list` writes none, as the same paragraph says further on. It is a document fix, so it is fixed in the done commit on `main`: "Every run mode (all but `--check-list`, which writes none) …". It needs no `deferred-work.md` entry.
+
 ## Open
 
-- The PR, after Meinich's yes. It needs:
-  - CI's step-1 build time before and after (decision 3);
-  - the payload per tab;
-  - "Planning documents: technical note (Story 5.9's image pins); PRD and epics.md not affected".
-- The two new deferred entries (SIGTERM hardening, `seed:full`'s early refusals) have no owner yet.
+- The two entries deferred by the review are owned by Epic 6 (Meinich, 2026-12-11).

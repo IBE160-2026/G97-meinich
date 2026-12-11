@@ -2,7 +2,7 @@
 title: 'Story 5.9: Epic 5 follow-ups'
 type: 'chore'
 created: '2026-12-11'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'c60b499414cba6aafc60a9d43573306a7fcb3f42'
 route: 'dispatch'
 review_loop_iteration: 0

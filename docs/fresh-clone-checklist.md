@@ -103,14 +103,16 @@ time pnpm seed:full --documents .local/one-company.json
 
 | What | Value |
 |---|---|
-| Total time (`real`) | |
-| Time of the plain `pnpm ingest` (from its own output) | |
-| Documents read for the one company, and their time | |
-| The last line (`seed:full: loaded the full dataset …`) | |
-| 812664522 on «Nøkkeltall og gap»: document figures shown? | |
-| `git status` afterwards (must show nothing new: `.local/` is ignored) | |
+| Total time (`real`) | 9 787,3 s, about 2 h 43 min; exit 0 (started 08:31:34 UTC 2026-12-11, commit `289c5e2`) |
+| Time of the plain `pnpm ingest` (from its own output) | «Wall time: 9464 s» (first attempt, 2026-12-10: 9 622 s) |
+| The withdrawal check | `run.step1` id 34: «194 of 17883 stored companies absent from the bulk file (1.08 %, limit 1.00 %)»; «pnpm ingest exited 1 with one failure, tolerated …» on stderr and in the last line |
+| Documents read for the one company, and their time | `run.step1` id 35: five documents, 2021–2024 reconciled, 2025 `failed_reconciliation`; «read: 5 documents in 111.3 s of reading», «Wall time: 123 s» |
+| derive | 1 599 current document columns read, 1 458 fingerprints written |
+| The last line (`seed:full: loaded the full dataset …`) | «seed:full: loaded full: company 18569, document 1600, explanation 0», then «seed:full: loaded the full dataset from .local/seed-full; …» |
+| 812664522 on «Nøkkeltall og gap»: the document rows show figures or the reason a document could not be read, never «Ikke i demodataene»? | yes: no «Ikke i demodataene»; 2025, the compared year, reads «Regnskapet for 2025 kunne ikke leses sikkert» with «Avvik ved avstemming: sumEiendeler ≠ sumEgenkapitalGjeld» |
+| `git status` afterwards (must show nothing new: `.local/` is ignored) | empty |
 
-Then `pnpm build` is not needed again; run `pnpm start`, open port 3000 from the **Ports** tab, and go to `/analyse/812664522`, the listed company, on «Nøkkeltall og gap»: its rows from the filed documents must show figures, not «Ikke i demodataene». Record what it shows (and, if a document could not be read, the reason the page gives). Then open `/analyse/922425620`: the explanation card must say «Forklaringstekstene er bare skrevet for demodataene. Med det fulle datasettet vises ingen forklaring.» Open a 62.100 company outside the demo data: its document rows read «Ikke i demodataene».
+Then `pnpm build` is not needed again; run `pnpm start`, open port 3000 from the **Ports** tab, and go to `/analyse/812664522`, the listed company, on «Nøkkeltall og gap»: its rows from the filed documents must not show «Ikke i demodataene», but figures, or the reason a document could not be read. Record what it shows. On 2026-12-11 (review session, `pnpm build` and `pnpm start` in the Codespace, read with curl) it showed no «Ikke i demodataene»; its 2025 filing, the compared year, failed reconciliation, so the page read «Regnskapet for 2025 kunne ikke leses sikkert» with «Avvik ved avstemming: sumEiendeler ≠ sumEgenkapitalGjeld». `/analyse/922425620/oversikt` showed the card's notice, and a 62.100 company outside the demo data with no documents showed «Ikke i demodataene» on its document rows. Then open `/analyse/922425620`: the explanation card must say «Forklaringstekstene er bare skrevet for demodataene. Med det fulle datasettet vises ingen forklaring.» Open a 62.100 company outside the demo data: its document rows read «Ikke i demodataene».
 
 If the full ingest takes too long to finish in the time you have, stop it with Ctrl-C, write down how far it got (its output names the industry and the count) and how long it ran: the PR and the README then say so. Afterwards `pnpm seed` puts the demo dataset back.
 
@@ -129,7 +131,7 @@ On the delivered commit:
 - Every command of sections 0–3 with its time and its result, and the total time from «Create» to the first page of demo A.
 - Whether A, B and C opened as described, and the 320 px check.
 - The e2e counts per project (passed, failed, flaky) and the slowest `db-down` test's time.
-- The `pnpm seed:full` run: its total time, the plain ingest's time, the document count and time for the one company, whether 812664522 shows its document figures on «Nøkkeltall og gap», and the card's notice.
+- The `pnpm seed:full` run: its total time, the plain ingest's time, the document count and time for the one company, whether 812664522's document rows on «Nøkkeltall og gap» show figures or the reason a document could not be read, never «Ikke i demodataene» (2026-12-11: no «Ikke i demodataene»; 2025 «kunne ikke leses sikkert», «Avvik ved avstemming: sumEiendeler ≠ sumEgenkapitalGjeld»), and the card's notice.
 - The `pnpm audit` output.
 - Every place where the README was wrong, missing a step or unclear, with what you did instead.
 - That CI has migrated a fresh database and loaded the committed seed on every pull request since Story 1.3b (`d1e79bb`, PR #18), so this run is the final confirmation on a clean machine, not the first.

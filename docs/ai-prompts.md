@@ -8016,6 +8016,429 @@ Reglene gjelder fortsatt:
 - E2e: chromium 232 on `cb00caa` after `pnpm seed`; db-down 7 and synthetic 44 on `f1c80b9`; `test:db` 287 and `test:ingest` 392 on `9ba2deb`.
 - The review session's review with ten line comments, one asking for a change before merge, fixed in `1270026`: https://github.com/IBE160-2026/G97-meinich/pull/109#pullrequestreview-6230011486.
 
+## Story 5.7: Runs from a fresh clone (#110, PR #112)
+
+Every `Fra meg:` prompt below was drafted by the review session and pasted by the human, who made the decisions in it, most of them through questions the review session asked him. The BMAD session was compacted twice (2026-12-09 21:32 and 2026-12-11 08:36); the summaries are not prompts. The clean-machine run took place in a GitHub Codespace that the review session created and drove through `gh codespace ssh` from Meinich's machine, and the review session also ran e2e and step 7 in Meinich's Terminal panel. Two things below were done differently from the rest. One prompt was pasted back into the review session, which then made that change itself (2026-12-10 18:21). One prompt holds an error of the review session's that the BMAD session found (2026-12-11 11:51). The review session posted its review from Meinich's GitHub account, which `gh` is signed in to, and Meinich did not add a review of his own before merging. AGENTS.md asks for one.
+
+### Prompts to the BMAD session
+
+**2026-12-08 16:54**: `/clear`, then `/bmad-build` Story 5.7, stopping at checkpoint 1.
+```
+Fra meg:
+
+/bmad-build Story 5.7: «Runs from a fresh clone» (epics.md, linje 2817–2860; FR-73, NFR31/SM-9, NFR29/SM-7). Det finnes ikke noe issue for den ennå (gh issue list --state open er tom). Opprett ett med en tittel som navngir storyen og FR-ene, slik AGENTS.md krever. Lag branchen story/5.7-fresh-clone fra origin/main (30af3f6), ikke fra lokal main: der ligger 20 loggcommits som skal forbli lokale (git rev-list --count origin/main..main). Fjern upstream.
+
+Stopp ved sjekkpunkt 1 før du endrer kode. Les selv tallene og påstandene nedenfor, og si fra hvis noe ikke stemmer. Kilden står ved hvert punkt.
+
+(a) Rekkefølgen. sprint-status.yaml:125–126 setter 5-3-embeddings-last-and-cut-first («cut first») før 5.7, og begge står i backlog. Epic 6 venter på 5.7 (sprint-status.yaml:128). Legg spørsmålet fram ved sjekkpunktet: kuttes 5.3, eller bygges den etter 5.7? Gi din anbefaling. Blir den kuttet, si hvilke dokumenter som må endres (epics.md, sprint-status, PRD-en hvis et FR eller en SM nevner den) og hvordan det skal stå der.
+
+(b) Utsatt arbeid. Review-sesjonen fant seks oppføringer i deferred-work.md som Story 5.7 eier (grep etter «5.7»). Søk selv også etter «fresh clone» og «Runs from». For hver oppføring: ta den inn i specen eller flytt den til en navngitt story, og begrunn valget.
+   - linje 191: loader-transaksjonen i seed-testen blir stående åpen etter den bevisste FK-feilen i copyIn, så de neste seed-testene går i timeout på 60 s (Story 3.4, beslutning 9);
+   - linje 229: ingen test kjører den ekte veien i pnpm restore:documents (loaderDb, runDerive, tellespørringen) (Story 2.10);
+   - linje 276: grensen på 1 s i test/db/peer-assembly-time.test.ts har liten margin på CI (PR #90);
+   - linje 393–397: en tidsgrense for pnpm seed som feiler over en målt tid, og README-timingen på en ren maskin. 5.5b målte 198–205 s med forklaringene mot 2,5 s uten;
+   - linje 399: andelen defaultAnalysis har av lastetiden (omtrent 30 ms per rad), med en egen beslutning fra Meinich (2026-12-04);
+   - linje 590: e2e/db-down.spec.ts:40 går nær Playwrights grense på 30 000 ms for analysestiene.
+
+(c) Akseptkriteriene. Undersøk hvert av dem, og foreslå i specen hvordan det oppfylles og hvilken test som feiler når vakten fjernes:
+   - Ren maskin: hvordan Meinich tester README-ens kommandoer fra en fersk klon (egen katalog? egen maskin?), hva PR-en skal registrere, og at demo A, B og C nås og hele suiten går grønn. Svaret sier hvor lang tid hvert steg tok.
+   - Testen uten nettverk: hva den stenger, og hvordan den beviser at ingenting i forespørselsstien eller i pnpm seed når registeret eller en modell.
+   - pnpm seed to ganger gir samme tilstand: hva som allerede dekker det (CI laster seeden to ganger og gjør git diff seed/), og hva som mangler.
+   - pnpm seed:full: pnpm ingest og pnpm derive uten modell, eksport til en gitignorert sti og lasting med datasettet «full». --documents bare med en liste. Klassifiseringer fra den committede seeden, forklaringer bare der digesten stemmer, ellers en notis. pnpm classify er ikke med. README-en skal si hva den bygger (omtrent 21 s per dokument).
+     VIKTIG: seed:full endrer register-radene i den lokale databasen (bulk-oppdatering, mulige slettinger på 410, og lasting av et annet datasett). Ikke kjør den mot den lokale databasen uten mitt ja. Foreslå hvordan den testes uten å røre utviklingsdatabasen, eller hva som må dumpes først og hvordan tilstanden gjenopprettes.
+   - Popover-teksten «Ikke i demodataene» fra EXPERIENCE: finnes den allerede (Story 5.4), og hva tester den?
+   - Ingen horisontal scrolling ved 320 px på hver side: hvilke sider og tilstander, og hvilken e2e-test.
+   - pnpm audit: issue #71 ble lukket 2026-11-25 av PR #85 (next 16.4.2 → 16.4.6, se issue-kommentaren). Kjør pnpm audit på nytt nå og si hva den viser. Den ene som sto igjen var minimatch, via ESLint. Resultatet skal stå i PR-en.
+   - PR-en sier at CI har lastet seeden siden Story 1.3b. Les ci.yml og si fra hvilken commit det gjelder.
+
+(d) README-en: gå gjennom «Running Peerless locally» (README.md:11) til «Seed» (README.md:145) som en sensor ville gjort det, i 15–20 minutter på en ren maskin. List hvert steg som mangler, er feil eller tar lengre tid enn README-en sier.
+
+(e) Regler som gjelder hele veien:
+   - Ingen modellkall. API-nøkkelen ligger bare i .env og skal aldri skrives ut, committes eller logges.
+   - Rader endres bare gjennom pnpm seed, restore:documents, restore:explanations og explain sine egne skrivinger. Spør meg før noe annet, også før seed:full eller ingest mot den lokale databasen. Når register.explanation har rader før pnpm seed, kjører du pnpm dump:explanations først, slik AGENTS.md steg 3 sier. Ingen dump slettes.
+   - Ikke stopp eller slett containere.
+   - Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+   - All tekst går i nb.json. Tall på siden går gjennom src/engine/format.ts.
+   - E2e med én worker og ett prosjekt om gangen, synthetic sist. Databasen skal være i seed-tilstand før e2e, og steg 7 kommer etterpå. Stopper en kjøring på minne, stopper du og sier fra, så kjører jeg den i terminalen min. Ikke del opp eller hopp over tester.
+   - Commit i logiske steg, med review-rettinger i en egen commit. Ingen push før jeg sier det.
+   - Hver rad i I/O-matrisen navngir testen som feiler når koden fjernes. Implementeringsrapporten viser vakten som ble fjernet og testens utdata.
+   - Planning documents: endrer storyen noe i PRD-en, technical-note-architecture.md, epics.md eller EXPERIENCE.md, skjer det i samme PR, med en (change)-linje.
+
+Stopp ved sjekkpunkt 1 med specutkastet og spørsmålene, hvert med din anbefaling.
+```
+*Changed:* issue #110 and the branch `story/5.7-fresh-clone` from `30af3f6`, with no upstream; the spec draft and nine questions at checkpoint 1, nothing committed.
+
+**17:13**: Meinich's answers to checkpoint 1, from his answers in the review session (17:04).
+```
+Fra meg:
+
+Svar på sjekkpunkt 1 for Story 5.7. Skriv dem inn som beslutninger i specen, med dato 2026-12-08 og Meinich som den som bestemte, og gå videre.
+
+1. Story 5.3: Kutt. Gjør det i en egen commit i denne PR-en, med endringene du listet:
+   - epics.md: 5.3 merkes «Cut». FR-68, FR-72 og rekkefølgelisten rettes.
+   - sprint-status.yaml: 5-3 får kommentaren «# cut (Meinich, 2026-12-08)» og tas ut av delivery_order.
+   - PRD-en: FR-68, :1082, :1119 og SM-1 med tre lag rettes.
+   - Den tekniske notaten: :337, :448, :559 og :602 rettes. pgvector blir stående under Deferred.
+   Legg en (change)-linje i hver .memlog.md som hører til.
+
+2. «Five commands»: Rett ordlyden til «README-ens kommandoer» i akseptkriteriet (epics.md:2828), i FR-73 (epics.md:76 og PRD-en, «~five») og i technical-note-architecture.md:526. README-en presses ikke ned til fem. Før rettingen inn under ## Spec Change Log, fordi storyen var formulert slik.
+
+3. Forklaringer på full: Ingen tekst på full. Figurtesten endres ikke. AGENTS.md sier at den aldri svekkes, og på full-data blir pool-ene større, så digestene ville nesten aldri stemme uansett.
+   - seed:full laster ikke explanation.csv. Kortet viser en notis i stedet. Foreslå ordlyden ved neste sjekkpunkt. Utgangspunktet ditt, «Forklaringene er skrevet for demodataene …», må omskrives siden ingen vises.
+   - Rett FR-73 (epics.md:76 og PRD-en, «explanations shown only where their digest matches») og AD-13 til dette i samme PR, med (change)-linjer.
+   - En test skal feile hvis en full-lasting likevel setter inn en forklaring.
+
+4. Ren maskin: En annen fysisk PC med Docker. Lag en sjekkliste jeg kan følge der: hver kommando fra README-en i rekkefølge, hva jeg skal notere (tid per steg, Windows-versjon, Docker-versjon, feil) og hva PR-en skal registrere. Den kjøres etter at README-endringene er committet. Ikke lag en ny klon eller stack på denne maskinen.
+
+5. seed:full uten å røre utviklingsdatabasen: Den automatiske testen bruker falske steg og en tilbakerullet lasting av en liten full-fixture, slik du foreslo. En ekte kjøring skjer bare på den andre PC-en: pnpm seed:full med en dokumentliste på ett selskap, med tiden notert. Hvis en full ingest tar for lang tid, sier vi det i PR-en og i README-en i stedet for å la være å nevne det. Den kjøres aldri mot databasen her.
+
+6. defaultAnalysis-andelen: Godtas for v1. Linje 399 lukkes med beslutningen, og CI-tidsgrensen (timeout-minutes: 6 på seed-stegene) er vakten.
+
+7. restore:documents (linje 229): Flytt den ut av 5.7. En test av den ekte veien ville committe rader og bli den fjerde slike testen, og AGENTS.md sier at det er nøyaktig tre (2.9, 2.10 og 3.1b). En fersk klon har dessuten ingen dump, så veien er ikke en del av det sensoren kjører. Følg AGENTS-regelen om utsatt v1-arbeid: gi oppføringen en navngitt eier med begrunnelse.
+
+8. cross-spawn: Løft den til 7.1.1 bare i lockfila, slik PR #85 gjorde med zod. Den ligger innenfor ^7.0.6. minimatch står som før. Etterpå skal pnpm audit vise 0 kritiske og 0 høye. Lim inn utdataene i PR-en sammen med next-resultatet.
+
+Specen holdes samlet. Commit i logiske steg:
+   1. kuttet av 5.3 og dokumentrettingene;
+   2. copyIn og testene for seed to ganger;
+   3. nettverkstesten;
+   4. seed:full;
+   5. 320 px;
+   6. db-down og peer-assembly;
+   7. README;
+   8. lockfila.
+
+Ellers som foreslått:
+   - nettverkstesten med preload, nettleserfixture og en markør som feiler når preloaden mangler;
+   - en digest per tabell etter hver seed;
+   - 320 px for alle tilstandene du listet;
+   - db-down under 10 s per sti;
+   - median av 5 kjøringer etter oppvarming for peer-assembly, fortsatt under 1 000 ms;
+   - README-funnene i (d).
+
+Reglene fra første prompt gjelder fortsatt:
+   - ingen modellkall;
+   - rader endres bare gjennom pnpm seed, restore:documents, restore:explanations og explain sine egne skrivinger;
+   - pnpm dump:explanations før pnpm seed når tabellen har rader;
+   - ingen containere stoppes, og ingen dump slettes;
+   - bare totaler for det merkede settet;
+   - e2e med én worker og ett prosjekt om gangen, synthetic sist, på en seedet database;
+   - ingen push før jeg sier det.
+
+Stopp ved neste sjekkpunkt med den oppdaterte specen og notisteksten for full.
+```
+*Changed:* decisions 1–8 in the spec, dated 2026-12-08 and credited to Meinich; the notice text proposed at the second checkpoint.
+
+**17:52**: the notice text, five additions to the frozen spec, and approval to go on without another checkpoint.
+```
+Fra meg:
+
+Notistekst: A, «Forklaringstekstene er bare skrevet for demodataene. Med det fulle datasettet vises ingen forklaring.», med id-en explanation.card.fullDataset.
+
+Beslutning 7 er godtatt. Oppføringen på deferred-work.md:229 blir stående med issuen som eier og en lenke til den.
+
+Før specen låses, legger du inn dette i den frosne blokken:
+
+1. Gi hver av disse fire vaktene en egen rad i I/O-matrisen, med testen som feiler når vakten fjernes:
+   - copyIn: tilkoblingen er ledig etter testen som skal få lastingen til å feile (deferred-work.md:191);
+   - db-down under 10 s per sti (:590);
+   - medianen av 5 kjøringer for peer-assembly under 1 000 ms (:276);
+   - timeout-minutes: 6 på seed-stegene i CI.
+
+2. db-down: Målet på 10 s må kunne feile. Sett en grense per test i db-down-prosjektet, for eksempel 15 s, slik at en sti som igjen tar 18 s feiler, og ikke først ved 30 s. Si i specen hvor grensen settes.
+
+3. seed:full og klassifiseringene: Si hvor seed:full henter de committede klassifiseringene når databasen er tom, eller når den allerede holder full. Velg ett av to:
+   - seed:full kjører pnpm seed først;
+   - seed:full nekter med en melding når register.classification ikke har seedens rader.
+   Legg til en rad i matrisen med en test for valget.
+
+4. Nettverksvakten patches på lavt nivå (net.Socket.prototype.connect og DNS-oppslag). test/no-egress.test.ts viser at fetch, http.get/https.get og en rå net.connect mot en ikke-lokal vert alle blir avvist, og at en tilkobling til databasen slipper gjennom.
+
+5. README-oppgaven sier hva seed:full bygger, og at dokumentpasset tar omtrent 21 s per dokument, slik akseptkriteriet krever.
+
+Når dette står i specen: godkjenn og fortsett i denne sesjonen. Du trenger ikke et nytt sjekkpunkt med mindre noe av det over ikke passer, og da stopper du og sier fra.
+
+Reglene fra første prompt gjelder fortsatt, og nevn dem i hver subagent-prompt:
+   - ingen modellkall;
+   - rader endres bare gjennom pnpm seed, restore:documents, restore:explanations og explain sine egne skrivinger;
+   - pnpm dump:explanations før pnpm seed når tabellen har rader;
+   - seed:full og pnpm ingest kjøres aldri her;
+   - ingen containere stoppes, og ingen dump slettes;
+   - bare totaler for det merkede settet;
+   - e2e med én worker og ett prosjekt om gangen, synthetic sist, på en seedet database. Stopper en kjøring på minne, stopper du og sier fra;
+   - commit i de åtte stegene;
+   - ingen push.
+```
+*Changed:* the spec frozen with the four guards as their own I/O rows; the eight commits, `b7c49a8` (Story 5.3 cut and the planning documents) to `e7510dd` (the lockfile), 17:55–18:26; the BMAD session's verification, which stopped before `test:db` finished.
+
+**2026-12-09 20:22**: the review session's run of the whole verification on `e7510dd`, a correction to the report, and on to review.
+```
+Fra meg: Hele verifiseringen på story/5.7-fresh-clone (e7510dd) er kjørt i rekkefølgen i AGENTS.md, og alt er grønt. Kilde: Meinichs terminalfane c2 og review-sesjonens bakgrunnskjøringer.
+
+- pnpm test:db: 294/294 bestått på 426 s. Den første kjøringen hadde to timeouts i seed.test.ts, men klokken telte da gjennom maskinens nattesøvn. Med maskinen våken var omkjøringen grønn (de to testene tok 10,5 s og 9,9 s). copyIn-testen tok 750 ms, seed-full-testene besto («a full load inserts no explanation» også), og medianene for peer-assembly lå på 352–461 ms.
+- pnpm test:ingest: 392 bestått på 28,46 s.
+- pnpm build og pnpm check:routes: grønne, «7 app entries … no server action».
+- e2e chromium: 234 bestått på 11,7 min. Egress-loggen viste 5 lastede prosesser og ingen refused.log.
+- e2e db-down: 12 bestått på 20,7 s. 500-stiene svarte på 675–769 ms.
+- e2e synthetic --no-deps: 44 bestått på 2,6 min.
+- pnpm restore:explanations: 38 satt inn, 4 573 hoppet over. Totalt 4 611 rader, md5 484f81d48a723038bc96850d3cfd3ada, likt med dumpen.
+- pnpm explain --plan --all: 0 selskaper utenfor manifestet, unchanged 4541, failed_unchanged 32, ingen avvist av kontrollene, would send 0, $0.0000.
+- pnpm restore:documents: dokumenter 2 785, kolonner 5 556, fingeravtrykk 2 537, klassifiseringsrader 10 371.
+
+En rettelse til rapporten din: backoff er 0,1 s mellom forsøkene (`backoff: () => 0.1` i src/server/db.ts), ikke «hvert tiende sekund». Kodekommentaren og ai-log er riktige, så ingen kodeendring trengs.
+
+Gå videre til review (steg 4). Ingen push og ingen PR før Meinich sier ja. Endre eller slett ingen rader utenom pnpm seed, restore:documents og restore:explanations, og spør Meinich før du gjør noe annet med rader.
+```
+*Changed:* review pass 1, 33 findings in the triage, 19 fixed, 3 deferred and 11 rejected (`d934dd0`); the spec at `in-review` and the story at `review` (`7395e06`). The BMAD session was compacted at 21:32; the summary is not a prompt.
+
+**2026-12-10 17:54**: the review session's rerun on `7395e06`, and three findings of its own (review pass 2).
+```
+Fra meg: Review-sesjonen har kjørt verifiseringen på nytt på 7395e06, og alt er grønt. Kilde: Meinichs terminalfane «omkjoring 5.7», 2026-12-09.
+- lint og typecheck uten feil.
+- pnpm test --maxWorkers=2: 2915/2915 bestått.
+- dump:explanations skrev ingenting: tabellen er identisk med 20261204T081007Z.
+- pnpm seed: 4541 forklarte, 32 feilede, 0 holdt tilbake.
+- pnpm test:db: 297/297 bestått på 405 s.
+- e2e db-down: 12/12 bestått på 12,0 s.
+- seed:export, deretter git diff --exit-code seed/: ingen endring.
+- Teardown fjernet den nye peerless-egress-katalogen.
+- Steg 7: restore:explanations satte inn 38 og hoppet over 4573, md5 484f81d4… likt med dumpen. explain --plan --all: unchanged 4541, failed_unchanged 32, sender 0, $0. restore:documents: 2785 dokumenter, 5556 kolonner, 2537 fingeravtrykk.
+Chromium og synthetic er ikke kjørt på nytt. Ingen fil under src/ er endret siden e7510dd, og i e2e/ er bare global-teardown.ts endret.
+
+Tre funn fra review-sesjonen, som ikke er med i pass 1:
+
+1. `&&` i README feiler i Windows PowerShell 5.1, som er standardskallet på Windows 11 og det sjekklisten sier sensoren skal åpne. PowerShell 5.1 kjenner ikke `&&`, så linjen gir en parserfeil og ingenting kjører. Kilde: grep -n "&&" README.md på 7395e06. Dette gjelder linjene sensoren følger:
+   - :55 `pnpm seed && pnpm seed`
+   - :56 `pnpm seed:export && git diff --exit-code seed/`
+   - :59 `pnpm build && pnpm check:routes`
+   - :102 og :169 `pnpm db:start && pnpm db:roles`
+   Forslag: én kommando per linje, med kommentaren på den første. Da stopper leseren selv ved feil, slik «each step stops the run if it fails» sier. Gjenopprettingsblokken ved :256–264 (cp, cd -) er bare for vedlikehold og kan bli som den er.
+   Det samme gjelder sjekklisten:
+   - :58 `pnpm check:pins; pnpm check:env; pnpm lint; pnpm typecheck`
+   - :65 `pnpm build; pnpm check:routes`
+   `;` stopper ikke ved feil, men teksten over tabellen sier at hvert steg stopper kjøringen. Del dem opp, eller skriv at hver kommando kjøres for seg.
+
+2. docs/fresh-clone-checklist.md:20 bruker `Get-Date -AsUTC`. Parameteren -AsUTC finnes bare i PowerShell 7 og gir «A parameter cannot be found» i 5.1, som er skallet på den andre PC-en. Bytt til `(Get-Date).ToUniversalTime()`, som virker i begge.
+
+3. Sjekklisten (:30) sjekker ut story/5.7-fresh-clone, men branchen finnes ikke på origin. Kilde: `git ls-remote --heads origin story/5.7-fresh-clone` gir 0 linjer, og `git branch -vv` viser ingen upstream. Kjøringen på den andre PC-en kan derfor ikke starte før branchen er pushet. Push gjør du først når Meinich sier ja. Skriv rekkefølgen inn i sesjonsfilen og PR-teksten: push, så PC-kjøringen, så commiten med tidene.
+
+Rett 1 og 2 i én egen review-fix-commit. Før funnene inn i specens Review Triage Log som pass 2, kreditert review-sesjonen, med 3 som en prosessrad (route: Meinich). Etter commiten: kjør pnpm lint og pnpm test --maxWorkers=2, ettersom no-hardcoded-copy og ci-workflow-testene leser README og ci.yml. Ingen push og ingen PR før Meinich sier ja. Endre eller slett ingen rader utenom pnpm seed, restore:documents og restore:explanations, og spør Meinich før du gjør noe annet med rader.
+```
+*Changed:* one command per line in the README and the checklist, and `(Get-Date).ToUniversalTime()` (`4faa35c`); pass 2 in the triage, rows 34–36, credited to the review session (`cadbdab`).
+
+**18:04**: Meinich's answers on row 21 and on pushing the branch, from the review session (18:04).
+```
+Fra meg: Meinich har svart på begge spørsmålene (AskUserQuestion i review-sesjonen, 2026-12-10):
+
+1. Rad 21: rettes i denne PR-en. AGENTS.md sier at fila skal stemme med koden i samme commit, og pnpm seed:full er en ny kommando som erstatter hver register-tabell. I «Things not to do» skal regelen «Do not delete or change rows in the local database except through …» få med `pnpm seed:full`, med tre vilkår:
+   - Den dumper register.explanation selv før sin `pnpm seed` (`pnpm dump:explanations`, når tabellen har rader).
+   - Den erstatter de lokale dokumentradene. `pnpm seed` setter demoen tilbake, og `pnpm restore:documents` og `pnpm restore:explanations` setter de lokale radene tilbake, i rekkefølgen i steg 7.
+   - På utviklingsmaskinen spørres Meinich før den kjøres. Den er laget for den andre PC-en og for en sensor.
+   Hold teksten kort og i samme stil som resten av avsnittet. Sjekk også at «Full verification» og seed:full-avsnittet i Stack ikke sier noe som strider mot dette. Gjør så tre ting: sett rad 21 i Review Triage Log fra defer til patch, med commiten; lukk eller oppdater posten i deferred-work.md; og legg til en linje i specens Spec Change Log med dato og «Meinich». Kjør pnpm lint og pnpm test --maxWorkers=2 etterpå.
+
+2. Push: ja, men bare branchen, og ingen PR ennå. Når commiten for rad 21 er inne og testene er grønne: git push -u origin story/5.7-fresh-clone. Review-sesjonen har sjekket grunnlaget med git fetch og git log origin/main..HEAD på cadbdab: 12 commits, ingen «Logg:»-commits, basen 30af3f6 ligger på origin/main, og branchen er ikke bak. Etter push-en skal git log origin/main..HEAD fortsatt ikke vise noen «Logg:»-commit. PR-en åpnes etter kjøringen på den andre PC-en og commiten med tidene, slik rad 36 sier.
+
+Ingen PR før Meinich sier ja. Endre eller slett ingen rader utenom pnpm seed, restore:documents og restore:explanations, og spør Meinich før du gjør noe annet med rader. Rapporter commit-hashen, testresultatet og utskriften fra push-en.
+```
+*Changed:* `pnpm seed:full` in AGENTS.md's rule on changing local rows (`df89f63`); row 21 patched, the deferred entry resolved and a Spec Change Log line (`f851af6`); the branch pushed, with no PR.
+
+**18:16**: no second PC; the clean machine is a GitHub Codespace.
+```
+Fra meg: Meinich har ikke en andre PC. Svaret kom i AskUserQuestion i review-sesjonen 2026-12-10: kjøringen på ren maskin gjøres i en GitHub Codespace. Review-sesjonen har kjørt `gh api repos/IBE160-2026/G97-meinich/codespaces/machines` og ser at repoet har basicLinux32gb (2 kjerner, 8 GB) og standardLinux32gb (4 kjerner, 16 GB). Vi bruker 4-kjernersmaskinen. Grunnen er at en ny klone på utviklingsmaskinen ville delt Docker og Supabase-stacken med utviklingsdatabasen (db:roles bytter rollepassordene, seed erstatter radene), og stacken stoppes ikke.
+
+1. Specen: Endre beslutning 4 til «Ren maskin er en GitHub Codespace (standardLinux32gb, 4 kjerner/16 GB, Linux) på story/5.7-fresh-clone, etter docs/fresh-clone-checklist.md. Windows-spesifikke steg (corepack som administrator, PowerShell 5.1) blir ikke testet på ren maskin. De er sjekket på utviklingsmaskinen og ved lesing, og PR-en sier det.» Legg til en linje i Spec Change Log: 2026-12-10, Meinich, ingen andre PC. Sjekk om «second PC»/«clean Windows PC» står i PRD-en, epics.md, technical note, epic-5-context.md, README eller deferred-work.md, og rett det der, med (change)-linjer i memlogene etter oppstrømsregelen. Oppdater også rad 36 i triage-loggen, slik at rekkefølgen er push (gjort, f851af6), Codespace-kjøringen, så commiten med tidene.
+
+2. Sjekklisten: Skriv om docs/fresh-clone-checklist.md for Codespacen. Behold tabellene og seksjon 5 («What the PR records»). Endringene:
+   - Seksjon 0: Meinich oppretter Codespacen i nettleseren (Code → Codespaces → New with options, branch story/5.7-fresh-clone, 4-core). Ta tiden fra «Create». Maskintabellen skal ha Linux-kommandoer: `uname -a`, `nproc`, `free -h`, `docker version`, `git --version`, `node -v`, `date -u`. Codespacen kloner repoet selv, så klonesteget blir «Codespacen åpnet på branchen», og `git status` og `git log -1` noteres.
+   - Forutsetningene, slik README-ens Linux-vei sier: Node 24.21.0 med `nvm install` (leser .nvmrc) og deretter `nvm use`, uv 0.12.10 med den versjonsfestede installasjonen fra uv-dokumentasjonen (sjekk den eksakte kommandoen i README-en og bruk den, ikke en du gjetter), `corepack enable` (ingen administrator), og `pnpm exec playwright install --with-deps chromium`. Står noe av dette ikke i README, er det et funn som skal skrives ned.
+   - Tidtaking: `time <kommando>`.
+   - Seksjon 3: `mkdir -p .local && echo '["812664522"]' > .local/one-company.json`, så `time pnpm seed:full --documents .local/one-company.json`.
+   - Nettlesersjekkene: Codespacen videresender port 3000, så siden åpnes via «Ports»-fanen. 320 px-sjekken gjøres med enhetsmodus i utviklerverktøyene.
+   - En sluttlinje: slett Codespacen etterpå (en stoppet Codespace beholder lagringen sin).
+   Ingen Windows-kommandoer i Codespace-delen.
+
+3. Kjør pnpm lint og pnpm test --maxWorkers=2. Gjør endringene i små commits (spec og planleggingsdokumenter, så sjekklisten), og push dem til origin/story/5.7-fresh-clone. Meinich har sagt ja til push av branchen. Det gjelder ikke PR. Sjekk etter push at git log origin/main..HEAD ikke har noen «Logg:»-commit.
+
+Ingen PR før Meinich sier ja. Endre eller slett ingen rader utenom pnpm seed, restore:documents, restore:explanations og pnpm seed:full (den siste bare etter Meinichs ja på denne maskinen), og spør Meinich før du gjør noe annet med rader. Rapporter commit-hashene, testresultatet og hvilke dokumenter du rettet.
+```
+*Changed:* decision 4 and every «second PC» in the spec, AGENTS.md, the README, the AI log and deferred work (`c2dafc7`); the checklist rewritten for a Linux Codespace (`1adb02d`); pushed. The BMAD session found that the README gave no install command for Node or uv. The review session drafted the next prompt for that, Meinich pasted it back into the review session instead of the BMAD session, and the review session made the change itself (`dcacbf2`, `d74408d`, 18:23), so that prompt is not in the BMAD transcript.
+
+**2026-12-11 07:08**: `seed:full` stopped in the Codespace on the withdrawal check, and Meinich's fix.
+```
+Fra meg: seed:full stoppet i codespacen. Meinich har bestemt rettelsen, og den skal inn i Story 5.7 (denne PR-en).
+
+Hva som skjedde (kilde: ~/fc-full.log og run.step1 id 33 i codespace-databasen, lest av review-økten 2026-12-10):
+- pnpm seed:full --documents .local/one-company.json startet 19:02:56 UTC. Plain ingest leste 18 253 selskaper og skrev 22 206 regnskaper, med veggtid 9 622 s. Derive skrev 1 454 fingeravtrykk.
+- Uttrekkssjekken stoppet kjøringen: run.step1 id 33 failures = [{"orgnr": null, "stage": "withdrawal", "reason": "bulk_absent_share_exceeded: 185 of 17883 stored companies absent from the bulk file (1.03 %, limit 1.00 %); no unit asked about, nothing deleted"}]. Det var den eneste feilen.
+- Ingest gikk ut med exit 1. seed:full stoppet med «pnpm ingest failed (exit 1); stopped», etter 9 845,6 s totalt. Dokumentene, eksporten og lastingen ble aldri kjørt.
+- Årsak: seedens selskapsrader ble lest 2026-10-11 og 2026-10-30. Det viser read_at på de radene run 33 ikke oppdaterte: 289 rader, 241 av dem uten slettedato, og 75 av dem under_avvikling. Etter seks uker er ca. 1 % borte fra hele bulk-filen. Det er vanlig frafall, ikke en avkortet fil (se seen-settet i run.py:1274–1289, som tar alle enheter uansett kode). Andelen vokser med seedens alder, så en sensor vil alltid treffe dette.
+
+Meinichs beslutning:
+seed:full tåler denne ene feilen og ingen andre.
+- Når plain `pnpm ingest` går ut med feilkode, leser seed:full step-1-postene for kjøringen. Det gjør den som `ingest` gjennom INGEST_DATABASE_URL med default_transaction_read_only på, som scripts/compare-seed-documents.ts gjør, fordi `reader` ikke har tilgang til skjema `run`.
+- Fortsett bare når alle disse holder:
+  1. den nyeste posten er en plain-kjøring startet av denne seed:full-kjøringen;
+  2. posten er avsluttet uten exception;
+  3. failures består av nøyaktig én post med stage withdrawal og en reason som begynner med bulk_absent_share_exceeded.
+- Da fortsetter seed:full (eventuelt med --documents, eksport og lasting). Den sier på stderr at uttrekkssjekken ble hoppet over, med antallet, og at ingen selskaper ble slettet, så de borte selskapene ligger i det fulle datasettet. Den gjentar dette i sluttlinjen.
+- I alle andre tilfeller stopper den som nå: en annen feil, flere feil, en post som ikke kan leses, ingen post, eller en exception.
+- Ingen stille fallback (AGENTS.md "No silent fallbacks"). Vernet i `pnpm ingest` selv, max_absent_share = 0.01 i ingest/config.toml, er uendret.
+
+Gjør:
+1. Kode i scripts/seed-full.ts og tester med falske steg i test/seed-full.test.ts. Testene skal dekke at den fortsetter ved bare bulk_absent_share_exceeded, og at den stopper ved en annen withdrawal-feil, ved to feil, ved en exception-post, ved en post fra en annen kjøring og ved en uleselig post. Hver rad i I/O-matrisen skal navngi testen som feiler når vernet fjernes, og implementasjonsrapporten skal vise den feilende testen.
+2. README "The full dataset": fortell om tilfellet. Sett inn den målte tiden: plain ingest 9 622 s (ca. 2 t 40 min) i en GitHub Codespace med 4 kjerner og 16 GB. Hele seed:full-tiden fyller vi inn etter den nye kjøringen.
+3. AGENTS.md (seed:full-beskrivelsen), spec-rad i triage med kreditering («found: review session, codespace run; decided: Meinich»), og Spec Change Log 2026-12-10 Meinich. Sjekk om PRD, technical note eller epics.md blir feil (linjen "Planning documents:").
+4. En ekstra observasjon fra codespacen: i et nytt skall er standard-Node fortsatt v24.22.2 til `nvm use` kjøres. Sørg for at README-linjen «nvm install og deretter nvm use i repoet» dekker det, eller nevn at hvert nytt skall trenger `nvm use`.
+
+Regler:
+- Ikke kjør seed:full eller pnpm ingest på utviklingsmaskinen. Review-økten kjører på nytt i codespacen etter push.
+- Ingen rader endres eller slettes utenom pnpm seed / restore:documents / restore:explanations / seed:full. Spør Meinich før noe annet.
+- Ingen modellkall. Commit i logiske steg, full verifisering i AGENTS.md-rekkefølge før push, og push etter Meinichs ja. Ingen PR ennå.
+- Alle subagent-prompter skal ha med disse reglene.
+```
+*Changed:* `toleratedWithdrawal` with a test per guard, and `runIngest`/`IngestOutcome` (`8c09e5e`); the README, AGENTS.md and the AI log (`1b3ab09`); triage row 38, the Spec Change Log, the PRD and the technical note (`289c5e2`). The BMAD session's full verification crashed on memory in `synthetic` (07:41), and it stopped and said so. The session was compacted at 08:36.
+
+**11:48**: the Codespace's `seed:full` run, its figures and the three pages.
+```
+Fra meg: seed:full er kjørt ferdig i codespacen (peerless-5-7-fresh-vgv4v97gpxp2xp7, commit 289c5e2), kjørt av review-sesjonen. Kilde: ~/fc-full2.log i codespacen og review-sesjonens curl mot pnpm start der.
+
+Tall (fra ~/fc-full2.log):
+- pnpm seed:full --documents .local/one-company.json: exit 0, 9 787,3 s (ca. 2 t 43 min). Startet 08:31:34 UTC 2026-12-11.
+- Vanlig pnpm ingest: «Wall time: 9464 s» (første forsøk 2026-12-10: 9 622 s).
+- Uttrekkssjekken: run.step1 id 34, «194 of 17883 stored companies absent from the bulk file (1.08 %, limit 1.00 %)». seed:full-linjen «pnpm ingest exited 1 with one failure, tolerated …» kom på stderr og i siste linje.
+- Dokumentkjøringen: run.step1 id 35. 812664522: 2021–2024 reconciled, 2025 failed_reconciliation. «read: 5 documents in 111.3 s of reading», «Wall time: 123 s».
+- derive: 1 599 current document columns read, 1 458 fingerprints written.
+- Siste linje: «seed:full: loaded full: company 18569, document 1600, explanation 0», deretter «seed:full: loaded the full dataset from .local/seed-full; …».
+- git status --short etterpå: tom.
+
+Sider (pnpm build og pnpm start i codespacen, curl):
+- /analyse/812664522/nokkeltall: ingen «Ikke i demodataene». Siden sier «Regnskapet for 2025 kunne ikke leses sikkert» med «Avvik ved avstemming: sumEiendeler ≠ sumEgenkapitalGjeld». 2025 er sammenligningsåret.
+- /analyse/922425620/oversikt: «Forklaringstekstene er bare skrevet for demodataene. Med det fulle datasettet vises ingen forklaring.»
+- Et 62.100-AS utenfor demoen, uten dokumenter: dokumentradene viser «Ikke i demodataene».
+
+Gjør dette i én commit på story/5.7-fresh-clone (ikke push):
+1. README «Measured times»: Codespace-tallene (4 kjerner, 16 GB) og seed:full totalt ca. 2 t 43 min, hvorav vanlig ingest ca. 2 t 40 min.
+2. README: hovedveien skal stå alene. Seksjonene om pnpm seed:full og om full verifisering skal begynne med én setning om at de er valgfrie: ikke nødvendige for å kjøre eller vurdere Peerless, de tar omtrent X og seed:full trenger nett. Rammen er AGENTS.md «What is graded»: en sensor bruker ca. 15–20 minutter.
+3. docs/fresh-clone-checklist.md: fyll inn seed:full-tabellen med tallene over. Endre raden «812664522 on «Nøkkeltall og gap»: document figures shown?» til at dokumentradene ikke viser «Ikke i demodataene», men tall eller grunnen til at et dokument ikke kunne leses. Gjør tilsvarende endring i seksjon 5. Skriv utfallet over, slik siden viste det.
+4. Spec-en: I/O-raden eller triage for seed:full-kjøringen med disse tallene, «found: review session, Codespace run».
+5. Legg tallene inn i PR-teksten når den skrives (ikke åpne PR ennå).
+
+Regler: ingen modellkall, ingen sletting av rader utenom pnpm seed / restore:* / seed:full, ikke kjør seed:full eller pnpm ingest på utviklingsmaskinen, ingen orgnr fra det merkede settet. 812664522 står ikke der: grep i analysis/labelled-set/document-run.json gir 0 treff.
+```
+*Changed:* the Codespace column in «Measured times», the two optional sections and the checklist's figures, with the 812664522 row asking for figures or a reason (`a15cde7`).
+
+**11:51**: the review session's `synthetic` and step 7, and the source of the 25 minutes.
+```
+Fra meg: a15cde7 er sjekket av review-sesjonen mot ~/fc-full2.log og curl-kjøringen, og tallene stemmer. To ting:
+
+1. Synthetic og steg 7 er kjørt, av review-sesjonen i Meinichs terminal (fanen «synthetic 5.7», C:\Dev\ibe160) på 289c5e2 2026-12-10, etter OOM-krasjet ditt. a15cde7 endrer bare tekst, så de gjelder:
+   - pnpm test:e2e --project=synthetic --no-deps: 44 passed, 1,4 min. Ledig minne før start: 3,9 av 15,7 GB, ingen gjenværende Next-server.
+   - pnpm restore:explanations: dump 20261204T081007Z, 38 satt inn, 4 573 hoppet over, totalt 4 611, md5 484f81d48a723038bc96850d3cfd3ada.
+   - pnpm explain --plan --all: outside manifest 0, would send 0, unchanged 4541, failed_unchanged 32, withheld_by_checks tom, $0.
+   - pnpm restore:documents: documents 2785, columns 5556, fingerprints 2537, classification 10371.
+   Ta disse med i PR-teksten under testing, kreditert review-sesjonen. Ikke kjør dem på nytt.
+
+2. README «Full verification (optional)»: «about 25 minutes on the development machine up to its last e2e project (2026-12-11)». Si hvilken kjøring tallet kommer fra (dine steg-tider: test 51 s, seed ×2, test:db, test:ingest, build, chromium 8,2 min, db-down 11,7 s?). Hvis summen ikke er ca. 25 min, rett tallet. Er det fra kjøringen 2026-12-10, ikke 12-11, rett datoen. Legg en eventuell rettelse i en egen commit, og ikke push.
+
+Ingen modellkall, ingen rader endret, ingen seed:full eller ingest her.
+```
+*Changed:* the README names the run behind the full verification's time (`474cf9c`). This prompt holds an error of the review session's, found by the BMAD session: it dated the `synthetic` and step 7 run 2026-12-10, although it ran after the BMAD session's crash at 07:41 on 2026-12-11.
+
+**11:54**: the date corrected.
+```
+Fra meg: Du har rett om datoen, og meldingen min var feil. Synthetic og steg 7 gikk 2026-12-11, ikke 2026-12-10. Kilden er run.step2 id 1204 (mode explain, explain --plan --all), lest i den lokale databasen: startet 2026-12-11 08:25:58 UTC, ferdig 08:29:15 UTC. Synthetic gikk like før, etter OOM-krasjet ditt kl. 07:41 UTC. Skriv 2026-12-11 i PR-teksten, og nevn run.step2 id 1204 for explain --plan. 474cf9c er sjekket og godtatt. Ikke push. PR-en venter på Meinichs ja.
+```
+*Changed:* the PR text gives 2026-12-11 and `run.step2` id 1204.
+
+**12:04**: Meinich's yes to the PR.
+```
+Fra meg: Meinich har sagt ja til PR. story/5.7-fresh-clone er pushet av review-sesjonen (origin står på 474cf9c, `git push` gav 289c5e2..474cf9c). Codespacen er slettet. Kjøreloggene ligger i .local/codespace-5-7/fc-logs.tgz (gitignorert, lokalt). Den har fc-full2.log, fc-full-1.log, fc-verify.log, fc-demo.log, fc-prereq.log, fc-audit.log og fc-run.sh. Pek dit i PR-teksten i stedet for til ~/fc-full2.log, som ikke finnes lenger. Endre også kildehenvisningen i spec-rad 39 og sjekklisten til .local/codespace-5-7/fc-logs.tgz (fc-full2.log) i en egen liten commit, og si fra før push.
+
+Åpne PR-en mot main med gh pr create:
+- Tittel: Story 5.7: Peerless runs from a fresh clone
+- «Closes #110», og FR-ene historien implementerer, slik epics.md og specen oppgir dem.
+- Hva som er gjort: README-hovedveien, seed:full med den ene tålte step-1-feilen, runIngest/IngestOutcome, sjekklisten og målte tider.
+- Testing:
+  - din fulle verifisering 2026-12-11 med steg-tidene;
+  - review-sesjonens synthetic og steg 7 2026-12-11 på 289c5e2 (run.step2 id 1204);
+  - codespace-kjøringen: seksjon 0–2 grønne, audit, og seed:full 9 787 s med tallene fra sjekklisten. Kreditert review-sesjonen.
+- Review-funn og rettelser så langt, med hvem som fant dem: uttrekkssjekken fra review-sesjonens codespace-kjøring, avgjort av Meinich; 812664522-raden; datoen på synthetic.
+- «Planning documents: PRD, technical note, PRD-memlog».
+- Lenke til sesjonsfilen i docs/ai-sessions/.
+- Avslutt med 🤖 Generated with [Claude Code](https://claude.com/claude-code).
+
+Ikke merge. Etter at PR-en er åpnet, gi meg nummeret og lenken. Ingen modellkall, ingen rader endret.
+```
+*Changed:* PR #112; the log archive as the source of rows 38 and 39 (`8179ef1`); the session file (`8cfe5ab`).
+
+**12:07**: the session log before the push, and the PR's link to the session file.
+```
+Fra meg: 8179ef1 og 8cfe5ab er sjekket av review-sesjonen og godtatt. Seksjon 0–2 på d74408d stemmer: fc-full2.log i .local/codespace-5-7/fc-logs.tgz viser «Updating d74408d..289c5e2».
+
+1. Skriv sesjonsloggen nå, med sesjonslogg-skillen, før push. AGENTS.md: «On a story branch, that commit goes into the PR». Den committes alene, som skillen sier.
+2. PR #112: lenken «AI session» er relativ (docs/ai-sessions/…). I en PR-beskrivelse løses den mot PR-ens URL og blir brutt. Bytt til https://github.com/IBE160-2026/G97-meinich/blob/story/5.7-fresh-clone/docs/ai-sessions/2026-12-08-story-5-7-fresh-clone.md med gh pr edit 112 --body-file. Ingen annen endring i teksten.
+3. Ikke push. Si fra når loggen er committet, så pusher review-sesjonen alle tre commitene samlet etter Meinichs ja.
+
+Ingen modellkall, ingen rader endret.
+```
+*Changed:* the session log (`9984d07`); the PR's link made absolute.
+
+**12:58**: PR #112 merged; close the story on `main`.
+```
+Fra meg: PR #112 er merget. Kilde: gh pr view 112 viser MERGED 2026-12-11T12:54:26Z, merge-commit 197df5a. Issue #110 er CLOSED (gh issue view 110). Review-sesjonens review er lagt ut som «Comment»: https://github.com/IBE160-2026/G97-meinich/pull/112#pullrequestreview-6298599054, med én nit på test/no-egress.mjs:4 (dns.resolve* stoppes ikke, så kommentaren lover for mye).
+
+Avslutt Story 5.7 på main, slik du gjorde i 8ad5ea5 for 5.6:
+1. Spec-frontmatter status: done. sprint-status.yaml 5-7-runs-from-a-fresh-clone: done.
+2. Sesjonsfila docs/ai-sessions/2026-12-08-story-5-7-fresh-clone.md får en merge-seksjon: PR #112, merge-commit 197df5a, CI-run 48779785987 grønn, review-sesjonens review (lenken over) med niten. Si om Meinich har lagt inn sin egen GitHub-review.
+3. Niten: legg den i deferred-work.md med eier (Epic 6 / #111 eller en ny issue), eller rett kommentaren nå i samme commit. Velg det første om du er i tvil.
+4. Viktig: lokal main har review-sesjonens Logg:-commits, som aldri skal pushes. Commit derfor på origin/main, ikke på lokal main: git fetch; git switch --detach origin/main; gjør endringene; commit. Ikke push. Si fra med commit-hashen, så pusher review-sesjonen med git push origin <sha>:main etter Meinichs ja. Deretter git switch main og git rebase origin/main.
+
+Ingen modellkall, ingen rader endret.
+```
+*Changed:* the spec and the story at `done`, the session file's merge section, and the review's nit deferred to #111 (`3e94894`, on `197df5a`, pushed by the review session).
+
+### Prompts to the review session
+
+- `gi prompt for 5.7` (2026-12-08 16:50): the review session checked `origin/main` (`30af3f6`, 20 local log commits ahead), issue #71 (closed by PR #85), 5.3's place before 5.7 in `sprint-status.yaml` and the six deferred entries naming 5.7, and drafted the 16:54 prompt.
+- The checkpoint 1 report (2026-12-08 17:02): the review session checked issue #110, the branch, `pnpm audit` (cross-spawn 7.0.6 with 1 critical and 2 high, minimatch with 2 moderate, both only through typescript-eslint), the loader's refusal of a failed row from another dataset and the three places that said «five commands». It asked Meinich three questions, and he answered «Kutt 5.3 (Recommended)», «Ingen tekst på full (Recommended)» and «En annen PC» (17:04). It answered question 7 differently from the BMAD session: `restore:documents` moved out of 5.7, since a real-path test would be a fourth row-committing test. It drafted the 17:13 prompt.
+- The updated spec (2026-12-08 17:34): the review session checked the decisions against the answers, that the figure test was untouched and that `about.age.dataset.full` existed, and found five things to put into the spec before it froze: four guards with no I/O row, a db-down limit that could not fail before 30 s, where `seed:full` gets the committed classifications, how low the no-egress guard patches, and the README's sentence on what `seed:full` builds. It drafted the 17:52 prompt.
+- The implementation report (2026-12-08 20:38): the review session ran the verification in a Terminal panel tab and read the diff. `backoff: () => 0.1` is right and the report's «every tenth second» wrong, and the README's CI times should give the range 104–176 s.
+- `hva nå?` (2026-12-09 18:00), `si fra når test:db er ferdig` (18:02), `ja, kjør test:db på nytt` (18:04), `si fra når test:db er ferdig` (18:05), `si fra når restore:documents er ferdig` (18:41), `nå` (20:16): `test:db` had two timeouts in `seed.test.ts` whose clocks ran through the machine's night's sleep (one of them 68 515 668 ms). The rerun was green, and so were `test:ingest`, the build, the three e2e projects and step 7. The review session's wait loop for `restore:documents` followed an older pnpm process instead of the restore, so it missed the end until Meinich asked. It drafted the 20:22 prompt.
+- `nå?` (2026-12-09 21:22) and `ja, start omkjøringen` (21:23): the review session read review pass 1 (`d934dd0`, `7395e06`), reran the verification on `7395e06`, all green, and found three things of its own: the README's `&&` lines fail in Windows PowerShell 5.1, the checklist's `Get-Date -AsUTC` needs PowerShell 7, and the branch was not on origin.
+- `gi prompt til BMAD med de tre funnene` (2026-12-10 17:54): the review session drafted the 17:54 prompt.
+- The pass 2 report (2026-12-10 18:03): the review session asked Meinich two questions, and he answered «Push nå, uten PR (Recommended)» and «Rett i denne PR-en (Recommended)» (18:04). It drafted the 18:04 prompt.
+- The row 21 report (2026-12-10 18:06): the review session checked `df89f63`, `f851af6` and the push.
+- `har ikke en annen pc å gjøre det på` (2026-12-10 18:11): the review session listed the repository's Codespace machine types with `gh api`. Meinich answered «GitHub Codespace (Recommended)» (18:14), and the review session drafted the 18:16 prompt.
+- The Codespace report (2026-12-10 18:20): the review session checked `c2dafc7` and `1adb02d`, recommended putting the Node and uv install commands into the README before the run, and drafted a prompt for it. Meinich pasted that prompt back into the review session (18:21), which made the change itself: Node's installer from nodejs.org/dist/v24.21.0 and uv's version-pinned install scripts, each URL checked to answer 200, lint and unit tests, `dcacbf2` and `d74408d`, pushed. The finding is credited to the BMAD session in triage row 37.
+- `kjør sjekklisten i codespacen for meg` (2026-12-10 18:28) and `har logget inn` (18:30): `gh` lacked the `codespace` scope, which Meinich granted with `gh auth refresh`. The review session created the Codespace (standardLinux32gb, 4 cores, 16 GB) on the story branch, ran the checklist's sections 0 and 1, and checked demo A, B and C and the 320 px width through a forwarded port.
+- `si fra når verifiseringen er ferdig` (2026-12-10 18:50): section 2, the full verification, was green in 20 minutes, and `pnpm audit` showed 2 moderate, none in `next`.
+- `si fra når seed:full er ferdig` (2026-12-10 19:06), `langt igjrn?` (19:28), `la den gå, si fra når den er ferdig` (19:36), `langt igjen?` (20:08): progress estimates. `seed:full` stopped at 21:47 after a 9 622 s plain ingest, on the withdrawal check (`run.step1` id 33, 185 of 17 883 companies absent, 1.03 %). The review session read `read_at` of the rows the run had not refreshed in the Codespace's database, found ordinary attrition in a seed six weeks old rather than a truncated bulk file, and asked Meinich two questions. He answered «seed:full tåler bare denne (Recommended)» and «Behold den (Recommended)» (21:50). It drafted the 07:08 prompt.
+- `hva skjer nå` (2026-12-11 07:08): no commit yet, and the Codespace had stopped on its own after 30 idle minutes.
+- The report of the fix and the crash (2026-12-11 08:23) and `si fra når steg 7 er ferdig` (08:26): the review session checked the three commits, ran `synthetic` (44 passed in 1.4 min, 3.9 GB free and no Next server left) and step 7 in the Terminal panel tab, `explain --plan --all` as `run.step2` id 1204.
+- `ja, push og kjør seed:full i codespacen` (2026-12-11 08:30): the review session pushed `289c5e2`, pulled it in the Codespace and started `seed:full` again at 08:31.
+- `okei og etter denne er kjørt så er vi ferdig med 5.7?` (2026-12-11 08:37), `okei og for sensor vil det også ta to timer å sette dette opp hos seg?` (08:38), `ja greit å få tatt med det - rammen var at det skulle kjøres på 15-20 min ?` (08:40), `flott` (08:40): the review session listed what was left, measured the README's main path at about 6–7 minutes in the Codespace plus installing Docker, quoted AGENTS.md's 15–20 minutes, and proposed marking `seed:full` and the full verification optional, with their measured times.
+- `si fra når seed:full er ferdig` (2026-12-11 09:11) and `langt igjen?` (09:50): `seed:full` ended at 11:14 with exit 0 in 9 787 s, the tolerated failure said on stderr and in the last line. The review session rebuilt, started the server and read three pages: 812664522's 2025 document failed reconciliation, so the page gives that reason instead of figures, the explanation card's notice on 922425620, and «Ikke i demodataene» on a company with no documents. It drafted the 11:48 prompt.
+- The `a15cde7` report (2026-12-11 11:51): the review session checked the figures against the log and drafted the 11:51 prompt, which dated its own run wrongly.
+- The `474cf9c` report (2026-12-11 11:53): the BMAD session had found the wrong date. The review session read `run.step2` id 1204 (started 08:25:58) and drafted the 11:54 prompt.
+- The BMAD session's check of id 1204 (2026-12-11 12:03) and `ja, push, åpne PR og slett codespacen` (12:03): the review session pushed `474cf9c`, copied the Codespace's logs to the gitignored `.local/codespace-5-7/fc-logs.tgz`, deleted the Codespace, and drafted the 12:04 prompt.
+- The PR report (2026-12-11 12:06): the review session checked from the log archive that sections 0–2 ran on `d74408d`, found the PR's relative link to the session file, and drafted the 12:07 prompt.
+- The session log report (2026-12-11 12:08) and `ja, push` (12:09): the review session pushed `9984d07` and, while CI ran, read the whole diff.
+- `post review` (2026-12-11 12:27): the review session posted its review with one nit: `test/no-egress.mjs`'s comment says it refuses every name lookup, but `dns.resolve*` is not patched.
+- `merget` (2026-12-11 12:54): the review session rebased its local log commits onto `origin/main` and drafted the 12:58 prompt.
+- The `3e94894` report (2026-12-11 13:00): the review session checked the commit and confirmed the BMAD session's finding that PR #112 holds only the review session's review, posted from Meinich's account.
+- `ja, push og skriv ai-prompts` (2026-12-11 13:01): the review session pushed `3e94894` to `main` and wrote this section.
+
+### Result
+
+v1 runs from a fresh clone. In a GitHub Codespace, the README's main path took about 6–7 minutes from the clone to a running app. The full verification was green there, and the README now gives install commands for Node and uv, one command per line, which Windows PowerShell 5.1 can run. A no-egress guard refuses and logs any connection off the loopback interface from both e2e servers, the browser and CI's first seed load. A second `pnpm seed` must leave the same count and md5 per table. `pnpm seed:full` builds and loads the local `full` dataset from the existing steps and loader, with no explanation text and a notice on the card instead. It tolerates exactly one step-1 failure, the withdrawal check that a seed six weeks old always trips, and says so. It took 2 h 43 min in the Codespace, and the README marks it and the full verification as optional. Story 5.3 was cut. The `copyIn` and db-down entries in deferred work were closed, and the `restore:documents` entry moved to #111. PR #112 was merged on 2026-12-11 as `197df5a` and closed #110.
+
+### Checks before merging
+
+- CI green on `9984d07` (run 48779785987, 17 min). CI runs only on pull requests and on `main`, so this was the branch's first CI run.
+- The BMAD session's verification on `289c5e2` (2026-12-11): unit tests 2 934, `test:db` 299, `test:ingest` 392, chromium 234, db-down 12. The review session ran `synthetic` (44) and step 7 on the same commit after the BMAD session's run crashed on memory.
+- The Codespace on `d74408d` and `289c5e2`: sections 0–2 green (unit tests 2 915, `test:db` 297, chromium 234, db-down 12, synthetic 44), `pnpm audit` with 2 moderate and none in `next`, and `seed:full` exit 0 in 9 787 s. The logs are kept locally in `.local/codespace-5-7/fc-logs.tgz`.
+- The review session's review, with one nit deferred to #111: https://github.com/IBE160-2026/G97-meinich/pull/112#pullrequestreview-6298599054. Meinich did not add a GitHub review of his own.
+
 ---
 
 ## Going forward

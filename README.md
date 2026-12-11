@@ -17,6 +17,7 @@ Repoet inneholder gruppens applikasjon og dokumentasjon av utvikling, testing og
   - **Demo C, [KANTALL AS](http://localhost:3000/analyse/967534579):** a company in an industry Peerless does not cover.
   - `/slik-fungerer-peerless` explains the method, what was measured and the limits.
   - Every kroner amount has "Hvordan er dette regnet?", which shows how it was computed.
+  - Screenshots of each of these, taken from the demo data on 2026-12-11, are in [docs/screenshots/](docs/screenshots/).
 - **Peer selection in v1** is industry and size band only. The business-model fingerprint and the AI classification were measured against a labelled set and gave no clear gain, so both are off (Story 5.2, [analysis/output/layer-measurement-62100.md](analysis/output/layer-measurement-62100.md)). The Peers tab and the about page say so.
 - **How it was built with AI:**
   - The stories are in [epics.md](_bmad-output/planning-artifacts/epics.md) and their status in [sprint-status.yaml](_bmad-output/implementation-artifacts/sprint-status.yaml).

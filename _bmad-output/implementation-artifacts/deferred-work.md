@@ -3,22 +3,27 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-2-supabase-roles-grants.md`
   summary: Stage 2: hosted Supabase does not run `supabase/roles.sql` automatically, so the four roles must exist before migration `20261010120000_register_and_app_schemas.sql` runs there, or its `GRANT … TO reader` statements fail.
   evidence: The local CLI applies `roles.sql` on `db start` and `db reset` ("Seeding globals from roles.sql"). `supabase db push` does so only with `--include-roles` ("Include custom roles from supabase/roles.sql", verified in CLI 2.120.0 `db push --help`); otherwise the roles must be created another way before the push.
+  owner: Epic 6, stage 2 (hosted Supabase) (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-3a-step1-register-ingest.md`
   summary: A company that the register later reclassifies out of a covered primary code keeps its old `register.company` row (old `naeringskode1`, old `read_at`), because a step-1 run only upserts the units in today's bulk selection.
   evidence: Story 1.3a review. Only 410 deletion is planned (Story 2.4); reclassification is not. Readers that select on `naeringskode1` would still see the stale row as covered until a run records which companies it last saw, or a later story decides how a refresh retires rows.
+  owner: PRD §11 question 18, refresh (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-10-16.md`
   summary: Step 1 refuses a corrected filing that keeps the register's id. `UPSERT_FILING` resolves conflicts on `FILING_KEY` (orgnr, regnskapstype, periode_fra, periode_til), but `brreg_id` is also UNIQUE, so a reissued filing whose period changed under the same id raises UniqueViolation and the stale row stays.
   evidence: Epic 1 retro, finding R5 (`ingest/src/peerless_ingest/write.py`, `UPSERT_FILING`; migration `20261011120000_register_step1_tables.sql`, `brreg_id … UNIQUE`). Deferred by Meinich, 2026-10-16; decide with the reclassification entry above how a refresh retires or replaces rows.
+  owner: PRD §11 question 18, refresh, decided with L7 (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-3b-seed-export-load.md`
   summary: Add a test in which the export's `checkPrimaryKey` refuses a `SEED_TABLES` declaration that disagrees with the catalog, when a migration first changes a seed table's key.
   evidence: Story 1.3b verification-gap review. Deleting the `checkPrimaryKey` call keeps every test green; the guard only matters once a key changes.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-4-engine-format.md`
   summary: Decide whether a filing whose stated balance does not balance (`sumEiendeler` ≠ `sumEgenkapitalGjeld` beyond a few kroner) is flagged or excluded from the API figures, the way document figures are reconciled.
   evidence: Story 1.4 review. 1 903 of 22 354 seed filings have `sumEiendeler ≠ sumEgenkapitalGjeld`, most by 1 kr (rounding); some by far more, e.g. 931165992 SIGMA DATA SOLUTIONS AS 2023 (−17 767 against +14 019 kr). The engine computes on stated values as filed and does not reconcile.
+  owner: PRD §11 question 29 (a) (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-4-engine-format.md`
   summary: The provenance drill-down (FR-64, Epic 3) needs to know which inputs were derived; `FigureResult` records only `denominatorDerived`, not a derived numerator (`driftsresultat`, `sumEgenkapital`).
@@ -33,14 +38,17 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-6b-analysis-route-states.md`
   summary: The analysis 404 states (invalid orgnr, valid orgnr not in the database) answer HTTP 404, but Next.js 16.4 serves them as its error shell and renders the content on the client after load, so they show nothing without JavaScript. Revisit when a Next.js release renders a nested `not-found.tsx` on the server for a `notFound()` thrown before streaming, or decide that a server-rendered 404 is worth a 200 status.
   evidence: Story 1.6b implementation, probing the production build: `curl /analyse/12345678` returns 404 with `<html id="__next_error__">` and an empty body; Playwright sees the front page with the message after load. A nested `src/app/analyse/not-found.tsx` was never used for these requests; the root `src/app/not-found.tsx` is.
+  owner: PRD §11 question 29 (b) (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-7-funnel-stages-1-3.md`
   summary: `CANDIDATES_SQL` filters `register.company` on `naeringskode1`, which has no index; add one (migration plus seed re-export) when a second industry is covered or the candidate read nears the 1 s budget.
   evidence: Story 1.7 review (blind hunter). A sequential scan of 17 558 rows is well under 1 s on the demo seed (`test/db/peers.test.ts`); the read runs on every covered-AS analysis request.
+  owner: PRD §11 question 25, which already names it (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-10-16.md`
   summary: The rate limit does not bound what one client can read. A client that sends a new `X-Forwarded-For` value with each request gets a fresh budget each time, and every covered-AS analysis reads its industry's whole candidate pool (`lookupCandidates` in `src/server/analysis.ts`) with no limit and no cross-request cache, so each request costs a full industry scan. The AD-10 deployment gate must solve both before stage 2.
   evidence: Epic 1 retro, finding S11 (`src/rate-limit/limiter.ts`, `src/server/analysis.ts`). Accepted for local v1 by Meinich, 2026-10-16; stated in the README and AD-10.
+  owner: Epic 6, stage 2 (AD-10's gate before anything is public) (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-10-16.md`
   summary: Story 2.10 (Epic 2 follow-ups) owns two copy gaps from the Epic 1 retro. Story 2.9 owned them first and merged without them; the Epic 2 retrospective (W1, 2026-11-14) moved them:
@@ -58,6 +66,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-10-16.md`
   summary: `/analyse/813 235 552/oversikt` renders without a redirect, while the bare spaced path `/analyse/813 235 552` redirects, so every analysis has duplicate URLs. Redirect a non-canonical orgnr segment to its canonical form on every tab.
   evidence: Epic 1 retro, finding R8 (`src/analysis/view.ts`, the covered branch of `analysisView`). Crosses Stories 1.6a and 1.6b. Deferred (small) by Meinich, 2026-10-16.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-1a-ocr-library.md`
   summary: Årsverk (`aarsverk`, full-time equivalents, one decimal) is not read in Epic 2, so key figures #7 revenue per FTE (`sumDriftsinntekter / aarsverk`) and #8 personnel cost per FTE (`lonnskostnad / aarsverk`) in `docs/key-figures.md` have no input until a later story reads it. Until then Story 2.9 must show both as absent with the right reason, not as undefined or as a failed reconciliation.
@@ -69,10 +78,12 @@
   summary: Story 2.2 should add sub-total checks within a document (for example the short-term debt lines against sum kortsiktig gjeld, the cost lines against sum kostnader), so that fields in none of the four checks — leverandørgjeld, annen driftskostnad and the other component lines — can confirm a digits-only figure instead of staying absent.
   evidence: Story 2.1a review, 2026-10-19. In 979607008/2025 the plain pass misread a digit in annen driftskostnad 2025 and leverandørgjeld 2025/2024 ("l0 170 8365", "l 001 605", "l 731 356"); no check covers them, so the gate refused the digits-only figure and they are absent. Decided by Meinich.
   narrowed: Story 2.5b added the cost lines against sum kostnader as a sum gate of the digits-only pass (`documents.SUM_GATES`, in `combine` only). The short-term debt lines (leverandørgjeld and the others against sum kortsiktig gjeld) are still in no check.
+  owner: PRD §11 question 21, which already names `leverandorgjeld` (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-1a-ocr-library.md`
   summary: The Tesseract pin (`tesseract-ocr=5.5.0-1+b1`, `libtesseract5`) installs from the live trixie mirror; a point release that replaces that version breaks `docker build` with no change in the repository, and leptonica and the other libraries float. Pin through snapshot.debian.org, or record the full package set, so the measured engine stays reproducible.
   evidence: Story 2.1a review, finding 17 (`ingest/Dockerfile`). Deferred at triage.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11)); first, with L608: it can break a grader's `docker build`
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-1b-ocr-ingest.md`
   summary: Run the document pass over all of 62.100, not only the acceptance set: `pnpm ingest --documents` with every covered orgnr (a plain `pnpm ingest` reads no document) reads about 33 000 documents, about 190 hours (8 days) at 21 s per document. The run is resumable, so it can be split across sessions; the machine must stay awake while it runs.
@@ -82,6 +93,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-1b-ocr-ingest.md`
   summary: A documents run never fetches a stored document again, so a document the register refiles after it was read keeps its first result until the reader version changes. Decide how a later run notices a refiling. The `/aar` list gives only years, so a refiling cannot be seen from it. (Narrowed by Story 2.3b: `pnpm ingest --reread <file>` now reads a stored document again when another reader version read it, which also retries a document stored `not_extracted` after a Tesseract failure, `ocr_error`; what is left is a refiling under an unchanged reader.)
   evidence: Story 2.1b decision (rerun skips every stored `(orgnr, filing_year)`), recorded as a limit; `ingest/src/peerless_ingest/run.py`, `_load_documents`. Story 2.3b: `_reread_documents` selects on `register.document.reader_commit` only.
+  owner: PRD §11 question 18, refresh (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-1b-ocr-ingest.md`
   owner: Story 5.4 (Meinich, 2026-10-23, Story 2.3 spec)
@@ -110,6 +122,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-3-ocr-accuracy-sm2.md`
   summary: `analysis/ocr/consistency.py` and the JSON contract between it and `parseConsistency` (`scripts/ocr-sm2.ts`) have no test, so a field renamed on either side surfaces only when someone re-runs the script by hand.
   evidence: Story 2.3 review, finding V3. No test or CI step runs `consistency.py` or `parseConsistency` other than the snapshot of the committed report; the script needs Docker and the network.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-3-ocr-accuracy-sm2.md`
   owner: Story 3.7 (moved by the Story 3.1b spec, decision 6, Meinich 2026-11-15; Story 3.7's data-quality line is where a figure's verification is shown).
@@ -125,18 +138,22 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-withdrawn-companies-disappear.md`
   summary: `pnpm seed` does not print the latest run record of each step, as `epic-2-context.md` ("Two batch steps, one writer per table") says it should. Story 2.4 decided (D1) that `loader` and `reader` get no access to schema `run`, so the loader cannot read `run.step1`; printing it needs a grant decision, or a separate command run as `ingest`.
   evidence: Story 2.4 implementation. The spec's code map and tasks do not include it; `test/db/run-grants.test.ts` asserts loader has no privilege in `run`.
+  closed: done in Story 2.6. `pnpm seed` prints each step's latest run record, read as that step's own role (`scripts/seed-load.ts`; `test/seed-load.test.ts` "prints each step's latest run record"). Closed by the Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-withdrawn-companies-disappear.md`
   summary: Decide whether a dissolved company (a stored `register.company.slettedato`, from a unit answering 200 with `slettedato` while absent from the bulk file) leaves the peer pool, and whether its filings still count in aggregates. Today nothing reads `slettedato`, so a dissolved company stays a candidate on its last filing.
   evidence: Story 2.4 review pass 1, Q4a (Meinich, 2026-10-30): only 410 deletes; the read-only measurement that day found 48 stored companies dissolved in 2026 (`docs/data-sources-brreg.md`, "Dissolved is not withdrawn").
+  owner: PRD §11 question 23 (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-withdrawn-companies-disappear.md`
   summary: Decide what happens to a stored `register.company.slettedato` when the company is in the bulk file again. Today the upsert from the bulk file does not touch the column, so the date stays; nothing reads it yet.
   evidence: Story 2.4 review fixes (implementation report, 2026-10-30). Not observed in the 2026-10-30 measurement; raised by Meinich to be recorded.
+  owner: PRD §11 question 23, with L129 (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-withdrawn-companies-disappear.md`
   summary: A step-1 run killed by a signal (SIGTERM from `docker stop`, or SIGKILL) leaves its `run.step1` record with `ended_at` NULL and no error, and nothing reports such a record later. Python's default SIGTERM handler raises no exception, so the handler in `run.main` that ends the record never runs. Decide whether to turn SIGTERM into an exception that ends the record, and whether the next run lists records left open.
   evidence: Story 2.4 review pass 1, finding 18 (blind hunter, a review subagent of the BMAD session), routed to defer. The deleted orgnrs are still recorded, because each delete appends to the record in its own transaction. Observed in the live run on 2026-10-30, not with a signal: the attached `pnpm ingest` was stopped and the container ran on and ended record 229 normally.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-5-the-business-model-fingerprint-stage-4.md`
   summary: Story 5.2 cannot measure the fingerprint layer as things stand. Only 104 of the 845 companies in the labelled set (`analysis/labelled-set/drawn.json`) have read documents, so it needs a document run for the rest first. That run takes about 26 hours with every year, or about 5 hours with the reference year alone. Order (Meinich, 2026-11-01): it comes after the cost-line reading story (next entry), which comes after Story 2.5 is merged, so the 741 companies without read documents (845 − 104) are read once, by the fixed reader, and not twice. Since 2026-11-06 it also comes after Story 2.5c (Meinich), for the same reason.
@@ -159,18 +176,22 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-5-the-business-model-fingerprint-stage-4.md`
   summary: A step-1 run that is killed (Ctrl-C on the runner, `docker stop`, a crash of the runner itself) does not reach the `pnpm derive` that `scripts/run-ingest.ts` runs after the container, so the fingerprints stay stale until the next `pnpm derive`, and nothing reports it. Decide whether `pnpm seed`, the next run or the page should notice a fingerprint older than its column.
   evidence: Story 2.5 review pass 1, spec change log ("the fingerprint references the company…", Meinich 2026-11-01). The README tells the operator to run `pnpm derive` after an interrupted run and after a restore.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-5-the-business-model-fingerprint-stage-4.md`
   summary: `SPREAD_SQL` (`scripts/fingerprint-spread.ts`) is executed by no test. It runs once, in D4 step 5, and its output is reviewed by hand; a DB test that runs it on a rolled-back fixture would catch a wrong join before a later rerun.
   evidence: Story 2.5 review pass 1, triage 6 (verification gap layer), routed to defer. Its only callers are `main` and the definition; it was checked with EXPLAIN only.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-5-the-business-model-fingerprint-stage-4.md`
   summary: `pnpm derive` writes no run record. Story 2.6 adds `run.step2`; until then a derive run, its counts and a failure leave nothing in the database.
   evidence: Story 2.5 review pass 1, triage 27 (blind hunter), routed to defer; the epic context assigns `run.step2` to Story 2.6.
+  closed: done in Story 2.6. Every `pnpm derive` writes one record to `run.step2` (`scripts/step2-record.ts`; AGENTS.md). Closed by the Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-5b-read-the-cost-lines-and-intangible-parts.md`
   summary: The queries in `scripts/document-run-counts.ts` `main` (the fingerprints of the listed orgnrs, and `digits_pass_fields` for the gate counts) are never run by a test; add a `test/db/` case that inserts two companies' fingerprints and columns in a rolled-back transaction and checks only the listed one is counted and that `digits_pass_fields` arrives as an array.
   evidence: Story 2.5b review pass 1, triage 18 (verification gap layer). Until then, the after-2.5b counts are checked by hand against a direct psql count in the acceptance run.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-5b-read-the-cost-lines-and-intangible-parts.md`
   summary: Tesseract reads one printed digit as two, and both passes agree, so `layout.parse_number` accepts the figure. Checked in one filing's PDF (2026-11-06; the BMAD session ran `recognise` in the step-1 image): in the prior-year column, the depreciation line prints "2 375 956", and both the plain pass ("23", "375", "956") and the digits-only pass ("23375956") read 23 375 956. The "23" token is 28 px wide; the "1" on the same row is 30 px and "375" is 113 px, so the token is one character wide. The same filing's current column, and the year before's filing, read the same figure correctly. A leading group of 1–3 digits is allowed, the gap check passes, and the column stays `reconciled`, because the within-document checks never sum the cost lines. Before Story 2.5b the line was never matched, so the misread did not reach the database. Fix, after review: refuse a digit token that is much narrower than its digit count at the page's character pitch (`Edges.pitch`). Also consider refusing a plain-pass cost line that takes the lines more than 5 kr over a plain-pass `sum_driftskostnad`. Either fix needs a re-read; nothing in `ingest/` is changed in Story 2.5b. D1 is unaffected.
@@ -210,6 +231,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-6-classification-stage-5.md`
   summary: The request path reads sample classifications: `SUBJECT_SQL` and `CANDIDATES_SQL` in `src/server/analysis.ts` join `register.classification` without `not cl.sample`, so after a new sample run the local analysis page would use sample answers at stage 5, while `decideWork` never lets a sample answer stand in a full run.
   evidence: Review of PR #54 by the review session, https://github.com/IBE160-2026/G97-meinich/pull/54#discussion_r4567327641. No effect now: the seed never holds sample rows, and run 18 left none locally. Proposed: `and not cl.sample` in both queries with a test, or a sentence in the spec that it is deliberate. Deferred by Meinich, 2026-11-13.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-7-the-peers-tab-shows-why.md`
   summary: With `ekskl` in the URL, the Peers funnel's stage-5 and flagged counts are the group's before the exclusion while the list and its count are after it, so an excluded flagged peer still counts in "✦ n med usikker klassifisering", and a group excluded entirely shows "Fant ingen sammenlignbare selskaper." under a funnel with survivors. Story 2.8 adds the funnel's "{n} ekskludert av deg → {m} i analysen" and the exclude button; it should count flagged among the peers in the analysis, and give the all-excluded group its own sentence.
@@ -229,7 +251,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-10-epic-2-follow-ups.md`
   summary: Owned by Story 5.7 (Runs from a fresh clone): no test runs `pnpm restore:documents`'s real path. That path is the `loader` transaction in `loaderDb`, the spawned `pnpm derive` in `runDerive`, and the four-count query. A wrong derive exit mapping, a wrong script path or a count read from the wrong table would pass every test.
   evidence: Story 2.10 review, Verification Gap (triage row 14). `test/restore-documents.test.ts` drives `restoreDocuments` with fakes. `test/db/restore-documents.test.ts` calls `restoreInto` inside a rolled-back transaction. The real path ran once by hand, in Story 2.10's final restore. Story 5.7 is the fresh-clone run, where the README's seed-and-restore sequence is exercised end to end.
-  owner: moved out of Story 5.7 (decision 7, Meinich 2026-12-08) to issue #111 (https://github.com/IBE160-2026/G97-meinich/issues/111), Epic 6's first follow-ups. A real-path test would commit rows and be a fourth row-committing test, where AGENTS.md allows exactly three, and a fresh clone has no dump, so no v1 story owns a dev-only path that a fresh clone never runs.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11)). Moved there from issue #111, which called it Epic 6's, though it is v1 tooling; #111 closes with 5.9's PR
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-2-layer-by-layer-measurement.md`
   summary: Owned by Story 4.4 (the explanation card). `AiMark` (`src/components/analysis/ai-mark.tsx`), `Mark` in `peer-card.tsx` and `peers.ai` in `src/messages/nb.json` are unused in v1: since Story 5.2 the Peers tab draws no ✦, no match basis, no flag and no legend. The explanation card, which carries ✦ (EXPERIENCE "AI marking", UX-DR14), either renders them or removes them.
@@ -240,6 +262,7 @@
   summary: Owned by PRD question 26 (measure stages 4 and 5 again, project stage 2). With both signals off (`V1_FUNNEL`), the funnel never renders `peers.funnel.stage4`, `peers.funnel.stage5` or `peers.funnel.flagged`, and no page renders `peers.basis.*`, `peers.flag`, `peers.col.basis` or `peers.col.flag`. `matchBasis` and the funnel's `flagged` output are called only by tests, the measurement and e2e. Turning a signal back on renders them again, because the funnel already follows the options. If question 26 closes without that, remove them.
   evidence: Story 5.2 review (triage row 10). Kept so a later stage can measure again without rebuilding (Spec Change Log, 2026-11-15).
   note: Since Story 4.4 `AiMark` speaks nothing (its `spoken` branch and `Mark`'s screen-reader text are removed; decision 9). Turning a signal back on, where a basis and a flag would share a cell, needs a spoken marker again (UX-DR33's «once per cell»), with a test.
+  owner: PRD §11 question 26, as its summary says (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-the-margin-waterfall.md`
   summary: Owned by Story 3.5 (Verdi). `workingCapitalReleased` in `src/engine/benchmark.ts` gives a total only when both receivable days (9) and payable days (10) are amounts (Story 3.3, decision 7: "none unless both exist"). A part that is a strength (at or beyond beste fjerdedel) clears the floor but has no amount, so the total is `none` there too, though `docs/key-figures.md` ties the total to both parts clearing the floor. Story 3.5 decides whether a strength counts as 0 in the total or leaves it out, and changes the function and its test ("cluster 2: working capital released is (9) + (10) only, none without both") with it.
@@ -554,10 +577,12 @@
   summary: The mapping of a 23503 raised by the COPY itself to `MissingCompanies(undefined)` in `restoreExplanationsInto` (`scripts/restore-explanations.ts`) is tested only through a fake `restore`; deleting it passes the suite.
   evidence: Review of issue #100, Verification Gap V3: the pre-copy count always throws first in `test/db/restore-explanations.test.ts`, so the branch is reached only by a company deleted between the count and the COPY; a test needs a stub transaction around `copyIn`.
   note: since Story 5.5b (spec-5-5b-30-explanations-read-by-a-person-and-the-seed.md, decision 6) the rows go in by one insert from `json_populate_recordset`, which skips rows identical to the stored ones, not by COPY; the 23503 mapping is the same and is still tested only through the fake.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-5a-the-explanation-input-and-the-new-full-run.md`
   summary: `test/db/explanation-default.test.ts` holds demo A's and B's digests equal on the page's read and `pnpm explain`'s, but rebuilds the page's group by hand (`loadCandidates` with the subject's orgnr, `assemblePeerGroup` at `DEFAULT_BAND` under `V1_FUNNEL`); a change to `groupAt` in `src/components/analysis/analysis-page.tsx` (band, funnel or candidate read) would pass it. Move the page's group assembly into a function both the page and the test call, or test the page's own path.
   evidence: Story 5.5a review, Review Triage Log D1; the boundary test holds `standardAnalysis` as the one way to the analysis, not the group it is given.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-5a-the-explanation-input-and-the-new-full-run.md`
   owner: Story 5.5b, which writes the stored explanations into the committed demo seed.
@@ -599,6 +624,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-7-runs-from-a-fresh-clone.md`
   summary: `pnpm seed:full --documents <file>` checks only that the file exists; a malformed list or an orgnr that is not a covered stored company is refused by step 1 only after `pnpm seed` and the full plain ingest (hours) have run.
   evidence: Story 5.7 review pass 1, Edge Case Hunter (triage row 20). An early check in Node would duplicate the list rules that live in `ingest/` (Python); settle by giving step 1 a list-only check mode `seed:full` can call before step 2, or accept the late refusal and say so in the README.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11))
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-7-runs-from-a-fresh-clone.md`
   summary: AGENTS.md's rule on changing rows in the local database ("except through `pnpm seed`, `pnpm restore:documents` and `pnpm restore:explanations`") does not name `pnpm seed:full`, which truncates and replaces every register table and runs step 1's writes.
@@ -608,8 +634,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-7-runs-from-a-fresh-clone.md`
   summary: Unverified (would be medium): the e2e servers' no-egress env (`playwright.config.ts`, `NO_EGRESS`) does not turn off pnpm's update notifier or corepack's network, so a `pnpm start` wrapper on a grader's machine might make a registry request that the guard logs as a refusal, failing the e2e teardown.
   evidence: Story 5.7 review pass 1, the BMAD session's own finding (triage row 22). Meinich's runs on 2026-12-09 logged 5 guarded processes and no refusal. Settle by running e2e with pnpm's update-check cache expired (or in Story 5.7's Codespace run); if it logs a refusal, add `npm_config_update_notifier=false` and `COREPACK_ENABLE_NETWORK=0` to `NO_EGRESS`.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11)); first, with L73: it can fail a grader's e2e teardown
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-7-runs-from-a-fresh-clone.md`
   summary: `test/no-egress.mjs`'s header comment (line 4) says the guard refuses «every outgoing socket and name lookup», but it patches `dns.lookup` and `dns.promises.lookup` only; `dns.resolve*` and `dns.Resolver` go through c-ares and are not refused, so such a DNS query could leave (the TCP connect after it is refused by the `net.Socket.prototype.connect` patch).
   evidence: The review session's final review of PR #112, a nit on `test/no-egress.mjs:4` (https://github.com/IBE160-2026/G97-meinich/pull/112#pullrequestreview-6298599054). Nothing calls `dns.resolve` today, and AGENTS.md lists the four patched calls correctly. Fix either the comment («every socket connect and every `dns.lookup`») or patch `dns.resolve*` too, with a probe in `test/no-egress.test.ts`.
-  owner: issue #111 (https://github.com/IBE160-2026/G97-meinich/issues/111), Epic 6's first follow-ups; code changes go through a PR, so not on `main` here.
+  owner: Story 5.9, Epic 5 follow-ups (Epic 5 retrospective (`_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md`, Meinich 2026-12-11)). Moved there from issue #111 (whose body did not name it), as for L229

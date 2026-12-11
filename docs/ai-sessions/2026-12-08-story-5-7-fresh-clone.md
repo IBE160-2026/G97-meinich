@@ -30,7 +30,9 @@ Meinich's prompts reached this session through the review session, which relayed
   - `toleratedWithdrawal` with one test case per guard, each guard removed in turn (17 in all) and a named test failing;
   - the README for a clean machine, the checklist, and the measured times.
 - **Corrected by the review session:**
-  - Pass 2, rows 34–36: PowerShell 5.1 and the push order. Row 37: install commands for Node and uv.
+  - Pass 2, rows 34–36: PowerShell 5.1 and the push order.
+  - Row 37, the install commands for Node and uv: found by the BMAD session while rewriting the checklist, and patched by the review session at Meinich's request, as the spec's row 37 says (corrected (Epic 5 retrospective, 2026-12-11)).
+  - Row 40, the final review's nit on the no-egress header: deferred to Story 5.9 (added (Epic 5 retrospective, 2026-12-11)).
   - Row 38: `seed:full` stopped on every grader's machine, since the seed's companies are weeks old. Found in the review session's Codespace run; Meinich decided the fix.
   - Row 39: the Codespace run's figures. The 812664522 row now expects figures or a reason, since its 2025 filing failed reconciliation.
   - The date of the review session's synthetic and step-7 run: the BMAD session noticed that the relayed «2026-12-10» came before its own OOM crash at 07:41 UTC on 2026-12-11. The review session confirmed 2026-12-11 from `run.step2` id 1204.

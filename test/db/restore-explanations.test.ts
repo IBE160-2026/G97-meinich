@@ -279,6 +279,27 @@ describe('restoreExplanationsInto', () => {
     expect((thrown as MissingCompanies).count).toBe(2);
   });
 
+  // Story 5.9 (L553): the pre-insert count says no company is missing, but the
+  // insert itself meets a missing one (in the CLI, a company deleted between
+  // the count and the insert). Here the dump's keys leave out B, whose row the
+  // bytes hold, and B is not stored: the insert raises 23503, read as
+  // MissingCompanies with no count. No query runs after it, since the
+  // transaction is then aborted; it is rolled back as a whole.
+  it('a 23503 from the insert itself is MissingCompanies with no count', async () => {
+    const thrown = await rolledBack(async (tx) => {
+      await tx`insert into register.company (orgnr, navn, read_at) values (${A}, 'TEST AS', now()) on conflict (orgnr) do nothing`;
+      const keys: ExplanationKey[] = KEYS.filter((key) => key.orgnr === A);
+      expect(keys).toHaveLength(2);
+      const manifest: ExplanationManifest = { at: '2026-12-01T12:00:00.000Z', sha256: HEX('d'), total: { count: 0, md5: HEX('0').slice(0, 32) }, groups: [] };
+      return restoreExplanationsInto(tx, dumpOf(manifest, keys)).then(
+        () => 'restored' as const,
+        (error: unknown) => error,
+      );
+    });
+    expect(thrown).toBeInstanceOf(MissingCompanies);
+    expect((thrown as MissingCompanies).count).toBeUndefined();
+  });
+
   // Story 5.5b, decision 6: the seed holds the full run's rows, so a dump taken after the run holds them too.
   it('a row identical to the stored one is skipped', async () => {
     const [manifest, first, second, partly, count] = await rolledBack(async (tx) => {

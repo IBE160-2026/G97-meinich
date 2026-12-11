@@ -314,11 +314,13 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
   // table's rule; an excluded peer past them keeps its card without "Vis
   // alle", and restoring it opens the list so the card and the focus on its
   // button stay.
-  const pastCards = group0[DESKTOP_ROWS];
+  // Index 9: past the phone's first cards but within the desktop's first rows, the case only the phone hid.
+  const PAST = PHONE_CARDS + 1;
+  const pastCards = group0[PAST];
   const phoneCards = (page: Page) => page.getByTestId('peer-cards').locator('[data-testid="peer-card"]:visible');
 
   test('an excluded peer past card 8 is shown on the phone without «Vis alle»', async ({ page }) => {
-    if (pastCards === undefined) throw new Error(`demo A has fewer than ${DESKTOP_ROWS + 1} peers`);
+    if (pastCards === undefined) throw new Error(`demo A has fewer than ${PAST + 1} peers`);
     await open(page, `${PEERS}?ekskl=${pastCards.orgnr}`, 375);
     const cards = phoneCards(page);
     await expect(cards).toHaveCount(PHONE_CARDS + 1);
@@ -333,7 +335,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
   });
 
   test('restoring it keeps focus', async ({ page }) => {
-    if (pastCards === undefined) throw new Error(`demo A has fewer than ${DESKTOP_ROWS + 1} peers`);
+    if (pastCards === undefined) throw new Error(`demo A has fewer than ${PAST + 1} peers`);
     await open(page, `${PEERS}?ekskl=${pastCards.orgnr}`, 375);
     const restore = action(page, pastCards.orgnr);
     await expect(restore).toHaveAccessibleName(fill('peers.action.restoreName', { navn: pastCards.navn }));
@@ -344,7 +346,7 @@ test.describe('adjusting the peer group (Story 2.8)', () => {
     await expect(action(page, pastCards.orgnr)).toBeFocused();
     // The list opened first, so no card vanished.
     await expect(phoneCards(page)).toHaveCount(group0.length);
-    await expect(phoneCards(page).nth(DESKTOP_ROWS).locator('p')).toHaveText(pastCards.navn);
+    await expect(phoneCards(page).nth(PAST).locator('p')).toHaveText(pastCards.navn);
     await noSidewaysScroll(page);
   });
 

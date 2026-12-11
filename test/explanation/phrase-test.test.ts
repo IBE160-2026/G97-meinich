@@ -592,7 +592,11 @@ describe('the false-refusal guard (Boundaries; as 4.2 decision 13)', () => {
     ['about.funnel.stage5', 'meta_text', 'beskrivelsen'],
     ['about.ai.rule', 'rank_word_outside_slot', 'minst'],
     ['about.ai.result', 'causal_phrase', ', så'],
+    // Story 5.9, decision 1: the labeller sentence's words, the about page's copy.
+    ['about.measure.peers.labeller', 'rank_word_outside_slot', 'viktigste'],
     ['about.measure.peers.labeller', 'causal_phrase', ', så'],
+    ['about.measure.peers.labeller', 'meta_text', 'beskrivelse'],
+    ['about.measure.peers.labeller', 'meta_text', 'vurdering'],
     ['about.measure.peers.labeller', 'meta_text', 'vurdering'],
     ['about.measure.ocr.sample', 'causal_phrase', ', så'],
     ['about.measure.ocr.engine', 'causal_phrase', ', så'],

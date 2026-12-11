@@ -8706,6 +8706,52 @@ Gi meg hashen. Ingen modellkall, ingen rader endret, ikke rør docs/ai-prompts.m
 
 Story 5.9 is done, and with it Epic 5 and v1 as planned. The about page says how the labelled set was labelled and names ChatGPT, in the wording Meinich approved. The phone shows an excluded peer past card 8 as the desktop does. The 15 entries the retrospective assigned are fixed with a test that fails with the fix removed, or closed with a reason. Among them: the step-1 image reads one Debian snapshot with its bases pinned by digest, and its package set is byte-identical to the image it replaces. CI was green, and #113 and #111 are closed. The two findings the review deferred are owned by Epic 6.
 
+## Before hand-in: tidiness and the final check (commits on `main`)
+
+After Story 5.9 the review session did the tidiness check Meinich had decided on (2026-12-11 13:57) and a final check of the repository. The documentation went straight to `main` in `1e6ef51`. The merged story branches were deleted on GitHub and locally, and old Docker image tags were removed from the development machine. None of that is in a commit.
+
+The review session made three errors here:
+
+- **The «peer-gruppen» finding.** In its visual review it called «peer-gruppen» beside «sammenlignbare» an inconsistency and proposed a PR to change it. Before drafting that PR it read the UX memlog and found that the vocabulary is Meinich's decision: running text says «sammenlignbare selskaper», and «peer-gruppe» is the term (`_bmad-output/planning-artifacts/ux-designs/ux-Peerless-2026-10-04/.memlog.md:48`; «peer-gruppen samlet» is in the PRD's glossary, `prd.md:161`). It withdrew the proposal. The finding was a premise not read from its source.
+- **The session-log prompt.** Its first prompt for the BMAD session's log assumed the 5.9 log was not yet written. Meinich saw it was already in the repository; it came with PR #114, in `bcc95ca`. The review session had missed it because local `main` was behind GitHub. For the same reason it had given its own local log the same number, 922, which it changed to 921. The corrected prompt is below. The first one was never pasted.
+- **The branch count.** It first said four `story/*` branches were left. There were two, each both local and on GitHub, and it found this when it listed them before deleting.
+
+### Prompts to the BMAD session
+
+**2026-12-11 18:04**: the session log for the done-commit, corrected.
+```
+Fra meg: Rettelse av forrige prompt. Sesjonsloggen din for 5.9 (.logs/christian-meinich/922-2026-12-11-16-47-13-story-5-9-epic-5-oppfolging.md) ligger allerede på GitHub via PR #114 (bcc95ca). Review-sesjonens lokale logg er omnummerert til 921. Arbeidskopien står på main, rebaset på origin/main (1e6ef51), og er ren. Ikke rebase.
+
+Legg done-commiten (1d6bac5) til som en ny dato-seksjon nederst i din egen 922-fil, med commiten og hva den satte til done, og ikke som en ny fil. Commit den lokalt som en Logg:-commit som bare inneholder den fila. Den pushes aldri.
+
+Ingen modellkall, ingen rader endret, ikke rør docs/ai-prompts.md. Gi meg hashen.
+```
+*Changed:* a dated section for `1d6bac5` added to the BMAD session's own 5.9 log (`80da665`, local only, never pushed).
+
+### Prompts to the review session
+
+- `hav foreslår du?` (2026-12-11 17:52, sent while the review session's question on the tidiness items was open): the review session recommended all four items and their order. It said the «peer-gruppen» PR was the least important.
+- `ja, gjør alle fire` (2026-12-11 17:52): the review session checked that both branches were merged and deleted them. `story/5.9-epic-5-follow-ups` was already gone on GitHub. It removed eight local Docker image tags and kept `peerless-ingest:local`, which `pnpm ingest` uses. It drafted the README's section for the grader and `docs/todo.md` in a separate worktree. It checked every relative link in both files and that no test reads the README's text, and withdrew the «peer-gruppen» PR (above).
+- `ja, commit og push` (2026-12-11 17:54): the review session committed and pushed `1e6ef51`, and committed its own session log locally.
+- `kjør pnpm audit nå` (2026-12-11 17:56): run on a lockfile identical to `origin/main`'s: 2 moderate advisories in `minimatch`, none in `next`, none high or critical.
+- `er den commitet i reposiory?` (2026-12-11 17:56): the review session answered that the result of the 16:31 run is in the Story 5.9 section of this file, and that the audit report itself is never committed.
+- `okei da venter vi med push men bburde ikke dette endres i rep av det som er i github?` (2026-12-11 17:58) and `er der det hentes` (17:58): the review session switched the working copy from a detached HEAD to `main` and rebased it on `origin/main`. It answered that a grader clones `main` from GitHub, and that the local log commits are never pushed.
+- `gi prompt til BMAD om sesjonsloggen` (2026-12-11 18:03): the review session drafted a prompt on a wrong premise (above).
+- `vel jo ser det har kommet i repo - hva gjelder denne prompten` (2026-12-11 18:03): the review session found the 5.9 log on GitHub, renumbered its own local log, and drafted the corrected 18:04 prompt.
+- The BMAD session's report of `80da665` (2026-12-11 18:20): the review session checked that the commit holds only the BMAD session's log file and stays local.
+- `gi en sluttsjekk av repoet før innlevering` (2026-12-11 18:20): the review session checked `origin/main`:
+  - CI green on `1e6ef51`;
+  - no open PR or issue, and `main` the only branch;
+  - all 53 specs `done`, with nothing open in `sprint-status.yaml` but the cut 5.3 and Epic 6;
+  - only `.env.example` tracked, and no key or address in the tree.
+
+  What remained: an audit on the day of hand-in, and this section.
+- `skriv den nå og push` (2026-12-11 18:21): the review session wrote this section.
+
+### Result
+
+The repository on GitHub holds `main` only, with CI green on its last commit. The README opens with what a grader runs, what to open in the three demo companies, why peer selection in v1 is industry and size band only, and where the process evidence is. `docs/todo.md` is ticked with where each item was done. `pnpm audit` on 2026-12-11 found nothing in `next` and nothing high or critical. It should be run again on the day of hand-in.
+
 ---
 
 ## Going forward

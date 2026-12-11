@@ -14,6 +14,19 @@
 // 3. `pnpm ingest` (scripts/run-ingest.ts): batch step 1 in Docker, register
 //    data and API key figures for every company in seed/coverage.json's
 //    industries, then `pnpm derive`, which run-ingest runs itself.
+//    One failure of it is tolerated, and only that one (Meinich, 2026-12-10):
+//    the withdrawal check's `bulk_absent_share_exceeded`. The seed's
+//    companies were read weeks earlier, and about 1 % of them leave the
+//    register's bulk file in six weeks, so the check (max_absent_share 0.01
+//    in ingest/config.toml, unchanged) stops every seed:full a grader runs.
+//    When the plain run exits non-zero, seed:full reads run.step1 as
+//    `ingest`, read-only (`reader` has no access to schema `run`), and goes
+//    on only when derive exited 0, step 1 exited 1, exactly one record was
+//    started since seed:full began, a plain run, ended without an
+//    exception, and its failures are exactly that one withdrawal failure
+//    (`toleratedWithdrawal`). It then says so on stderr and in its last
+//    line: the check was skipped, no company was deleted, and the absent
+//    companies stay in the full dataset. Anything else stops it as before.
 // 4. Only with `--documents <file>`: `pnpm ingest --documents <file>`, the
 //    document pass for that list (about 21 s per document), and derive again,
 //    by run-ingest. Without a list no document is fetched or read.
@@ -45,7 +58,7 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import postgres from 'postgres';
-import { main as ingestMain, setting } from './run-ingest.ts';
+import { type IngestOutcome, runIngest, setting } from './run-ingest.ts';
 import { exportSeed, foreignFullDirRefusal } from './seed-export.ts';
 import { FULL_SEED_DIR, defaultSeedPaths, prepareSeed } from './seed-format.ts';
 import { loadSeed } from './seed-load.ts';
@@ -69,6 +82,50 @@ export function seedFullArgs(argv: readonly string[]): SeedFullArgs | { readonly
   return { ...(documents === undefined ? {} : { documents }), out: out ?? FULL_SEED_DIR };
 }
 
+/** One run.step1 row as seed:full reads it after a failed plain ingest; `failures` is the jsonb as read. */
+export type Step1Record = {
+  readonly id: string;
+  readonly mode: string;
+  readonly ended: boolean;
+  readonly error: string | null;
+  readonly failures: unknown;
+};
+
+/** The one step-1 failure seed:full goes on after (Meinich, 2026-12-10), as run.py writes its reason. */
+export const TOLERATED_REASON = 'bulk_absent_share_exceeded: ';
+
+/**
+ * Whether a failed plain ingest is the one tolerated case: derive ran and exited 0, step 1 exited 1, exactly one
+ * run.step1 record was started since seed:full began, a plain run that ended without an exception, whose failures
+ * are exactly one, the withdrawal check's `bulk_absent_share_exceeded` with no orgnr. Then `tolerated` is the
+ * reason's text after its code (the counts and the share); otherwise `stop` says which condition failed. A failure's
+ * reason is never printed whole, only its stage and code, since another reason can name an orgnr.
+ */
+export function toleratedWithdrawal(
+  outcome: IngestOutcome,
+  records: readonly Step1Record[],
+): { readonly tolerated: string; readonly id: string } | { readonly stop: string } {
+  if (outcome.step1 === null) return { stop: 'step 1 did not run' };
+  if (outcome.derived !== 0) return { stop: `pnpm derive ${outcome.derived === null ? 'did not run' : `failed (exit ${outcome.derived})`}` };
+  if (outcome.step1 !== 1) return { stop: `step 1 exited ${outcome.step1}` };
+  if (records.length !== 1) return { stop: `${records.length} run.step1 records were started by this run, not one` };
+  const [record] = records as readonly [Step1Record];
+  if (record.mode !== 'plain') return { stop: `run.step1 id ${record.id} is a ${record.mode} run, not plain` };
+  if (!record.ended) return { stop: `run.step1 id ${record.id} has not ended` };
+  if (record.error !== null) return { stop: `run.step1 id ${record.id} ended in an exception` };
+  const failures = record.failures;
+  if (!Array.isArray(failures)) return { stop: `run.step1 id ${record.id}: its failures are unreadable` };
+  if (failures.length !== 1) return { stop: `run.step1 id ${record.id} holds ${failures.length} failures, not one` };
+  const failure: unknown = failures[0];
+  if (typeof failure !== 'object' || failure === null) return { stop: `run.step1 id ${record.id}: its failure is unreadable` };
+  const { orgnr, stage, reason } = failure as { orgnr?: unknown; stage?: unknown; reason?: unknown };
+  const code = typeof reason === 'string' ? reason.split(':')[0] : 'unreadable';
+  if (stage !== 'withdrawal' || orgnr !== null || typeof reason !== 'string' || !reason.startsWith(TOLERATED_REASON)) {
+    return { stop: `run.step1 id ${record.id}: its one failure is stage ${String(stage)}, ${code}, not the withdrawal check's bulk_absent_share_exceeded` };
+  }
+  return { tolerated: reason.slice(TOLERATED_REASON.length), id: record.id };
+}
+
 /** What seed:full runs, passed in so a test can replace each step. Each exit code is 0 on success. */
 export type SeedFullSteps = {
   /** Whether git ignores `dir` (git check-ignore). */
@@ -77,8 +134,12 @@ export type SeedFullSteps = {
   readonly explanationRows: () => Promise<number>;
   readonly dumpExplanations: () => number;
   readonly seed: () => number;
-  /** scripts/run-ingest.ts's main: step 1 in Docker, then derive. */
-  readonly ingest: (argv: readonly string[]) => number;
+  /** scripts/run-ingest.ts's runIngest: step 1 in Docker, then derive, with both codes. */
+  readonly ingest: (argv: readonly string[]) => IngestOutcome;
+  /** The newest run.step1 id, or null for an empty table; read as `ingest`, read-only, before anything runs. */
+  readonly step1Baseline: () => Promise<string | null>;
+  /** Every run.step1 record with an id above `baseline`, oldest first; read as `ingest`, read-only. */
+  readonly step1RunsSince: (baseline: string | null) => Promise<readonly Step1Record[]>;
   readonly exportFull: (dir: string) => Promise<void>;
   readonly loadFull: (dir: string) => Promise<void>;
   readonly say: (line: string) => void;
@@ -126,6 +187,15 @@ export async function seedFull(root: string, argv: readonly string[], steps: See
   }
   const out = path.resolve(root, args.out);
 
+  // The run.step1 records this run will start lie above this id (step 3's tolerated failure).
+  let baseline: string | null;
+  try {
+    baseline = await steps.step1Baseline();
+  } catch (error) {
+    steps.say(`seed:full: refused, nothing run: run.step1 could not be read as ingest (${messageOf(error)})`);
+    return 1;
+  }
+
   // 1. pnpm seed empties register.explanation: dump it first, and stop if the dump refuses.
   const rows = await steps.explanationRows();
   if (rows > 0) {
@@ -143,14 +213,28 @@ export async function seedFull(root: string, argv: readonly string[], steps: See
     return seeded;
   }
   // 3. Step 1 for the covered industries, then derive (run-ingest runs it).
+  // One failure is tolerated, the withdrawal check's bulk_absent_share_exceeded, and said; anything else stops.
   const ingested = steps.ingest([]);
-  if (ingested !== 0) {
-    steps.say(`seed:full: pnpm ingest failed (exit ${ingested}); ${AFTER_SEED}`);
-    return ingested;
+  let skipped: string | null = null;
+  if (ingested.exit !== 0) {
+    let verdict: ReturnType<typeof toleratedWithdrawal>;
+    try {
+      verdict = toleratedWithdrawal(ingested, await steps.step1RunsSince(baseline));
+    } catch (error) {
+      verdict = { stop: `run.step1 could not be read (${messageOf(error)})` };
+    }
+    if ('stop' in verdict) {
+      steps.say(`seed:full: pnpm ingest failed (exit ${ingested.exit}); not the one tolerated failure: ${verdict.stop}; ${AFTER_SEED}`);
+      return ingested.exit;
+    }
+    skipped =
+      `the plain ingest's withdrawal check was skipped (run.step1 id ${verdict.id}: ${verdict.tolerated}); ` +
+      'no company was deleted, so the companies absent from the bulk file stay in the full dataset';
+    steps.say(`seed:full: pnpm ingest exited ${ingested.exit} with one failure, tolerated: ${skipped}; continuing`);
   }
   // 4. Documents only for a list the user gives.
   if (args.documents !== undefined) {
-    const read = steps.ingest(['--documents', args.documents]);
+    const read = steps.ingest(['--documents', args.documents]).exit;
     if (read !== 0) {
       steps.say(`seed:full: pnpm ingest --documents failed (exit ${read}); ${AFTER_SEED}`);
       return read;
@@ -170,7 +254,8 @@ export async function seedFull(root: string, argv: readonly string[], steps: See
     return 1;
   }
   steps.say(
-    `seed:full: loaded the full dataset from ${args.out}; no explanation is loaded, and new classifications need pnpm classify, run separately with a key`,
+    `seed:full: loaded the full dataset from ${args.out}; no explanation is loaded, and new classifications need pnpm classify, run separately with a key` +
+      (skipped === null ? '' : `; ${skipped}`),
   );
   return 0;
 }
@@ -193,6 +278,42 @@ function databaseUrl(root: string, name: string): string {
   return url;
 }
 
+/** The newest run.step1 id as text (bigint), or null for an empty table. */
+export async function readStep1Baseline(sql: postgres.Sql | postgres.TransactionSql): Promise<string | null> {
+  const [row] = await sql<{ id: string | null }[]>`select max(id)::text as id from run.step1`;
+  return row?.id ?? null;
+}
+
+/** Every run.step1 record with an id above `baseline` (all of them for null), oldest first. */
+export async function readStep1RunsSince(
+  sql: postgres.Sql | postgres.TransactionSql,
+  baseline: string | null,
+): Promise<readonly Step1Record[]> {
+  return sql<Step1Record[]>`
+    select id::text as id, mode, ended_at is not null as ended, error, failures
+    from run.step1
+    where id > ${baseline ?? '0'}::bigint
+    order by id
+  `;
+}
+
+/**
+ * run.step1 as `ingest`, read-only, as scripts/compare-seed-documents.ts reads it: `reader` has no access to schema
+ * `run`, and seed:full only reads it.
+ */
+export async function withStep1Reader<T>(root: string, read: (sql: postgres.Sql) => Promise<T>): Promise<T> {
+  const sql = postgres(databaseUrl(root, 'INGEST_DATABASE_URL'), {
+    max: 1,
+    onnotice: () => {},
+    connection: { default_transaction_read_only: true },
+  });
+  try {
+    return await read(sql);
+  } finally {
+    await sql.end();
+  }
+}
+
 export function realSteps(root: string): SeedFullSteps {
   return {
     isIgnored: (dir) => spawnSync('git', ['check-ignore', '-q', dir], { cwd: root }).status === 0,
@@ -207,7 +328,9 @@ export function realSteps(root: string): SeedFullSteps {
     },
     dumpExplanations: () => runScript(root, path.join('scripts', 'dump-explanations.ts')),
     seed: () => runScript(root, path.join('scripts', 'seed-load.ts')),
-    ingest: (argv) => ingestMain(root, argv),
+    ingest: (argv) => runIngest(root, argv),
+    step1Baseline: () => withStep1Reader(root, readStep1Baseline),
+    step1RunsSince: (baseline) => withStep1Reader(root, (sql) => readStep1RunsSince(sql, baseline)),
     exportFull: async (dir) => {
       const sql = postgres(databaseUrl(root, 'READER_DATABASE_URL'), { max: 1, onnotice: () => {} });
       try {

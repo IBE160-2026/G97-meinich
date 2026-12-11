@@ -208,23 +208,35 @@ export function combinedExit(step1: number, derived: number): number {
   return step1 !== 0 ? step1 : derived;
 }
 
+/**
+ * What one runner call ended with: its exit code, and step 1's and derive's own codes, null for a step that did
+ * not run. `pnpm seed:full` (Story 5.7) reads them apart, because the runner's code hides a derive failure behind
+ * step 1's.
+ */
+export type IngestOutcome = { readonly exit: number; readonly step1: number | null; readonly derived: number | null };
+
 export function main(root: string, argv: readonly string[] = []): number {
+  return runIngest(root, argv).exit;
+}
+
+export function runIngest(root: string, argv: readonly string[] = []): IngestOutcome {
+  const before = (exit: number): IngestOutcome => ({ exit, step1: null, derived: null });
   const checked = stepArgs(argv);
   if ('error' in checked) {
     process.stderr.write(`ingest: ${checked.error}\n`);
-    return 2;
+    return before(2);
   }
   let commit: string | undefined;
   if (checked.documentsFile !== undefined) {
     const file = path.resolve(root, checked.documentsFile);
     if (!existsSync(file) || !statSync(file).isFile()) {
       process.stderr.write(`ingest: ${checked.args[0]}: ${checked.documentsFile} is not a file\n`);
-      return 2;
+      return before(2);
     }
     const version = readerCommit(root);
     if ('error' in version) {
       process.stderr.write(`ingest: ${checked.args[0]} refused: ${version.error}\n`);
-      return 2;
+      return before(2);
     }
     commit = version.commit;
     // A bind mount of a missing directory fails (or Docker creates it as
@@ -234,15 +246,15 @@ export function main(root: string, argv: readonly string[] = []): number {
   const url = setting(root, 'INGEST_DATABASE_URL');
   if (url === undefined) {
     process.stderr.write('ingest: INGEST_DATABASE_URL is not set; run `pnpm db:start` and `pnpm db:roles`.\n');
-    return 1;
+    return before(1);
   }
   if (new URL(url).password === '') {
     process.stderr.write('ingest: INGEST_DATABASE_URL has no password; run `pnpm db:roles`.\n');
-    return 1;
+    return before(1);
   }
 
   const built = docker(['build', '--tag', IMAGE, path.join(root, 'ingest')]);
-  if (built !== 0) return built;
+  if (built !== 0) return before(built);
 
   const baseUrl = setting(root, 'BRREG_API_BASE_URL');
   const env: NodeJS.ProcessEnv = { ...process.env, INGEST_DATABASE_URL: containerDatabaseUrl(url) };
@@ -252,14 +264,14 @@ export function main(root: string, argv: readonly string[] = []): number {
     env[OCR_CACHE_ENV] = CONTAINER_OCR_CACHE;
   }
   const step1 = docker(dockerRunArgs(root, baseUrl !== undefined, argv), env);
-  if (checked.args[0] === COMPANIES_ONLY) return step1;
+  if (checked.args[0] === COMPANIES_ONLY) return { exit: step1, step1, derived: null };
   const derived = derive(root);
   if (derived !== 0) {
     process.stderr.write(
       `ingest: pnpm derive failed (exit ${derived}) after step 1 (exit ${step1}); the fingerprints from before this run stand. Run \`pnpm derive\` again.\n`,
     );
   }
-  return combinedExit(step1, derived);
+  return { exit: combinedExit(step1, derived), step1, derived };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

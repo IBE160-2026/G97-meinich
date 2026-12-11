@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { type SeedFullSteps, seedFull, seedFullArgs } from '../scripts/seed-full.ts';
+import type { IngestOutcome } from '../scripts/run-ingest.ts';
+import { type SeedFullSteps, type Step1Record, seedFull, seedFullArgs, toleratedWithdrawal } from '../scripts/seed-full.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
 const scratch = mkdtempSync(path.join(tmpdir(), 'peerless-seed-full-unit-'));
@@ -19,16 +20,34 @@ const localScratch = mkdtempSync(path.join(root, '.local', 'test-seed-full-unit-
 afterAll(() => rmSync(localScratch, { recursive: true, force: true }));
 const outArg = (dir: string): string => path.relative(root, dir);
 
+/** run.step1 id 33 of the Codespace run (2026-12-10): the plain run's one failure, the tolerated one. */
+const ABSENT_REASON =
+  'bulk_absent_share_exceeded: 185 of 17883 stored companies absent from the bulk file (1.03 %, limit 1.00 %); no unit asked about, nothing deleted';
+const withdrawalFailure = (reason: string = ABSENT_REASON) => ({ orgnr: null, stage: 'withdrawal', reason });
+const record = (fields: Partial<Step1Record> = {}): Step1Record => ({
+  id: '33',
+  mode: 'plain',
+  ended: true,
+  error: null,
+  failures: [withdrawalFailure()],
+  ...fields,
+});
+/** The plain run as the Codespace ended it: step 1 exited 1 on the withdrawal check, derive 0. */
+const WITHDRAWAL_EXIT: IngestOutcome = { exit: 1, step1: 1, derived: 0 };
+
 /**
  * Fake steps that record what ran, in order; each may be given its exit code, ingest's per call by its first
- * argument ('' for the plain run, '--documents' for the documents pass), and the export and load may reject.
+ * argument ('' for the plain run, '--documents' for the documents pass) as an exit code or a whole outcome, the
+ * run.step1 records the run reads after a failed plain ingest (or a rejection), and the export and load may reject.
  */
 function fakes(
   options: {
     rows?: number;
     dump?: number;
     seed?: number;
-    ingest?: Readonly<Record<string, number>>;
+    ingest?: Readonly<Record<string, number | IngestOutcome>>;
+    records?: readonly Step1Record[] | Error;
+    baselineFails?: boolean;
     ignored?: boolean;
     exportFails?: boolean;
     loadFails?: boolean;
@@ -52,7 +71,14 @@ function fakes(
     },
     ingest: (argv) => {
       calls.push(['ingest', ...argv.map((arg) => (arg === LIST ? '<list>' : arg))].join(' '));
-      return options.ingest?.[argv[0] ?? ''] ?? 0;
+      const given = options.ingest?.[argv[0] ?? ''] ?? 0;
+      return typeof given === 'number' ? { exit: given, step1: given, derived: 0 } : given;
+    },
+    step1Baseline: () => (options.baselineFails === true ? Promise.reject(new Error('no ingest role')) : Promise.resolve('32')),
+    step1RunsSince: (baseline) => {
+      calls.push(`read run.step1 since ${baseline ?? 'none'}`);
+      const records = options.records ?? [];
+      return records instanceof Error ? Promise.reject(records) : Promise.resolve(records);
     },
     exportFull: (dir) => {
       calls.push(`export ${path.relative(root, dir).replaceAll('\\', '/')}`);
@@ -106,8 +132,91 @@ describe('pnpm seed:full', () => {
   it('stops before the export when ingest fails, and says the demo seed is what is loaded', async () => {
     const { steps, calls, said } = fakes({ ingest: { '': 1 } });
     expect(await seedFull(root, ['--documents', LIST], steps)).toBe(1);
-    expect(calls).toEqual(['count explanations', 'seed', 'ingest']);
+    expect(calls).toEqual(['count explanations', 'seed', 'ingest', 'read run.step1 since 32']);
     expect(said.join('\n')).toContain(DEMO_LEFT);
+  });
+
+  // Meinich, 2026-12-10: the withdrawal check's bulk_absent_share_exceeded, and nothing else, is tolerated.
+  describe('the one tolerated step-1 failure', () => {
+    it('goes on after only bulk_absent_share_exceeded, and says so on stderr and in its last line', async () => {
+      const { steps, calls, said } = fakes({ ingest: { '': WITHDRAWAL_EXIT }, records: [record()] });
+      expect(await seedFull(root, ['--documents', LIST], steps)).toBe(0);
+      expect(calls).toEqual([
+        'count explanations',
+        'seed',
+        'ingest',
+        'read run.step1 since 32',
+        'ingest --documents <list>',
+        'export .local/seed-full',
+        'load .local/seed-full',
+      ]);
+      const skipped =
+        "the plain ingest's withdrawal check was skipped (run.step1 id 33: 185 of 17883 stored companies absent from the bulk file (1.03 %, limit 1.00 %); no unit asked about, nothing deleted); no company was deleted, so the companies absent from the bulk file stay in the full dataset";
+      expect(said).toHaveLength(2);
+      expect(said[0]).toBe(`seed:full: pnpm ingest exited 1 with one failure, tolerated: ${skipped}; continuing`);
+      expect(said[1]).toContain('seed:full: loaded the full dataset');
+      expect(said[1]).toContain(`; ${skipped}`);
+    });
+
+    const stops: readonly (readonly [string, IngestOutcome, readonly Step1Record[] | Error, string])[] = [
+      [
+        'another withdrawal failure',
+        WITHDRAWAL_EXIT,
+        [record({ failures: [withdrawalFailure('unit 410 lookup failed')] })],
+        'its one failure is stage withdrawal, unit 410 lookup failed, not',
+      ],
+      [
+        'a withdrawal failure naming an orgnr',
+        WITHDRAWAL_EXIT,
+        [record({ failures: [{ ...withdrawalFailure(), orgnr: '123456785' }] })],
+        'its one failure is stage withdrawal, bulk_absent_share_exceeded, not',
+      ],
+      [
+        'the tolerated reason under another stage',
+        WITHDRAWAL_EXIT,
+        [record({ failures: [{ ...withdrawalFailure(), stage: 'documents' }] })],
+        'its one failure is stage documents, bulk_absent_share_exceeded, not',
+      ],
+      [
+        'two failures',
+        WITHDRAWAL_EXIT,
+        [record({ failures: [withdrawalFailure(), { orgnr: '123456785', stage: 'filing', reason: 'http 500' }] })],
+        'holds 2 failures, not one',
+      ],
+      ['an exception record', WITHDRAWAL_EXIT, [record({ error: 'RuntimeError: boom' })], 'ended in an exception'],
+      ['a record not ended', WITHDRAWAL_EXIT, [record({ ended: false })], 'has not ended'],
+      ['a record of another mode', WITHDRAWAL_EXIT, [record({ mode: 'documents' })], 'is a documents run, not plain'],
+      ['no record of this run (only another run’s, at or below the baseline)', WITHDRAWAL_EXIT, [], '0 run.step1 records were started by this run'],
+      ['a second record since this run began', WITHDRAWAL_EXIT, [record(), record({ id: '34' })], '2 run.step1 records were started by this run'],
+      ['unreadable failures', WITHDRAWAL_EXIT, [record({ failures: 'not an array' })], 'its failures are unreadable'],
+      ['an unreadable failure entry', WITHDRAWAL_EXIT, [record({ failures: [null] })], 'its failure is unreadable'],
+      ['an unreadable run.step1', WITHDRAWAL_EXIT, new Error('permission denied for schema run'), 'run.step1 could not be read (permission denied for schema run)'],
+      ['a derive failure behind step 1’s code', { exit: 1, step1: 1, derived: 1 }, [record()], 'pnpm derive failed (exit 1)'],
+      ['step 1 not run (the image did not build)', { exit: 1, step1: null, derived: null }, [record()], 'step 1 did not run'],
+      ['another step-1 exit code', { exit: 2, step1: 2, derived: 0 }, [record()], 'step 1 exited 2'],
+    ];
+
+    it.each(stops)('stops after %s, before the documents pass, and says why', async (_label, outcome, records, why) => {
+      const { steps, calls, said } = fakes({ ingest: { '': outcome }, records });
+      expect(await seedFull(root, ['--documents', LIST], steps)).toBe(outcome.exit);
+      expect(calls).toEqual(['count explanations', 'seed', 'ingest', 'read run.step1 since 32']);
+      expect(said).toHaveLength(1);
+      expect(said[0]).toContain(`pnpm ingest failed (exit ${outcome.exit}); not the one tolerated failure: `);
+      expect(said[0]).toContain(why);
+      expect(said[0]).toContain(DEMO_LEFT);
+    });
+
+    it('never prints a failure reason whole, only its stage and code', () => {
+      const verdict = toleratedWithdrawal(WITHDRAWAL_EXIT, [record({ failures: [{ orgnr: '123456785', stage: 'filing', reason: 'x: 123456785 was gone' }] })]);
+      expect(verdict).toEqual({ stop: 'run.step1 id 33: its one failure is stage filing, x, not the withdrawal check\'s bulk_absent_share_exceeded' });
+    });
+
+    it('refuses before anything runs when run.step1 cannot be read', async () => {
+      const { steps, calls, said } = fakes({ baselineFails: true });
+      expect(await seedFull(root, [], steps)).toBe(1);
+      expect(calls).toEqual([]);
+      expect(said.join('\n')).toContain('refused, nothing run: run.step1 could not be read as ingest (no ingest role)');
+    });
   });
 
   it('stops before ingest when pnpm seed fails, and returns its exit code', async () => {

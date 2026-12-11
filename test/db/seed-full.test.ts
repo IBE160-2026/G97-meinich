@@ -11,6 +11,7 @@ import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { exportSeed } from '../../scripts/seed-export.ts';
 import { MANIFEST_FILE, SEED_DIR, SeedRefusal, defaultSeedPaths, prepareSeed, stableJson } from '../../scripts/seed-format.ts';
+import { readStep1Baseline, readStep1RunsSince, realSteps, withStep1Reader } from '../../scripts/seed-full.ts';
 import { loadSeed } from '../../scripts/seed-load.ts';
 import { loadExplanation } from '../../src/server/analysis.ts';
 import { root, setting, supabaseDbUrl } from './db-env.ts';
@@ -156,5 +157,50 @@ describe('a full export', () => {
       ),
     ).rejects.toThrow(/written only under .*\.local/);
     expect(existsSync(path.join(scratch, 'outside'))).toBe(false);
+  });
+});
+
+// Story 5.7, Meinich 2026-12-10: after a failed plain ingest seed:full reads the run.step1 records its run started,
+// as ingest, read-only. Here a record like the Codespace's run 33 is inserted as ingest (its own connection; the owner may not switch to it) in a rolled-back transaction
+// and read back through the same queries, so the types the guard relies on (id as text, ended as a boolean, the
+// failures as parsed jsonb) are the database's, not a fake's.
+describe("seed:full's read of run.step1", () => {
+  it('reads the records above the baseline with the types toleratedWithdrawal reads', async () => {
+    const ingestUrl = setting('INGEST_DATABASE_URL');
+    if (ingestUrl === undefined) throw new Error('INGEST_DATABASE_URL must be set; run `pnpm db:roles`');
+    const ingest = postgres(ingestUrl, { max: 1, onnotice: () => {} });
+    try {
+      await rolledBack(ingest, async (tx) => {
+        const baseline = await readStep1Baseline(tx);
+        const reason =
+          'bulk_absent_share_exceeded: 185 of 17883 stored companies absent from the bulk file (1.03 %, limit 1.00 %); no unit asked about, nothing deleted';
+        const failures = [{ orgnr: null, stage: 'withdrawal', reason }];
+        const [inserted] = await tx<{ id: string }[]>`
+          insert into run.step1 (mode, started_at, ended_at, failures)
+          values ('plain', now(), now(), ${tx.json(failures)})
+          returning id::text as id
+        `;
+        const records = await readStep1RunsSince(tx, baseline);
+        expect(records).toEqual([{ id: inserted?.id, mode: 'plain', ended: true, error: null, failures }]);
+        expect(await readStep1Baseline(tx)).toBe(inserted?.id);
+        expect(await readStep1RunsSince(tx, inserted?.id ?? null)).toEqual([]);
+      });
+    } finally {
+      await ingest.end();
+    }
+  });
+
+  it('the real step reads run.step1 as ingest through INGEST_DATABASE_URL, read-only', async () => {
+    const session = await withStep1Reader(root, async (sql) => {
+      const [row] = await sql<{ user: string; readOnly: string }[]>`
+        select current_user as user, current_setting('default_transaction_read_only') as "readOnly"
+      `;
+      return row;
+    });
+    expect(session).toEqual({ user: 'ingest', readOnly: 'on' });
+    const steps = realSteps(root);
+    const baseline = await steps.step1Baseline();
+    expect(baseline === null || /^\d+$/.test(baseline)).toBe(true);
+    expect(await steps.step1RunsSince(baseline)).toEqual([]);
   });
 });

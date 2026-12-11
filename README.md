@@ -47,7 +47,7 @@ Run the production build with `pnpm start`, as above, not `next dev`: the rate l
 
 ### Full verification (optional)
 
-This section is optional: running or assessing Peerless needs only the commands above. The full verification took about 25 minutes on the development machine up to its last e2e project (2026-12-11), longer on a first run, which installs Playwright's Chromium and builds the step-1 image.
+This section is optional: running or assessing Peerless needs only the commands above. The full verification took about 25 minutes on the development machine: 23 min 48 s from `pnpm check:pins` through the `db-down` project on 2026-12-11 (07:17:20–07:41:08 UTC), and 1.4 min for the `synthetic` project, run separately after it on the same commit. A first run takes longer: it installs Playwright's Chromium, builds the step-1 image and builds the app without a cache.
 
 The checks, in the order of AGENTS.md's "Full verification", one command per line (each step stops the run if it fails, so run the next only when the last succeeded; Windows PowerShell 5.1 has no `&&`):
 

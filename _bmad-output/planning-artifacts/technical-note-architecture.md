@@ -327,7 +327,7 @@ flowchart LR
 - **Database:** Supabase CLI 2.120, pinned exactly. Local Postgres 17 with `pg_trgm` and `unaccent` for name search.
 - **Reader connection:** postgres.js 3.4.9, no ORM, in a `server-only` module. It returns `int8` and `numeric` as strings, never passed through `Number()`.
 - **Decimal library:** decimal.js 10.6.0, pinned exactly (AD-8).
-- **Step 1:** Python 3.14 (`.python-version`) with `uv` from a pinned image tag and a committed `uv.lock`. Tesseract 5.5 with `nor` from `tessdata_best`, pinned by commit, in Docker; PDF pages rendered with PyMuPDF, pinned exactly (Story 2.1a).
+- **Step 1:** Python 3.14 (`.python-version`) with `uv` from an image pinned by digest and a committed `uv.lock`. Tesseract 5.5 with `nor` from `tessdata_best`, pinned by commit, in Docker, on a base image pinned by digest, with every Debian package from one snapshot.debian.org timestamp (Story 5.9); PDF pages rendered with PyMuPDF, pinned exactly (Story 2.1a).
 
 **Deferred, with the reason it can wait.**
 

@@ -133,6 +133,11 @@ context:
   - I/O row 4 names `test/components/peer-list.test.ts`. The test is `test/analysis/peer-list.test.ts`, with `test/analysis/show-all-toggle.test.ts` beside it.
   - The Code Map puts `peerGroupsAt` in `src/analysis/shown-group.ts`. It lives in `src/analysis/peer-groups.ts`, because `DEFAULT_BAND` comes from `explanation-payload.ts`, which imports `shown-group.ts`, and putting it there would make an import cycle.
   - The frozen row is left as written. This entry is the correction. Nothing in the intent changes.
+- **2026-12-11, after the merge of PR #114, Meinich decided (issue #115).** Decision 1's sentence is changed. The text the user sees no longer names the model, but it still says that a language model filled in the revenue models. `about.measure.peers.labeller` now reads, word for word:
+  > «Et utvalg av parene er merket av én person, bare ut fra selskapenes beskrivelse og nettside. For resten av parene følger merkingen av hvert selskaps viktigste inntektsmodell, som en språkmodell fylte ut og den samme personen gikk gjennom og godtok. For disse parene er klassifiseringen altså målt mot en annen språkmodells vurdering. Ingen annen person har merket settet, så merkingen er ikke kontrollert mot en annen persons vurdering.»
+  - Why: the About page is for users, and the model's name adds nothing for them there. The fact that a language model did the labelling, and that those pairs are measured against another model's judgement, still stands on the page.
+  - The PRD (`prd.md:440`, `:1238`), `epics.md`, the technical note, `analysis/labelled-set/README.md` and the measurement report keep naming ChatGPT. They document the measurement, and they are unchanged. Decision 1's own text is left as written. This entry records the change.
+  - `test/about/about-page.test.ts` holds the new sentence character for character. The phrase-test guard's five expected hits for the sentence (`test/explanation/phrase-test.test.ts`) are unchanged and pass as they stand.
 
 ## Implementation Notes
 

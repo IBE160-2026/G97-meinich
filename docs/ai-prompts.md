@@ -8439,6 +8439,133 @@ v1 runs from a fresh clone. In a GitHub Codespace, the README's main path took a
 - The Codespace on `d74408d` and `289c5e2`: sections 0–2 green (unit tests 2 915, `test:db` 297, chromium 234, db-down 12, synthetic 44), `pnpm audit` with 2 moderate and none in `next`, and `seed:full` exit 0 in 9 787 s. The logs are kept locally in `.local/codespace-5-7/fc-logs.tgz`.
 - The review session's review, with one nit deferred to #111: https://github.com/IBE160-2026/G97-meinich/pull/112#pullrequestreview-6298599054. Meinich did not add a GitHub review of his own.
 
+## Epic 5 retrospective (commits on `main`)
+
+Every `Fra meg:` prompt below was drafted by the review session and pasted by the human, who made the decisions in them through questions the review session asked him. The BMAD session started a new transcript with `/clear` before the first prompt. The retrospective is documentation and went straight to `main`. The BMAD session committed it on a detached `origin/main`, so the local log commits stayed out, and the review session pushed it.
+
+The retrospective lists twelve errors in the review session's prompts during Epic 5 (its table «Review-session prompt errors»). Its action 7 asks the review session to credit two of them here, which the retrospective found credited to no one:
+
+- **Error 1 (issue #100, 2026-12-01 19:50):** the review session claimed that the BMAD session's starting prompt had been pasted twice. The message the BMAD session had answered was a `/loop` reminder from the Epic 4 retrospective, and the review on PR #101 repeats the wrong claim. The review session found the error itself while it wrote the #100 section of this file from the transcript (the `scheduled_task_fire` entry); the section names the error, but not who found it.
+- **Error 11 (Story 5.7, 2026-12-10 18:21):** the review session drafted a prompt for the BMAD session on the README's install commands. Meinich pasted it back into the review session, which made the change itself (`dcacbf2`, `d74408d`) instead of handing it back. The missing commands were the BMAD session's finding (spec-5-7, triage row 37). The review session noticed the paste itself and told Meinich not to send the prompt on, but the change should have gone back to the BMAD session.
+
+### Prompts to the BMAD session
+
+**2026-12-11 13:32**: `/clear`, then the prompt that opened the retrospective.
+```
+Fra meg:
+
+/bmad-retrospective Epic 5: «Prove it and make it runnable — measurement, demo seed and About page» (epics.md, linje 2536–2931; FR-liste på epics.md:422). Retroen er dokumentasjon og går rett på main, uten branch. Lokal main har 21 Logg:-commits som aldri skal pushes (git rev-list --count origin/main..main). Commit derfor på origin/main (1746364): git fetch; git switch --detach origin/main. Ikke push. Review-sesjonen pusher med git push origin <sha>:main etter Meinichs ja, og etterpå git switch main og git rebase origin/main.
+
+Tallene og påstandene under har review-sesjonen lest fra kildene som står ved hvert punkt. Sjekk dem selv, og si fra hvis noe ikke stemmer.
+
+Grunnlag:
+- Storyene og PR-ene (gh pr list --state merged):
+  - 5.1: PR #55, 2026-11-13.
+  - 5.2: #65, 11-15.
+  - 5.4: #87, 11-26.
+  - 5.5a: #103, 12-02.
+  - 5.5b: #106, 12-04.
+  - 5.8: #107, 12-05.
+  - 5.6: #109, 12-08.
+  - 5.7: #112, 12-11.
+  - 5.3 er kuttet (Meinich, 2026-12-08). I sprint-status.yaml står den som backlog med kommentaren «cut».
+  - Tre PR-er i samme periode hører ikke til noen Epic 5-story: #85 (issue #71), #90 (Epic 3 retro, handling 8, issue #89) og #101 (issue #100, Epic 4 retro, handling 4). Ta dem med der de besvarer et handlingspunkt.
+  - epic-5 står som in-progress og epic-5-retrospective som optional.
+- Hver story har en spec under _bmad-output/implementation-artifacts/, en sesjonsfil i docs/ai-sessions/ og en seksjon i docs/ai-prompts.md. Review-sesjonens reviewer ligger på PR-ene, og triagen står i specens Review Triage Log.
+- Forrige retro er epic-4-retro-2026-12-01.md, med handlingspunktene 1–11 i tabellen «Action items». sprint-status.yaml:261 peker dit med status open. For hvert punkt: ble det fulgt i Epic 5? Svar med bevis (commit, fil, PR), ikke inntrykk. Punkt 7 (payload etter gzip), 8 (videresendte tall sjekkes mot primærkilden), 10 (triage-commit før merge) og 11 (chromium-oppdeling) står åpne.
+
+Retroen skal dekke:
+
+1. PRD-drift (AGENTS.md):
+   - Gå FR for FR gjennom FR-ene på epics.md:422 mot koden på origin/main: FR-3, 10, 11, 13–17, 27, 30, 54, 61, 62, 64, 65, 68, 70, 72 og 73.
+   - Sjekk også suksessmålene Epic 5 skulle levere (SM-1, SM-2, SM-4, SM-7, SM-9) mot de committede rapportene i analysis/output/ og PRD §10.
+   - Rett avvik i PRD-en med en (change)-linje i .memlog.md. Rett også det tekniske notatet og epics.md, i samme commit som retroen.
+2. Utsatt arbeid:
+   - Tell de åpne oppføringene i deferred-work.md etter eier, særlig de som peker på Epic 6, #111 eller en story som ikke finnes.
+   - Si hvilke som er v1-arbeid og ikke har noen story, og foreslå eier etter AGENTS.md-regelen (story i epics.md eller et åpent spørsmål i PRD-en).
+3. Modellkall og kostnad:
+   - Review-sesjonen har lest run.step2 (mode explain, started_at >= 2026-12-01, counts->>'plan' = 'false'). Det gir 13 kjøringer, id 766, 768, 770, 875, 877, 880, 886, 887, 891, 892, 896, 897 og 901, med 55 817 211 tokens inn og 2 992 868 ut. Ingen classify-kjøringer siden 2026-11-14.
+   - Sjekk dette selv. Regn ut prisen med satsene koden bruker (scripts/explain/plan.ts), og si hvilken story hver kjøring hørte til.
+   - Bare totaler.
+4. Prosess:
+   - Hvor mange vern besto testen med vernet fjernet, per story? Hent det fra Implementation Notes.
+   - Hvilke funn kom fra review-sesjonen, hvilke fra BMAD-sesjonen, og hvilke fra en subagent?
+   - Hvor tok review-sesjonens prompter feil? Minst disse:
+     - 5.6, 21:34: chromium ble bedt kjørt uten pnpm seed først.
+     - 5.7, 2026-12-11 11:51: feil dato på synthetic og steg 7, funnet av deg.
+     - 5.7: ventesløyfen fulgte feil prosess ved restore:documents.
+     - 5.7, 2026-12-10 18:21: prompten om installasjonskommandoene ble limt tilbake i review-sesjonen, som gjorde endringen selv.
+     Let også i ai-prompts-seksjonene etter «an error of the review session's». Krediter hvert funn riktig.
+   - Hvor slettet eller endret noen rader uten å spørre (Epic 4 retro, handling 5)?
+   - Maskinen: hvor ofte stoppet en e2e-kjøring på minne, og hva ble gjort?
+5. Review-regelen. AGENTS.md sier at «the human's review is a GitHub review with line comments». Review-sesjonen poster med gh, som er logget inn som Meinich, så hver review på Epic 5-PR-ene står som CMEINICH. PR #112 har bare review-sesjonens review (gh api repos/IBE160-2026/G97-meinich/pulls/112/reviews). Sjekk de andre Epic 5-PR-ene på samme måte: hvilke har en review som Meinich skrev selv, og hvordan ser man forskjellen? Foreslå hvordan regelen skal stå i AGENTS.md (for eksempel en merking i review-teksten, eller at Meinich alltid legger til sin egen), men ikke endre den uten mitt ja.
+6. Handlingspunkter:
+   - Hvert punkt har eier, en sjekk som viser at det er gjort, og hvilken story eller epic det gjelder (Epic 6, #111).
+   - Før dem inn i action_items i sprint-status.yaml slik Epic 4-retroen gjorde: én oppføring som peker på tabellen.
+   - Sett epic-4-retro-action-items-table til done med en merknad om hva som står åpent og videreføres.
+   - Sett epic-5 og epic-5-retrospective til done.
+7. Akseptvurdering: foreslå accepted, accepted-with-open-items eller ikke, med kriteriene lest fra storyenes AC-er i epics.md.
+
+Regler:
+- Ingen modellkall. API-nøkkelen ligger bare i .env og skal aldri skrives ut, committes eller logges.
+- Ingen rader endres eller slettes. Ikke kjør pnpm seed, restore:*, seed:full eller ingest. Retroen leser bare fra databasen.
+- Blinding: ingen tekst, klassifisering eller orgnr for de 845 selskapene i analysis/labelled-set/document-run.json. Bare totaler.
+- Hver påstand i retroen navngir fila, spørringen, PR-en eller committen den bygger på (Epic 3 retro, handling 7).
+- Ikke rør docs/ai-prompts.md. Den skriver review-sesjonen.
+- Stopp før commit, og vis meg retroen, PRD-endringene, forslaget til review-regelen og forslagene til handlingspunkter.
+```
+*Changed:* the retrospective `epic-5-retro-2026-12-11.md` and corrections to the PRD, its memlog, `epics.md` and the technical note, in the working copy and not committed, with seven proposed actions and three questions for Meinich. The BMAD session added that the last classify run was on 2026-11-11, and corrected one credit: the 11:51 date error in Story 5.7 was corrected by the review session's own 11:54 prompt, after the BMAD session found it.
+
+**13:45**: Meinich's answers to the retrospective's questions.
+```
+Fra meg: Meinichs svar på retroen for Epic 5 (AskUserQuestion i review-sesjonen, 2026-12-11). Før dem inn som beslutninger i retroen, med dato og «Meinich».
+
+Review-sesjonen har sjekket de to hovedfunnene i kildene, og begge stemmer:
+- nb.json:338 («Fasitsettet er merket av én person …») mot FR-70 «Who labels» i prd.md.
+- peer-list.tsx: telefonen viser rows.slice(0, PHONE_CARDS), og ekskluderte kort etter det ligger bak «Vis alle».
+Rettelsene dine til prompten min (classify 2026-11-11, og at min 11:54-prompt rettet datoen) er riktige.
+
+1. Akseptvurdering: accepted-with-open-items.
+2. FR-17 på telefon: koden rettes i Story 5.9. Telefonen skal alltid vise de ekskluderte kortene, slik desktop gjør. PRD-en endres ikke.
+3. Review-regelen: merking og egen kommentar. Første linje i hver review review-sesjonen poster er «Utkast: review-sesjonen. Lest og postet av Meinich.», og Meinich legger inn minst én linjekommentar med egne ord, merket «Meinich:». Skriv regelen om i AGENTS.md «Specs, reviews and merging» etter det, og si at de 11 tidligere reviewene ble skrevet av review-sesjonen og postet fra Meinichs konto.
+4. Story 5.9 og AGENTS.md skal inn nå, i to commits:
+   a. Retro-commiten:
+      - epic-5-retro-2026-12-11.md og rettelsene i PRD, .memlog.md, epics.md og teknisk notat;
+      - Story 5.9 «Epic 5 follow-ups» i epics.md med AC-er: F1 (About-setningen om hvem som merket; Meinich godkjenner ordlyden i 5.9-specen), FR-17 på telefon, de 15 v1-oppføringene for kode og test (L73 og L608 først), phrases.ts:14 og de to fra #111;
+      - rutingen av de andre åpne oppføringene til Q18, Q23 og ett nytt PRD-spørsmål;
+      - L125 og L167 lukket;
+      - de fire rettelsene i handlingspunkt 6;
+      - sprint-status via sprint_status.py: 5-9 i backlog og i delivery_order, epic-5-retrospective done, én action_items-oppføring som peker på retroens tabell, og epic-4-retro-action-items-table done med merknad om hva som videreføres.
+      Epic-5 blir stående in-progress til 5.9 er done, siden en story i epicen fortsatt er åpen. Si fra hvis sprint_status.py eller retro-skillen krever noe annet.
+   b. AGENTS.md-commiten: Epic 4 handling 6, 7, 8, 10 og 11, med steg 6 slik minnet faktisk ble håndtert (én worker, ett prosjekt om gangen; en kjøring som stopper på minne kjøres av review-sesjonen i Meinichs terminal), og review-regelen fra punkt 3.
+5. Handlingspunkt 7 tar jeg: egne feil 1 og 11 krediteres i ai-prompts-seksjonen for retroen.
+
+Commit på origin/main, detached (1746364), i to commits som over. Ikke push. Gi meg hashene, så pusher review-sesjonen med git push origin <sha>:main etter at Meinich har lest. Ingen modellkall, ingen rader endret, ikke rør docs/ai-prompts.md.
+```
+*Changed:* the retrospective, the planning documents, Story 5.9 in `epics.md`, every open entry in `deferred-work.md` with an owner, four records corrected, and `sprint-status.yaml` (`f621d16`); AGENTS.md with Epic 4's actions 6, 7, 8, 10 and 11 and the review rule (`eb5961f`). 5-9 was added to `sprint-status.yaml` by hand, since `sprint_status.py` cannot add a story.
+
+**13:50**: the session file before the push, and the session log after it.
+```
+Fra meg: f621d16 og eb5961f er sjekket av review-sesjonen og godtatt (git log, git show --stat, diffen i AGENTS.md). Ikke push.
+
+1. Sesjonsfila for retroen: legg den som en tredje commit oppå eb5961f, fortsatt detached, slik 2026-12-01-epic-4-retrospective.md ble lagt. Den skal ha med Meinichs beslutninger fra 2026-12-11 (AskUserQuestion i review-sesjonen), rettelsene dine til prompten min (classify 11-11, og at datofeilen ble rettet av min 11:54-prompt), og at 5-9 ble lagt inn for hånd fordi sprint_status.py ikke kan legge til en story. Gi meg hashen.
+2. Etter at review-sesjonen har pushet: git switch main, git rebase origin/main, og så sesjonsloggen som en lokal Logg:-commit. Den pushes aldri.
+
+Ingen modellkall, ingen rader endret, ikke rør docs/ai-prompts.md.
+```
+*Changed:* the retrospective's session file (`bbe323b`), pushed by the review session with the two commits before it.
+
+### Prompts to the review session
+
+- `gi prompt for epic 5 retro` (2026-12-11 13:15): the review session read the merged PRs since 2026-11-14 with `gh pr list`, Epic 5's FR list (`epics.md:422`), the open actions in the Epic 4 retrospective's table, and the explain runs since 2026-12-01 in `run.step2` (13 runs, 55 817 211 tokens in and 2 992 868 out). It drafted the 13:32 prompt. It added a question of its own: every review on the Epic 5 PRs stands as Meinich's account, because `gh` is signed in there, so GitHub does not show which reviews Meinich wrote.
+- The BMAD session's retrospective (2026-12-11 13:44): the review session checked the two main findings in the source, the About page's labeller sentence (`nb.json:338`) against FR-70's «Who labels», and the phone's peer cards (`peer-list.tsx`, `PHONE_CARDS`) against FR-17. It asked Meinich four questions, and he answered «Accepted-with-open-items (Recommended)», «Rett koden i 5.9 (Recommended)», «Merking + egen kommentar (Recommended)» and «Begge nå, egne commits (Recommended)» (13:44). It drafted the 13:45 prompt. It decided one thing itself, and said so: `epic-5` stays `in-progress` until Story 5.9 is done.
+- The report of the two commits (2026-12-11 13:49): the review session checked `f621d16` and `eb5961f` (parents, files, the AGENTS.md diff) and drafted the 13:50 prompt.
+- `ja, push når sesjonsfila er inne` (2026-12-11 13:50): the review session waited for the session file's commit on top of `eb5961f`, checked that it held only that file, with no secret and no orgnr, and pushed `bbe323b` to `main`. It then wrote this section in a separate worktree, since the BMAD session's working copy was still detached.
+
+### Result
+
+Epic 5 is accepted with open items (Meinich, 2026-12-11). The PRD, the technical note and `epics.md` are corrected to the code on `main`, and Story 5.9, «Epic 5 follow-ups», takes the open v1 work: the About page's sentence on who labelled the set (FR-70), the excluded peers on the phone (FR-17), and 15 deferred entries. Every open entry in `deferred-work.md` has an owner. AGENTS.md takes in the Epic 4 actions still open, and a new review rule: each review the review session drafts opens by saying so, and Meinich adds at least one comment in his own words. `epic-5` stays `in-progress` until 5.9 is done. Epic 5's model calls were 13 explain runs, $3.5391 at the code's rates by the retrospective's sum.
+
 ---
 
 ## Going forward

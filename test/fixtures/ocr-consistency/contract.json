@@ -1,0 +1,66 @@
+{
+  "api_check": "not_evaluable",
+  "filings": [
+    {
+      "columns": [
+        {
+          "c1": "pass",
+          "c2": "pass",
+          "c3": "pass",
+          "c4": "pass",
+          "c5": "pass",
+          "column_status": "reconciled",
+          "role": "current",
+          "stated_year": 2025
+        },
+        {
+          "c1": "pass",
+          "c2": "pass",
+          "c3": "not_evaluable",
+          "c4": "pass",
+          "c5": "pass",
+          "column_status": "reconciled",
+          "role": "prior",
+          "stated_year": 2024
+        }
+      ],
+      "filing_year": 2025,
+      "layout": "generated",
+      "orgnr": "123456789",
+      "refusal": null,
+      "status": "reconciled"
+    },
+    {
+      "columns": [
+        {
+          "c1": "pass",
+          "c2": "fail",
+          "c3": "pass",
+          "c4": "pass",
+          "c5": "not_evaluable",
+          "column_status": "failed_reconciliation",
+          "role": "current",
+          "stated_year": 2022
+        }
+      ],
+      "filing_year": 2022,
+      "layout": "generated",
+      "orgnr": "123456789",
+      "refusal": null,
+      "status": "failed_reconciliation"
+    },
+    {
+      "columns": [],
+      "filing_year": 2021,
+      "layout": null,
+      "orgnr": "987654321",
+      "refusal": "ocr_error: no figure page",
+      "status": "not_extracted"
+    }
+  ],
+  "generated": "2026-12-11",
+  "image": "peerless-ingest:local",
+  "script": "analysis/ocr/consistency.py",
+  "tesseract": "tesseract 5.5.0",
+  "within_document_bound_kr": 5
+}

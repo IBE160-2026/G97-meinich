@@ -76,7 +76,7 @@ describe('loadExplanation', () => {
       await company(tx);
       await tx`insert into register.explanation ${tx(row(true, SAMPLE_DIGEST))}`;
       expect(await tx`select 1 from register.explanation where orgnr = ${INVENTED} and sample`).toHaveLength(1);
-      expect(await readAsReader(tx)).toBeNull();
+      expect((await readAsReader(tx)).stored).toBeNull();
     });
   });
 
@@ -85,8 +85,9 @@ describe('loadExplanation', () => {
       await company(tx);
       await tx`insert into register.explanation ${tx([row(true, SAMPLE_DIGEST), row(false, FULL_DIGEST)])}`;
       const [loaded] = await tx<{ dataset: string }[]>`select dataset from register.dataset`;
-      const stored = await readAsReader(tx);
-      expect(stored).toEqual({
+      const read = await readAsReader(tx);
+      expect(read.loadedDataset).toBe(loaded?.dataset ?? null);
+      expect(read.stored).toEqual({
         row: {
           status: 'explained',
           template: 'Hele kjøringen: {{aar}}.',
@@ -104,7 +105,12 @@ describe('loadExplanation', () => {
   it('a company with no row reads as none', async () => {
     await rolledBack(async (tx) => {
       await company(tx);
-      expect(await readAsReader(tx)).toBeNull();
+      const [loaded] = await tx<{ dataset: string }[]>`select dataset from register.dataset`;
+      expect(loaded?.dataset).toBe('demo');
+      const read = await readAsReader(tx);
+      expect(read.stored).toBeNull();
+      // The left join still reads the loaded tag when the company has no row.
+      expect(read.loadedDataset).toBe('demo');
     });
   });
 });
@@ -190,7 +196,7 @@ describe('the card outside the demo seed', () => {
           status = excluded.status, filing_year = excluded.filing_year, analysis_digest = excluded.analysis_digest,
           dataset = excluded.dataset, batch_id = excluded.batch_id`;
       await tx`set local role reader`;
-      const view = explanationCard({ stored: await loadExplanation(OUTSIDE, tx), analysis, adjusted: false });
+      const view = explanationCard({ ...(await loadExplanation(OUTSIDE, tx)), analysis, adjusted: false });
       expect(narrow(view, 'shown').parts.map((part) => part.text).join('')).toBe(fillTemplate(template, analysis.slots));
       expect(view.note).toBe(analysis.note);
     });

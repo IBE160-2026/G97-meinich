@@ -19,6 +19,11 @@
 //   that opens a sentence), each number with where the page shows it
 //   (decision 5's table, `slotLink`). Only the parts' text and links leave
 //   this module: no slot id, template, digest or analysis.
+// - On the `full` dataset (`pnpm seed:full`) no explanation is exported or
+//   loaded, so the card says the texts are written for the demo data only
+//   (`fullDataset`, Story 5.7, decision 2), after `nothing`, which needs no
+//   stored text. The loaded tag is read with the row, whether or not there
+//   is one (src/server/analysis.ts, EXPLANATION_SQL).
 // - The note about the subject's absent document figures is the card's own
 //   (Story 5.5a, decision 1): every state carries the default analysis's
 //   note (`ExplanationAnalysis.note`), or null with none or no analysis. It
@@ -70,6 +75,8 @@ export type ExplanationCardView = (
   | { readonly kind: 'none' }
   /** The default analysis names no gap and no strength. */
   | { readonly kind: 'nothing' }
+  /** The `full` dataset is loaded: it holds no explanation (Story 5.7, decision 2). */
+  | { readonly kind: 'fullDataset' }
   /** A stored row a check refused: the no-text sentence, and the reason logged. */
   | { readonly kind: 'withheld'; readonly reason: WithheldReason }
 ) & {
@@ -150,15 +157,19 @@ function checked(stored: StoredExplanation | null, analysis: ExplanationAnalysis
  */
 export function explanationCard({
   stored,
+  loadedDataset,
   analysis,
   adjusted,
 }: {
   readonly stored: StoredExplanation | null;
+  /** The tag of the dataset loaded now, read whether or not the company has a row (null: no seed is loaded). */
+  readonly loadedDataset: DatasetTag | null;
   readonly analysis: ExplanationAnalysis | null;
   readonly adjusted: boolean;
 }): ExplanationCardView {
   const note = analysis?.note ?? null;
   if (analysis !== null && !namesSomething(analysis.payload)) return { kind: 'nothing', note };
+  if (loadedDataset === 'full') return { kind: 'fullDataset', note };
   const result = checked(stored, analysis);
   switch (result.kind) {
     case 'none':
@@ -182,6 +193,8 @@ export function cardSentence(view: ExplanationCardView): string | null {
       return t('explanation.card.noText');
     case 'nothing':
       return t('explanation.card.nothing');
+    case 'fullDataset':
+      return t('explanation.card.fullDataset');
   }
 }
 

@@ -14,6 +14,7 @@ import {
   OCR_CACHE_DIR,
   OCR_CACHE_ENV,
   READER_COMMIT_ENV,
+  runIngest,
   setting,
   stepArgs,
 } from '../scripts/run-ingest.ts';
@@ -366,5 +367,16 @@ describe('main runs pnpm derive after step 1', () => {
     expect(vi.mocked(process.stderr.write).mock.calls.join(' ')).toContain('pnpm derive failed');
     fakeExits(1, 1);
     expect(main(dir, [])).toBe(1);
+  });
+
+  // Story 5.7: seed:full tolerates one step-1 failure only when derive exited 0, which the runner's code hides.
+  it('runIngest gives step 1 and derive their own codes, null for a step that did not run', () => {
+    fakeExits(1, 1);
+    expect(runIngest(dir, [])).toEqual({ exit: 1, step1: 1, derived: 1 });
+    fakeExits(1, 0);
+    expect(runIngest(dir, [])).toEqual({ exit: 1, step1: 1, derived: 0 });
+    fakeExits(0, 0);
+    expect(runIngest(dir, ['--companies-only'])).toEqual({ exit: 0, step1: 0, derived: null });
+    expect(runIngest(dir, ['--documents', 'absent.json'])).toEqual({ exit: 2, step1: null, derived: null });
   });
 });

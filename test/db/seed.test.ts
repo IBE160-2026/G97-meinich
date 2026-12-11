@@ -80,6 +80,15 @@ afterAll(async () => {
 
 class Rollback extends Error {}
 
+// The committed plan with bytes changed after the checks: key_figures references a filing that does not exist, so its
+// COPY fails (23503) at the end of the statement, after company and filing are replaced.
+function foreignKeyFailure(): SeedPlan {
+  const files = new Map(committed.files);
+  const header = (committed.files.get('key_figures.csv') ?? Buffer.alloc(0)).toString('utf8').split('\n')[0];
+  files.set('key_figures.csv', Buffer.from(`${header}\n-1${','.repeat((header ?? '').split(',').length - 1)}\n`));
+  return { ...committed, files };
+}
+
 async function rolledBack(sql: postgres.Sql, fn: (tx: Tx) => Promise<void>): Promise<void> {
   try {
     await sql.begin(async (tx) => {
@@ -329,14 +338,31 @@ describe('refusals', () => {
     await rolledBack(loader, async (tx) => {
       await loadSeed(tx, committed, UNCHECKED);
       const before = await digests(tx);
-      // Bytes changed after the checks: key_figures references a filing that
-      // does not exist, so COPY fails after company and filing are replaced.
-      const files = new Map(committed.files);
-      const header = (committed.files.get('key_figures.csv') ?? Buffer.alloc(0)).toString('utf8').split('\n')[0];
-      files.set('key_figures.csv', Buffer.from(`${header}\n-1${','.repeat((header ?? '').split(',').length - 1)}\n`));
-      await expect(tx.savepoint((sp) => loadSeed(sp, { ...committed, files }, UNCHECKED))).rejects.toMatchObject({ code: '23503' });
+      await expect(tx.savepoint((sp) => loadSeed(sp, foreignKeyFailure(), UNCHECKED))).rejects.toMatchObject({ code: '23503' });
       expect(await digests(tx)).toEqual(before);
     });
+  });
+
+  // deferred-work.md, the copyIn entry (Story 5.7): a failed COPY once left the loader's transaction open until vitest
+  // exited, so every later seed test timed out. The failing load runs at top level here, as `pnpm seed` runs it: the
+  // transaction is rolled back when the load rejects (nothing is committed either way), and the connection must then be
+  // idle, never `idle in transaction`, and answer the next query.
+  it('leaves no open transaction after a failed COPY', async () => {
+    // The load runs at top level, as `pnpm seed` runs it, but can never commit: were the plan ever to stop
+    // failing, the Rollback below would reject instead, and that is not the 23503 the test requires.
+    const failed = loader.begin(async (tx) => {
+      await loadSeed(tx, foreignKeyFailure(), UNCHECKED);
+      throw new Rollback();
+    });
+    await expect(failed).rejects.toBeInstanceOf(postgres.PostgresError);
+    await expect(failed).rejects.toMatchObject({ code: '23503' });
+    const [own] = await loader<{ pid: number }[]>`select pg_backend_pid() as pid`;
+    expect(own?.pid).toEqual(expect.any(Number));
+    const open = await admin<{ pid: number }[]>`
+      select pid from pg_stat_activity
+      where usename = 'loader' and state like 'idle in transaction%'
+    `;
+    expect(open).toEqual([]);
   });
 });
 

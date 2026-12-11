@@ -179,6 +179,16 @@ describe('Story 3.1b copy', () => {
   });
 });
 
+// Story 5.7 (FR-73): the "Ikke i demodataene" popover names no command and promises no full dataset, so a company
+// outside the demo seed is never told to run anything or wait for more data.
+describe('the not-in-dataset popover', () => {
+  it('names no command', () => {
+    const text = nb['keyFigures.notInDataset.popover'];
+    expect(text).not.toMatch(/pnpm|seed:full|seed|ingest|`/i);
+    expect(text).not.toMatch(/hele datasettet|det fulle datasettet|fullt datasett/i);
+  });
+});
+
 // Story 3.2: the copy approved in the spec (Meinich, 2026-11-18, decision 6), verbatim.
 describe('Story 3.2 copy', () => {
   it.each([

@@ -28,6 +28,7 @@ import {
   h1,
   headerSearch,
   noSidewaysScroll,
+  nonCalendar,
   notice,
   panelHeading,
   panelQuestion,
@@ -472,6 +473,12 @@ for (const width of [375, 320]) {
         `/analyse/${NO_FILING.orgnr}`,
         `/analyse/${ABSENT}`,
         '/slik-fungerer-peerless',
+        // Story 5.7 (UX-DR68): the states not checked at phone width before: not an AS, an empty peer group (on
+        // Oversikt and on the Peers tab, where the empty-group block stands), and an unknown route's 404.
+        `/analyse/${NON_AS.orgnr}`,
+        `/analyse/${nonCalendar.orgnr}/oversikt`,
+        `/analyse/${nonCalendar.orgnr}/peers`,
+        '/finnes-ikke',
       ]) {
         await page.goto(url);
         await expect(rendered(page)).toBeVisible();
@@ -528,6 +535,18 @@ for (const width of [375, 320]) {
     });
   });
 }
+
+// Story 5.7 (UX-DR68): the analysis loading state, the Suspense fallback, at 320 px. With JavaScript off the streamed
+// panel is never swapped in, so the fallback stays on the page and can be measured.
+test.describe('the loading state at 320 px', () => {
+  test.use({ viewport: { width: 320, height: 800 }, javaScriptEnabled: false });
+
+  test('the skeleton does not scroll sideways', async ({ page }) => {
+    await page.goto(`/analyse/${A.orgnr}/oversikt`);
+    await expect(page.getByTestId('analysis-skeleton')).toBeVisible();
+    await noSidewaysScroll(page);
+  });
+});
 
 test('on desktop the header search sits inline between the wordmark and the link', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });

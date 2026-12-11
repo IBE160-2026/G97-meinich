@@ -1,3 +1,6 @@
+import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 // Renders the production build (`pnpm build` first), the same way the README
@@ -25,11 +28,29 @@ const dbDownPort = 3101;
 // Port 1 on the loopback interface: nothing listens, so every read is refused.
 const UNREACHABLE_READER_URL = 'postgresql://reader:unreachable@127.0.0.1:1/postgres';
 
+// No egress (Story 5.7; FR-73, AD-7): both servers preload test/no-egress.mjs,
+// which refuses and logs every socket and name lookup to a host off the
+// loopback interface. The log directory is made once per run, here in the
+// main process; the test workers inherit it through the environment, and
+// e2e/global-teardown.ts fails the run on a refusal or a server that did not
+// load the guard (a server reused from another run did not). Telemetry is off
+// so Next.js has no reason to call out.
+export const EGRESS_PORTS = [port, dbDownPort] as const;
+process.env.PEERLESS_EGRESS_DIR ??= path.join(tmpdir(), `peerless-egress-${Date.now()}-${process.pid}`);
+mkdirSync(process.env.PEERLESS_EGRESS_DIR, { recursive: true });
+const NO_EGRESS = {
+  NODE_OPTIONS: '--import ./test/no-egress.mjs',
+  NEXT_TELEMETRY_DISABLED: '1',
+  PEERLESS_EGRESS_DIR: process.env.PEERLESS_EGRESS_DIR,
+};
+
 export default defineConfig({
   testDir: 'e2e',
   workers: 1,
   // Removes a synthetic company left by a crashed run before anything runs.
   globalSetup: './e2e/global-setup.ts',
+  // The no-egress check, after every project, while the servers still run.
+  globalTeardown: './e2e/global-teardown.ts',
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
@@ -50,6 +71,8 @@ export default defineConfig({
     {
       name: 'db-down',
       testMatch: /db-down\.spec\.ts/,
+      // Story 5.7: a path that again takes 18 s fails here, not only at Playwright's 30 s (e2e/db-down.spec.ts).
+      timeout: 15_000,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${dbDownPort}` },
     },
     {
@@ -65,6 +88,7 @@ export default defineConfig({
       url: `http://localhost:${port}`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
+      env: NO_EGRESS,
     },
     {
       command: `pnpm start --port ${dbDownPort}`,
@@ -74,7 +98,7 @@ export default defineConfig({
       url: `http://localhost:${dbDownPort}/slik-fungerer-peerless`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
-      env: { READER_DATABASE_URL: UNREACHABLE_READER_URL },
+      env: { ...NO_EGRESS, READER_DATABASE_URL: UNREACHABLE_READER_URL },
     },
   ],
 });

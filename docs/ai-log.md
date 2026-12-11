@@ -16,12 +16,12 @@ Routine work that went as expected is not logged.
 
 | Tag | Entries |
 |---|---|
-| auth | 50 |
+| auth | 51 |
 | money | 41 |
 | parsing | 22 |
 | llm-boundary | 17 |
-| scope | 19 |
-| docs | 40 |
+| scope | 20 |
+| docs | 41 |
 
 ## Entry template
 
@@ -1393,3 +1393,17 @@ Each fails with its rule removed (session file, "R14").
 6. **The labelled set.** The measurement figures are totals from the committed reports, and no orgnr, label or text of a labelled-set company is on the page or in these documents. No test; process.
 **Caught by:** removing each guard and running only its test; review pass 1 (spec Review Triage Log, pass 1 rows 1–28); Meinich's e2e runs.
 **Outcome:** commits `dc22f16`..HEAD on `story/5.6-about-page`; session file `docs/ai-sessions/2026-12-06-story-5-6-about-page.md`.
+
+### 2026-12-08 — Story 5.7: runs from a fresh clone, a reconnect backoff behind an 18 s error page, and a guard that cannot be shown to fail
+**Tags:** auth, scope, docs
+**Tool:** Claude Code (Opus 5.5): an implementation subagent of the BMAD session
+**Asked:** Build Story 5.7 (FR-73, NFR31/SM-9) from its spec: cut Story 5.3 from the planning documents, end a failed COPY in the seed loader, check that a second seed load leaves the same state, guard that nothing leaves for the network, add `pnpm seed:full`, finish the 320 px checks, make the db-down paths answer within 10 s, hold peer assembly by a median, and rewrite the README for a clean machine.
+**Got:** the eight commits of the spec's decision 9 on `story/5.7-fresh-clone`, and a review-fixes commit.
+**Problem:** what could go wrong, and what was done:
+1. **The reader client's reconnect backoff (data access).** With the database down, the db-down paths took 18–30 s although the port refuses at once. The subagent found the cause in postgres.js: its default reconnect backoff grows with every failed connection across the pool, up to 20 s, so a later read waited before it could fail (30 sequential reads against a closed port: worst 10,4 s with the default, 52 ms with a fixed 0,1 s; measured by hand, no test). `src/server/db.ts` now sets `backoff: () => 0.1`. Test: e2e/db-down.spec.ts "… answers 500 with the alert and no error details", each path's request and navigation held under 10 000 ms. What could go wrong: a database that is up but briefly refusing is retried every 0,1 s instead of backing off, so a burst of requests can make many connection attempts; the pool's `max: 5` bounds the open connections (No test). The reader stays read-only (test/db/analysis.test.ts "is read-only").
+2. **`pnpm seed:full` writes a whole dataset outside the seed's guards (data access, scope).** Its export skips the allow-list, the OCR reference refusal and the labelled-set document refusal, since the result is never published. What could go wrong is that it lands somewhere git would commit, or over a dump under `.local/`. The output must lie under `.local/` and be ignored by git (test/seed-full.test.ts "refuses an output path git does not ignore", "refuses an output path outside .local/, before anything runs"), and must be empty, absent or an earlier full seed; it removes only seed-file names (test/seed-full.test.ts "refuses a non-empty output directory without a full manifest, before anything runs, and leaves its files"; test/db/seed-full.test.ts "refuses a non-empty directory without a full manifest and leaves its files", "over an earlier full seed, removes only seed-file names it does not write"; the second of these came from the review). It loads no explanation (test/db/seed-full.test.ts "a full load inserts no explanation"), and its import graph and the scripts it runs reach no model client (test/classify/key-boundary.test.ts "its import graph names no model client, scripts/classify or scripts/explain"). A stop after its `pnpm seed` says the database holds the demo seed (test/seed-full.test.ts "a failed export stops before the load, …" and the other stop cases). The real run is the fresh-clone run in a GitHub Codespace.
+3. **A guard no test can be shown to need.** The COPY fix races the copy against the statement's rejection and destroys the writable on a failed statement. "leaves no open transaction after a failed COPY" (test/db/seed.test.ts) times out at 60 s when the race is removed, but passes when only the destroy is removed: the hang seen under load in Story 3.3 was not reproduced, so the destroy is defensive (No test).
+4. **Story 5.3 cut (scope).** FR-68 is cut in the PRD, `epics.md`, the technical note and `sprint-status.yaml` in the same commit, and SM-1 reports three layers. No test; process.
+5. **`pnpm seed:full` tolerates one step-1 failure (data access, money-adjacent data quality).** The Codespace run (2026-12-10) stopped after a 9 622 s plain ingest on the withdrawal check's `bulk_absent_share_exceeded` (185 of 17 883 stored companies absent, 1.03 %, limit 1 %): the seed's companies are weeks old, so every grader's run would stop there. Meinich decided `seed:full` goes on after that one failure only. What could go wrong: tolerating it hides another failure behind the same exit code, or a derive failure behind step 1's, or reads another run's record; and the `full` dataset keeps companies the register has since withdrawn. So it reads `run.step1` as `ingest` with `default_transaction_read_only` on (`test/db/seed-full.test.ts` "the real step reads run.step1 as ingest through INGEST_DATABASE_URL, read-only"), only the records above the id it read before anything ran, and goes on only when derive exited 0, step 1 exited 1 and the one record's failures are exactly that one (`test/seed-full.test.ts` "stops after %s, before the documents pass, and says why", one case per condition, each failing with its guard removed; `test/run-ingest.test.ts` "runIngest gives step 1 and derive their own codes, …"); it says on stderr and in its last line that no company was deleted (`test/seed-full.test.ts` "goes on after only bulk_absent_share_exceeded, and says so on stderr and in its last line"). `max_absent_share` and `pnpm ingest` are unchanged.
+**Caught by:** for each guard above that names a test, removing it and running only that test (the story's implementation report); the destroy in item 3 is the exception. The review (Story 5.7 review fixes) found the output-directory deletion, the stop messages after `pnpm seed`, and the untested `readSeedState`.
+**Outcome:** commits on `story/5.7-fresh-clone`; the fresh-clone run in a GitHub Codespace and its timings follow (`docs/fresh-clone-checklist.md`).

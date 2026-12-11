@@ -182,10 +182,10 @@ async function resolve(segments: Segments, searchParams: SearchParams) {
 async function explanationShown(subject: Subject, state: AnalysisState, standard: PeerGroup<Candidate> | null): Promise<ExplanationCardView> {
   const filing = subject.filing;
   if (filing === null || standard === null) throw new TypeError('explanationShown: a covered subject without a filing or a group');
-  const stored = await lookupExplanation(subject.orgnr);
+  const { stored, loadedDataset } = await lookupExplanation(subject.orgnr);
   const computed = standardAnalysis(subject.orgnr, standard, filing);
   const analysis = computed.kind === 'analysis' ? computed.analysis : null;
-  return explanationCardView({ stored, analysis, adjusted: !isStandardGroup(state) });
+  return explanationCardView({ stored, loadedDataset, analysis, adjusted: !isStandardGroup(state) });
 }
 
 export async function analysisMetadata(segments: Segments, searchParams: SearchParams): Promise<Metadata> {

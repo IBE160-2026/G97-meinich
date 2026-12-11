@@ -61,11 +61,38 @@ jobs:
       # (AD-16). Before the database tests, which search the seed (Story
       # 1.5b), and the step-1 tests below, so both run against a loaded
       # database, as they would on a developer's.
-      - name: Load the demo seed
+      # Each load is held to 6 minutes (Story 5.7, decision 6): it took 104-106 s
+      # on run 48108313258 (2026-12-08) and 172-176 s on run 47509583138
+      # (2026-12-05), nearly all of it checking the committed
+      # explanations, so a load that slows down fails here
+      # (test/ci-workflow.test.ts).
+      # The first load runs with the no-egress guard preloaded (Story 5.7;
+      # test/no-egress.mjs): a socket or name lookup to any host off the
+      # loopback interface is refused and logged, and the next step fails on
+      # a logged refusal or on a load that did not load the guard.
+      - name: Load the demo seed (no egress)
+        timeout-minutes: 6
+        env:
+          NODE_OPTIONS: --import ./test/no-egress.mjs
+          PEERLESS_EGRESS_DIR: ${{ runner.temp }}/egress-seed
         run: pnpm seed
 
+      - name: No egress during the seed load
+        run: node test/no-egress.mjs --check "$RUNNER_TEMP/egress-seed" seed-load.ts
+
+      # A count and an md5 per register table after each load (Story 5.7):
+      # the second load must leave exactly the state of the first.
+      - name: Seed state after the first load
+        run: node scripts/seed-state.ts "$RUNNER_TEMP/seed-state-1.json"
+
       - name: Load the demo seed again
+        timeout-minutes: 6
         run: pnpm seed
+
+      - name: Seed state after the second load, compared with the first
+        run: >-
+          node scripts/seed-state.ts "$RUNNER_TEMP/seed-state-2.json" &&
+          node scripts/seed-state.ts --compare "$RUNNER_TEMP/seed-state-1.json" "$RUNNER_TEMP/seed-state-2.json"
 
       # The export as reader reproduces the committed seed byte for byte.
       - name: Re-export the seed and compare

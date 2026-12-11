@@ -459,6 +459,7 @@
   "explanation.card.source": "Skrevet av KI ut fra tall Peerless har regnet ut. Hvert tall finnes i analysen.",
   "explanation.card.noText": "Det finnes ingen lagret forklaring for dette selskapet.",
   "explanation.card.nothing": "Analysen mot standard peer-gruppe har ingen gap og ingen styrke å forklare.",
+  "explanation.card.fullDataset": "Forklaringstekstene er bare skrevet for demodataene. Med det fulle datasettet vises ingen forklaring.",
   "explanation.card.adjusted": "Forklaringen gjelder standard peer-gruppe. {tilbakestill} for å se den.",
   "explanation.card.reset": "Tilbakestill"
 }

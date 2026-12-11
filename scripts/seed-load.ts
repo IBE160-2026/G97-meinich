@@ -31,6 +31,10 @@
 //      quoted empty field ("") refuse the load (Story 5.5b, decision 5).
 //    Any failure rolls the whole transaction back.
 //
+// Story 5.7: `pnpm seed:full` (scripts/seed-full.ts) loads its `full` seed
+// through loadSeed too. A `full` plan holds no explanation.csv, so after the
+// TRUNCATE register.explanation stays empty (decision 3).
+//
 // Running it twice leaves the same state. It runs no DDL.
 //
 // Run: node scripts/seed-load.ts   (from the repository root)
@@ -52,6 +56,7 @@ import {
   defaultSeedPaths,
   prepareSeed,
   seedFileName,
+  seedTablesFor,
   parseCsvCells,
 } from './seed-format.ts';
 import type { ExplanationAnalysis, ExplanationPayload } from '../src/analysis/explanation-payload.ts';
@@ -134,7 +139,21 @@ export async function copyIn(tx: postgres.TransactionSql, table: string, columns
     (reject as (error: unknown) => void)(error);
   };
   const writable = await query.writable();
-  await Promise.race([pipeline(Readable.from([bytes]), writable), failed]);
+  const piped = pipeline(Readable.from([bytes]), writable);
+  try {
+    await Promise.race([piped, failed]);
+  } catch (error) {
+    // The reject path (Story 5.7; deferred-work.md, the copyIn entry): the
+    // pipeline is still waiting for a CommandComplete that will not come, and
+    // the writable stays live on the connection. Destroy it so the pipeline
+    // settles here, before the caller's ROLLBACK runs, and no COPY state is
+    // left behind on the connection. postgres.js's destroy sends CopyFail,
+    // which the server ignores outside copy mode. No query.cancel(): a cancel
+    // request would hit whatever the backend runs next, the ROLLBACK included.
+    writable.destroy();
+    await piped.catch(() => {});
+    throw error;
+  }
 }
 
 /**
@@ -296,11 +315,15 @@ export async function loadSeed(tx: postgres.TransactionSql, plan: SeedPlan, chec
   await tx.unsafe(`SET LOCAL DateStyle = 'ISO, YMD'`);
   await tx.unsafe(`SET LOCAL client_encoding = 'UTF8'`);
 
+  const dataset = plan.manifest.dataset;
+  if (dataset !== 'demo' && dataset !== 'full') throw new SeedRefusal(`${MANIFEST_FILE}: dataset ${JSON.stringify(dataset)} is not demo or full`);
+
   await assertTableSet(tx);
   const all = await registerTables(tx);
   await tx.unsafe(`TRUNCATE ${all.map((t) => `register.${quoteIdent(t)}`).join(', ')}`);
 
-  for (const table of SEED_TABLES) {
+  // A `full` seed holds no explanation.csv (Story 5.7, decision 3): the table stays empty after the TRUNCATE.
+  for (const table of seedTablesFor(dataset)) {
     const file = seedFileName(table);
     const bytes = plan.files.get(file);
     if (bytes === undefined) throw new SeedRefusal(`${file}: not in the checked plan`);
@@ -334,6 +357,8 @@ export async function loadSeed(tx: postgres.TransactionSql, plan: SeedPlan, chec
     values (1, ${manifest.dataset}, ${manifest.format_version}, ${manifest.migration_id}, ${JSON.stringify(manifest)}::text::jsonb)
   `;
 
+  // `pnpm seed:full` exports and loads no explanation: its texts are written against the demo dataset (decision 3).
+  if (dataset === 'full') return { explainedLoaded: 0, failedLoaded: 0, withheld: [] };
   const explanationFile = EXPLANATION_FILE;
   const explanationBytes = plan.files.get(explanationFile);
   if (explanationBytes === undefined) throw new SeedRefusal(`${explanationFile}: not in the checked plan`);

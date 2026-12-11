@@ -29,8 +29,19 @@ function stored(template: string | null, overrides: Parameters<typeof storedRow>
 }
 
 /** The card as the page builds it (`explanationCardView`: the view, and a log line for a withheld row). */
-const card = (input: { stored: StoredExplanation | null; analysis?: ExplanationAnalysis | null; adjusted?: boolean }): ExplanationCardView =>
-  explanationCardView({ stored: input.stored, analysis: input.analysis === undefined ? ANALYSIS : input.analysis, adjusted: input.adjusted ?? false });
+// The loaded tag is the stored row's own unless a test names one; `demo` without a row, as the committed seed loads.
+const card = (input: {
+  stored: StoredExplanation | null;
+  loadedDataset?: 'demo' | 'full' | null;
+  analysis?: ExplanationAnalysis | null;
+  adjusted?: boolean;
+}): ExplanationCardView =>
+  explanationCardView({
+    stored: input.stored,
+    loadedDataset: input.loadedDataset === undefined ? (input.stored?.loadedDataset ?? 'demo') : input.loadedDataset,
+    analysis: input.analysis === undefined ? ANALYSIS : input.analysis,
+    adjusted: input.adjusted ?? false,
+  });
 
 let out: MockInstance<typeof console.log>;
 let err: MockInstance<typeof console.error>;
@@ -100,7 +111,8 @@ describe('explanationCard', () => {
 
   it('a row of another dataset, or with no dataset loaded, is withheld as dataset_mismatch', () => {
     const withheld = { kind: 'withheld', reason: 'dataset_mismatch', note: NOTE };
-    expect(card({ stored: stored(GOOD.template, {}, 'full') })).toEqual(withheld);
+    // A row of `full` under `demo` (a loaded `full` has its own notice, below).
+    expect(card({ stored: stored(GOOD.template, { dataset: 'full' }, 'demo') })).toEqual(withheld);
     expect(card({ stored: stored(GOOD.template, {}, null) })).toEqual(withheld);
     expect(card({ stored: stored(GOOD.template, { dataset: 'full' }, null) })).toEqual(withheld);
   });
@@ -119,6 +131,24 @@ describe('explanationCard', () => {
       expect(cardSentence(view)).toBe(NOTHING);
     }
     expect(nb['explanation.card.nothing']).toBe(NOTHING);
+  });
+
+  // Story 5.7, decision 2: `pnpm seed:full` loads no explanation, and the card says why instead of «ingen lagret».
+  it('on full data the card shows the full notice', () => {
+    const FULL = 'Forklaringstekstene er bare skrevet for demodataene. Med det fulle datasettet vises ingen forklaring.';
+    expect(nb['explanation.card.fullDataset']).toBe(FULL);
+    for (const adjusted of [false, true]) {
+      const view = card({ stored: null, loadedDataset: 'full', adjusted });
+      expect(view).toEqual({ kind: 'fullDataset', note: NOTE });
+      expect(cardSentence(view)).toBe(FULL);
+    }
+    // No stored row is shown on `full`, even one that would pass.
+    expect(card({ stored: stored(GOOD.template, { dataset: 'full' }, 'full') })).toEqual({ kind: 'fullDataset', note: NOTE });
+    // `nothing` needs no stored text and comes first.
+    expect(card({ stored: null, loadedDataset: 'full', analysis: MINIMAL })).toEqual({ kind: 'nothing', note: null });
+    // On `demo` a company without a row keeps the no-text sentence.
+    expect(cardSentence(card({ stored: null, loadedDataset: 'demo' }))).toBe(NO_TEXT);
+    expect(out.mock.calls).toEqual([]);
   });
 
   it('an adjusted group with a valid default text', () => {

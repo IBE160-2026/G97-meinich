@@ -108,7 +108,7 @@ const inOwnRegion = (table: ShownTable, fane: string) => expect(table.inRegion &
 const inOwnRegionOrFits = (width: number) => (table: ShownTable, fane: string) =>
   expect((table.inRegion && table.regionOwn) || table.right <= width, fane).toBe(true);
 /** The fewest visible tables each tab has: Nøkkeltall its key-figure table. */
-const MIN_TABLES = { oversikt: 0, peers: 0, nokkeltall: 1 } as const;
+const MIN_TABLES = { oversikt: 0, peers: 0, nokkeltall: 1, verdi: 0 } as const;
 
 for (const [width, expectTable] of [
   [1280, inOwnRegion],
@@ -119,7 +119,8 @@ for (const [width, expectTable] of [
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 });
-    for (const fane of ['oversikt', 'peers', 'nokkeltall'] as const) {
+    // Story 5.7 (UX-DR68): Verdi too, the failed subject's state not checked at phone width before.
+    for (const fane of ['oversikt', 'peers', 'nokkeltall', 'verdi'] as const) {
       await page.goto(`${base}/${fane}`);
       await expect(rendered(page)).toBeVisible();
       await expect(subline(page)).toHaveText(FAILED);

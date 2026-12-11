@@ -7,6 +7,7 @@ import { expect, test } from './fixtures.ts';
 import nb from '../src/messages/nb.json' with { type: 'json' };
 import { DEMO_COMPANIES, DEMO_COMPANY_C } from '../src/demo-companies.ts';
 import { formatOrgnr } from '../src/engine/format.ts';
+import { noSidewaysScroll } from './seed.ts';
 
 // A covered company in the seed, found by name in the typing tests (the
 // placeholder demo A until Story 5.4; now a peer of demo A or B).
@@ -371,6 +372,16 @@ test.describe('failure', () => {
     await expect(alert(page)).toHaveText(nb['search.failed']);
     await expect(page.getByRole('option')).toHaveCount(0);
     await expect(combobox(page)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  // Story 5.7 (UX-DR68): the failure state at phone width.
+  test('at 320 px the failure alert does not scroll sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.route('**/api/sok**', (route) => route.fulfill({ status: 500, body: '{}' }));
+    await page.goto('/');
+    await combobox(page).fill('admmit');
+    await expect(alert(page)).toHaveText(nb['search.failed']);
+    await noSidewaysScroll(page);
   });
 
   test('a network error on submit shows the alert', async ({ page }) => {

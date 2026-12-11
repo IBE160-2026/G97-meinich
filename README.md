@@ -10,16 +10,20 @@ Repoet inneholder gruppens applikasjon og dokumentasjon av utvikling, testing og
 
 ## Running Peerless locally
 
-Requires Node 24.21.0 (see `.nvmrc`). pnpm 12.11.2 comes from `packageManager` in `package.json` through corepack; no API key, account or hosted service is needed.
+**Prerequisites.** Git; Node 24.21.0 (see `.nvmrc`); Docker, running (Docker Desktop on Windows and macOS); and [uv](https://docs.astral.sh/uv/) 0.12.10, needed only for the step-1 tests (`pnpm test:ingest`). pnpm 12.11.2 comes from `packageManager` in `package.json` through corepack. No API key, account, email or hosted service is needed, and nothing the app does at runtime calls the register or a model.
 
-The app reads the local database, so Docker must be running (see "Local database" below).
+- Node 24.21.0: on Linux and macOS with [nvm](https://github.com/nvm-sh/nvm), run `nvm install` and then `nvm use` in the repository (both read `.nvmrc`), and `nvm use` again in every new shell, since a new shell starts on nvm's default Node; on Windows, install `node-v24.21.0-x64.msi` from <https://nodejs.org/dist/v24.21.0/>.
+- uv 0.12.10, with uv's own installer for that version ([installation page](https://docs.astral.sh/uv/getting-started/installation/)): on Linux and macOS `curl -LsSf https://astral.sh/uv/0.12.10/install.sh | sh`; on Windows `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/0.12.10/install.ps1 | iex"`. Then `uv --version`.
+- On Windows, `corepack enable` writes into Node's install directory: when Node lives under `C:\Program Files`, run that one command in a terminal opened as administrator.
+- The first `pnpm db:start` pulls the Supabase database images (the step "Start local Supabase Postgres", pull and start, took 51 s on CI run 48108313258 and 77 s on run 47509583138; longer on a home line).
+- On Linux, Playwright needs `pnpm exec playwright install --with-deps chromium` for the e2e tests; on Windows and macOS `pnpm exec playwright install chromium` is enough.
 
 ```sh
 corepack enable
 pnpm install --frozen-lockfile
 pnpm db:start         # local Postgres with the roles, schemas and register tables
 pnpm db:roles         # writes the role passwords, READER_DATABASE_URL among them, into .env
-pnpm seed             # loads the committed demo seed (about 3–4 minutes: it checks every stored explanation)
+pnpm seed             # loads the committed demo seed (about 2–3½ minutes: it checks every stored explanation; times below)
 pnpm build
 pnpm start            # http://localhost:3000
 ```
@@ -41,22 +45,46 @@ Run the production build with `pnpm start`, as above, not `next dev`: the rate l
 - The address is the rightmost `X-Forwarded-For` entry. With no proxy in front, `next start` fills that header from the socket only when the client sent none, so a client can choose its own key. **A client that sends a new value with every request gets a fresh budget every time, so locally the limit does not stop anyone from harvesting the open pages.** It cannot lift the limit for anyone else, and an exhausted address stays refused. Each covered analysis also reads its industry's whole candidate pool, uncached. This is accepted for the local v1 run; the deployment gate below closes it.
 - **Persistent rate limiting is a gate before any public deployment** (technical note, AD-10): the limit must be shared across instances; the client address must be read from what the hosting platform sets, not from a header the client can send, with a test that a client-set `X-Forwarded-For` does not lift anyone else's limit; and an IPv6 address must be keyed by its /64 prefix, since one client usually holds a whole /64.
 
-Checks, as CI runs them on every pull request:
+### Full verification (optional)
+
+This section is optional: running or assessing Peerless needs only the commands above. The full verification took about 25 minutes on the development machine: 23 min 48 s from `pnpm check:pins` through the `db-down` project on 2026-12-11 (07:17:20–07:41:08 UTC), and 1.4 min for the `synthetic` project, run separately after it on the same commit. A first run takes longer: it installs Playwright's Chromium, builds the step-1 image and builds the app without a cache.
+
+The checks, in the order of AGENTS.md's "Full verification", one command per line (each step stops the run if it fails, so run the next only when the last succeeded; Windows PowerShell 5.1 has no `&&`):
 
 ```sh
 pnpm check:pins       # every dependency pinned exactly, no ^ or ~
 pnpm check:env        # no NEXT_PUBLIC_ variable in source or config (AD-19)
 pnpm lint
 pnpm typecheck
-pnpm test             # Vitest unit tests
-pnpm exec playwright install chromium   # once
-pnpm build && pnpm check:routes         # the built app serves only the allowed routes, no server action
-pnpm test:e2e                           # Playwright against the built app and the seeded database, at 375 and 320 px
+pnpm test --maxWorkers=2                # Vitest unit tests
+pnpm dump:explanations                  # only when register.explanation holds rows: pnpm seed empties it
+pnpm seed                               # twice: the second load leaves the same state
+pnpm seed
+pnpm seed:export                        # the export reproduces the committed seed:
+git diff --exit-code seed/              # exits 1 on any change
+pnpm test:db                            # grants, seed, search and the rest against the seeded database (all rolled back)
+pnpm test:ingest                        # batch step 1's tests (needs uv)
+pnpm build
+pnpm check:routes                       # the built app serves only the allowed routes, no server action
+pnpm exec playwright install chromium   # once (Linux: --with-deps)
+pnpm test:e2e --project=chromium        # Playwright against the built app and the seeded database, at 1280, 375 and 320 px
+pnpm test:e2e --project=db-down         # the same build with its database unreachable
+pnpm test:e2e --project=synthetic --no-deps   # last: commits and removes synthetic companies
 ```
+
+CI runs the same checks on every pull request and adds two: it writes the state of every `register` table (row count and md5) after each of the two loads and compares them, and it loads the seed once with the no-egress guard below and checks its log. To compare the two loads' state locally:
+
+```sh
+node scripts/seed-state.ts .local/seed-state-1.json   # after the first pnpm seed
+node scripts/seed-state.ts .local/seed-state-2.json   # after the second
+node scripts/seed-state.ts --compare .local/seed-state-1.json .local/seed-state-2.json   # exits 1, naming each table that differs
+```
+
+**No egress.** Both e2e servers run with `test/no-egress.mjs` preloaded (`NODE_OPTIONS=--import`), which refuses and logs every connection and name lookup to a host off the loopback interface, where the local database runs; the run fails on a refused connection, on a server that did not load the guard (stop any `pnpm start` left running first), and on a page that requested another origin. CI also loads the seed once with the guard.
 
 `pnpm test:e2e` runs one worker, locally and on CI (`workers: 1` in `playwright.config.ts`): with Playwright's default, a Chromium for each of half the CPU cores, beside the two production servers, full runs in Stories 2.7 and 2.8 stopped on low memory, and with one worker they passed.
 
-The last e2e spec, `e2e/failed-subject.spec.ts`, adds a synthetic company ("SYNTETISK TESTSELSKAP AS") to the local database through `SUPABASE_DB_URL` and removes it again when it ends; it refuses any host but `localhost` and `127.0.0.1`. A run stopped halfway leaves it behind; while it is there `pnpm seed:export` refuses (its document column is not on the allow-list), and `pnpm seed` or the next e2e run (its global setup) removes it.
+The `synthetic` project's three specs, `e2e/failed-subject.spec.ts`, `e2e/synthetic-currency.spec.ts` and `e2e/synthetic-documents.spec.ts`, add synthetic companies ("SYNTETISK TESTSELSKAP AS", "SYNTETISK USD-SELSKAP AS", "SYNTETISK DOKUMENTSELSKAP AS" and its ten peers) to the local database through `SUPABASE_DB_URL` and remove them again when they end; they refuse any host but `localhost` and `127.0.0.1`. A run stopped halfway leaves them behind; while they are there `pnpm seed:export` refuses (their document columns are not on the allow-list), and `pnpm seed` or the next e2e run (its global setup) removes them.
 
 ### Local database
 
@@ -65,7 +93,7 @@ Requires Docker. The Supabase CLI (2.120.0) is a pinned dev dependency, so no gl
 ```sh
 pnpm db:start         # local Postgres; applies supabase/roles.sql and supabase/migrations
 pnpm db:roles         # creates .env from .env.example if missing, generates the role passwords into it, applies them
-pnpm seed             # load the committed demo seed (see "Seed" below; about 3–4 minutes)
+pnpm seed             # load the committed demo seed (see "Seed" below; about 2–3½ minutes)
 pnpm test:db          # grants, db:roles, seed and search tests against the seeded database (all rolled back)
 pnpm db:reset         # recreate the database from the migrations; run pnpm db:roles again afterwards
 pnpm db:stop
@@ -77,10 +105,11 @@ pnpm db:stop
 
 Step 1 fetches Enhetsregisteret data and the key-figures API filings for every company whose primary industry is declared in `seed/coverage.json`, plus demo company C (`ingest/config.toml`), and stores them as filed, in øre, as the `ingest` role. Filed annual-accounts documents are read by OCR only in a separate run for a given list of companies (`pnpm ingest --documents <file>`, below). It is a manual batch run; the app never calls the register and never reads a document. The register is free and needs no key.
 
-Requires Docker, and [uv](https://docs.astral.sh/uv/) 0.12.10 for the tests (uv installs Python 3.14 from `ingest/.python-version`).
+Requires Docker, and uv 0.12.10 for the tests (installed as under "Prerequisites" above; uv installs Python 3.14 from `ingest/.python-version`).
 
 ```sh
-pnpm db:start && pnpm db:roles   # the database and INGEST_DATABASE_URL in .env
+pnpm db:start        # the database
+pnpm db:roles        # INGEST_DATABASE_URL in .env
 pnpm test:ingest      # fixture and contract tests: recorded responses, no network; database tests roll back
 pnpm ingest           # builds ingest/Dockerfile and runs it once against the local database
 pnpm ingest --companies-only   # refreshes only the search fields, and an AS's register text, of companies already stored
@@ -147,11 +176,24 @@ pnpm analysis:spread   # writes analysis/output/fingerprint-spread-62100.{json,m
 The demo seed is the register data from a step-1 run, committed in `seed/demo/`: one CSV file per table (`company.csv`, `filing.csv`, `key_figures.csv`, `document.csv` and `document_column.csv`, which hold the read documents of the allow-listed companies — demo A and B, their peers whose documents are read, and the OCR reference set — `fingerprint.csv`, step 2's fingerprints of those documents, none for a company in the labelled set, and `explanation.csv`, the full run's explanations, explained and failed, never a `sample` row, since Story 5.5b) and `manifest.json`, which records the seed-format version, the latest migration, the dataset, the industry codes fetched, the orgnrs with document figures, the read-date range and each file's SHA-256. Who writes what under `seed/`: `pnpm seed:export` writes `seed/demo/` and `seed/allow-list.json`; `pnpm ingest:document-set` writes `seed/document-run.json`; `pnpm ingest:document-set --allow-list` writes the allow-list's entries for demo A, B and C and every company in A's and B's groups at bands 0, 1 and 2, each with its reason, which the export then writes back with the OCR reference entries; `seed/coverage.json` declares the covered industries and is the only hand-edited file. The allow-list names the orgnrs whose document figures the seed may hold, and a reviewer approves it in the pull request.
 
 ```sh
-pnpm db:start && pnpm db:roles   # the database and LOADER_DATABASE_URL in .env
+pnpm db:start        # the database
+pnpm db:roles        # LOADER_DATABASE_URL in .env
 pnpm seed             # check everything, then truncate and replace every register table, as loader
 ```
 
-`pnpm seed` checks the manifest version, that the manifest's migration is the latest file in `supabase/migrations`, that every file in `seed/demo/` is listed with a matching checksum, the shape of `seed/coverage.json`, that every declared industry was fetched, and that a `measured: true` entry cites an existing report under `analysis/output/` with a matching SHA-256. Any failure exits non-zero, names the entry and the check, and loads nothing. Then it loads in one transaction, writes `register.covered_industry` from `seed/coverage.json` and stores the manifest in `register.dataset`. Each explained row of `explanation.csv` is checked in the same transaction with the figure test and then the phrase test against the analysis of the rows just loaded, and inserted only when both pass; a withheld row is printed with its orgnr and reason, never its text, and the count line reads `explanations: N explained loaded, M failed loaded, K withheld`. Computing those analyses is most of the load's time, about three minutes. Running it twice leaves the same state. CI runs it twice on a freshly migrated database on every pull request.
+`pnpm seed` checks the manifest version, that the manifest's migration is the latest file in `supabase/migrations`, that every file in `seed/demo/` is listed with a matching checksum, the shape of `seed/coverage.json`, that every declared industry was fetched, and that a `measured: true` entry cites an existing report under `analysis/output/` with a matching SHA-256. Any failure exits non-zero, names the entry and the check, and loads nothing. Then it loads in one transaction, writes `register.covered_industry` from `seed/coverage.json` and stores the manifest in `register.dataset`. Each explained row of `explanation.csv` is checked in the same transaction with the figure test and then the phrase test against the analysis of the rows just loaded, and inserted only when both pass; a withheld row is printed with its orgnr and reason, never its text, and the count line reads `explanations: N explained loaded, M failed loaded, K withheld`. Computing those analyses is most of the load's time: 185 s on the development machine, and 104–106 s on run 48108313258 (2026-12-08) and 172–176 s on run 47509583138 (2026-12-05). Running it twice leaves the same state: CI runs it twice on a freshly migrated database on every pull request, each load limited to 6 minutes, and compares a row count and md5 per table after each (`scripts/seed-state.ts`).
+
+**Measured times** (Story 5.7). From the development machine, CI and a clean machine, a GitHub Codespace with 4 cores and 16 GB (`docs/fresh-clone-checklist.md`, at commit `289c5e2`).
+
+| Step | Development machine (Windows 11, database already pulled) | CI (`ubuntu-latest`) | Codespace (4 cores, 16 GB, Linux) |
+|---|---|---|---|
+| first `pnpm db:start` (image pull and start) | — | 51 s (run 48108313258) and 77 s (run 47509583138) | — |
+| `pnpm seed` | 185 s (198–205 s at Story 5.5b) | 104–106 s on run 48108313258 (2026-12-08) and 172–176 s on run 47509583138 (2026-12-05) | — |
+| `pnpm test --maxWorkers=2` | 51 s | — | — |
+| lint, typecheck and the two checks | 15 s | — | — |
+| `pnpm seed:full --documents` with one company (optional, below) | — | — | 9 787 s, about 2 h 43 min (2026-12-11) |
+| its plain `pnpm ingest` | — | — | 9 464 s, about 2 h 38 min (2026-12-11); 9 622 s, about 2 h 40 min, on 2026-12-10 |
+| its documents pass, five documents of one company | — | — | 123 s, 111 s of it reading |
 
 **Exporting.** After a step-1 run, `pnpm seed:export` writes `seed/demo/` and `seed/allow-list.json` from the local database as `reader`. It is deterministic: rows in primary-key order with `COLLATE "C"`, so the bytes never depend on the database's collation, and dates and `read_at` in UTC ISO form. Running it twice on the same database gives byte-identical files. It never writes `seed/coverage.json`. It writes fingerprints only for the companies on the allow-list unless `docs/licence-gate.json` records the licence gate as open; Story 5.4 committed it closed, with the assessment in `docs/licence-gate.md` (an absent or unreadable file is closed too, and the export says so on stderr). Gate open or closed, it writes no fingerprint of a company in the labelled set (`analysis/labelled-set/document-run.json`). It refuses, before writing anything, when `register.document_column` holds a figure for an orgnr not on `seed/allow-list.json`, and when a labelled-set company outside the OCR reference draw has a document row, naming a count only. It writes the allow-list back as it read it, plus each orgnr of the committed OCR reference draw (`analysis/ocr-reference/drawn.json`) not already listed, with the reason "OCR-referansesett"; the refusal checks that merged list. Before exporting after the acceptance run, `pnpm seed` restores the committed state.
 
@@ -236,6 +278,22 @@ git worktree remove ../peerless-seed
 ```
 
 Never run `pnpm db:reset` on the only database holding data that is not yet exported and committed.
+
+### The full dataset (`pnpm seed:full`)
+
+This section is optional: running or assessing Peerless needs only the demo seed above. `pnpm seed:full` took about 2 h 43 min in a GitHub Codespace with 4 cores and 16 GB, and it needs the network.
+
+The demo seed holds every 62.100 company's register data but documents only for the demo companies, their peers and the OCR reference set. `pnpm seed:full` builds the `full` dataset on your machine from the same batch steps, and loads it in place of the demo:
+
+```sh
+pnpm seed:full                                   # register data and key figures for every covered company, no documents
+pnpm seed:full --documents <file>                # also reads the filed documents of the listed companies by OCR
+pnpm seed                                        # back to the demo dataset
+```
+
+It runs `pnpm dump:explanations` first when `register.explanation` holds rows (a refusal stops it before anything changes), then `pnpm seed` (so the classifications are the committed seed's), then `pnpm ingest` (the register's bulk download, about 210 MB, and every covered company's key figures, then `pnpm derive`), then `pnpm ingest --documents <file>` only when a list is given, and writes the result to `.local/seed-full/` (gitignored; `--out` names another directory, which must be under `.local/`, ignored by git, and empty, absent or an earlier full seed, so it never writes over a dump) before loading it. It needs Docker and the network, calls no model and needs no key. Documents take about 21 s each to read. In a GitHub Codespace with 4 cores and 16 GB, `pnpm seed:full --documents` with one company took 9 787 s (about 2 h 43 min, 2026-12-11), of which the plain ingest took 9 464 s (about 2 h 38 min; 9 622 s on 2026-12-10, 18 253 companies read, 22 206 filings written) and the company's five documents 123 s; it loaded 18 569 companies and 1 600 documents. The `full` dataset carries no explanation text: the texts were written for the demo data, so the card says so on every company. The explanation rows it dumped before `pnpm seed` (the `sample` rows) come back with `pnpm restore:explanations` after you return to the demo with `pnpm seed`. The classifications are the committed seed's; refreshing them for new companies is `pnpm classify` (step 2, needs a key). A run that stops after its `pnpm seed` leaves the demo seed plus whatever step 1 wrote, says so, and `pnpm seed` restores the demo seed. A rerun starts again from the demo seed, whose `pnpm seed` removes the documents the stopped run read, so it reads the listed documents again.
+
+One step-1 failure does not stop it: the withdrawal check's `bulk_absent_share_exceeded`. The seed's companies were read weeks before you run it, and about 1 % of stored companies leave the register's bulk file in six weeks (dissolved, merged or deleted), so `pnpm ingest` finds more than `max_absent_share` (1 %, `ingest/config.toml`) of them absent, takes the bulk file to be truncated, asks about and deletes nothing, and exits 1. After a failed plain ingest `seed:full` reads that run's record in `run.step1` (as `ingest`, read-only) and goes on only when it is a plain run started by this `seed:full`, ended without an exception, its derive exited 0, and its failures are exactly that one. It then says on stderr, and again in its last line, that the withdrawal check was skipped and no company deleted, so the companies absent from the bulk file stay in the full dataset. Any other failure, more than one, an exception or a record it cannot read stops it as before. `pnpm ingest` itself still stops on the check.
 
 If your Node install blocks the `pnpm` shim that `corepack enable` writes, prefix each command with `corepack` instead (`corepack pnpm install …`).
 

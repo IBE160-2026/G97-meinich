@@ -30,6 +30,14 @@ export function readerSql(): ReaderSql {
       idle_timeout: 60,
       connect_timeout: 10,
       onnotice: () => {},
+      // A fixed 0.1 s before a connection that failed is tried again
+      // (Story 5.7; deferred-work.md, the db-down entry). postgres.js's default
+      // backoff grows with every failure across the pool, up to 20 s, so with
+      // the database down a later request waited 10-18 s before its read
+      // could even fail, and the db-down e2e ran into Playwright's limit. A
+      // request now fails as fast as the database refuses; a reconnect is
+      // tried only when a request reads, never in a loop.
+      backoff: () => 0.1,
       // The request path is open to anyone: no query may hold a connection
       // longer than five seconds, and no transaction may write.
       connection: { application_name: 'peerless-web', statement_timeout: 5000, default_transaction_read_only: true },

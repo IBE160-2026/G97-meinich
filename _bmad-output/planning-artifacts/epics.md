@@ -44,7 +44,7 @@ PRD ids are kept (FR numbers are stable; out-of-order ids are as in the PRD). St
 - FR-19: Any peer-group change recomputes every key figure, aggregate, percentile and kroner amount immediately, with no stale value on screen; a figure can cross the minimum group size either way.
 - FR-20: Peer group assembly returns in under one second, reading only stored key figures and profiles; no document fetched/OCR'd, no peer classified and no model call reachable from a request in v1.
 - FR-70: A labelled set is built from week 1: 30 `62.100` subjects × 30 candidates drawn at random from the subject's size band (not funnel output), ~900 judgements; rubric written and dated before the fingerprint feature list is fixed; a blind (description/website-only) subsample labelled by a person; the other pairs labelled through each company's main revenue model, filled in v1 by a ChatGPT model and accepted by a person; second labeller on ~50 pairs with Cohen's κ in stage 2, its absence stated as a shortfall in v1; stated pooling fallback; counts reported as achieved.
-- FR-68: Description embeddings computed in batch only and used as one optional layer in the SM-1 ablation; never user-facing in v1, no peer reaches a group by embedding; the one v1 item that may be cut (last).
+- FR-68: Description embeddings computed in batch only and used as one optional layer in the SM-1 ablation; never user-facing in v1, no peer reaches a group by embedding; the one v1 item that may be cut (last). **Cut** with Story 5.3 (Meinich, 2026-12-08): SM-1 reports three layers.
 - FR-21: The engine computes and displays every key figure exactly as `docs/key-figures.md` defines; tests assert the two identities exactly (ROA = margin × revenue/assets; personnel cost share = cost per FTE ÷ revenue per FTE); total cost share is a check row; key figures 7 and 8 are absent in v1 with their own reason, because v1 does not read `aarsverk` (stage 2); cash share is an unranked diagnostic with no kroner; amounts in øre, ratios in decimal, rounded only for display (% 1 dp, days whole, kroner whole).
 - FR-22: No aggregate for a key figure unless ≥10 peers have a defined value for that figure (counted per figure); below the floor the row keeps the subject's own value and states "n of 10"; no kroner; key figures 7 and 8 show their v1 absence reason, not the floor; synthetic cohorts at/below 10 assert nothing escapes.
 - FR-23: A zero/negative denominator or an underivable missing component makes a figure undefined (never zero); missing components are first derived from stated totals; the company leaves only that figure's distribution; the left-out count is shown; nothing estimated or imputed.
@@ -73,7 +73,7 @@ PRD ids are kept (FR numbers are stable; out-of-order ids are as in the PRD). St
 - FR-61: The front page holds a description, the name-or-orgnr search field, "Slik fungerer det" in three steps and a link to FR-72. Stage split: front page is v1; industry overviews are stage 3.
 - FR-62: An analysis is organised in tabs. Stage split: v1 has four open tabs — overview, peers, key figures and gaps, value; *Utvikling* is stage 2.
 - FR-72: Public page "Slik fungerer Peerless" in plain Norwegian: the five funnel stages without formulas, and that stages 4 and 5 were measured and do not select in v1; the two model uses and that the model never calculates (enforced by FR-53 test); measured results (SM-1, SM-2) only once they exist, otherwise "pending" with no placeholder figures; sources and FR-65 licence distinction incl. NLOD credit; known limitations (VAT on receivable days, `smaaForetak` coverage limit); reachable from every footer and the front page.
-- FR-73: Runs from a fresh clone on local Supabase (Docker) with every table/policy/function as a migration; one-command idempotent seed (`pnpm seed`, demo, committed) with register data, API figures, stored classifications for every AS in `62.100`, fingerprint categories for every `62.100` candidate only if the licence gate opens (allow-listed companies keep theirs either way), full document figures for demo companies A and B, A's/B's peers at all three band steps and the OCR reference filings (check asserts no others; C needs API figures only), stored explanations for every `62.100` default group; `pnpm seed:full` local-only and gitignored: `pnpm ingest` and `pnpm derive` for all of `62.100`, documents only for a list the user gives, no model call (classifications from the committed seed, explanations shown only where their digest matches); licence gate before the demo seed is published; AI test mode on stored output with FR-53 and digest checks at load; no runtime call to register/model (test asserts); no email; demo A (typical consultancy), B (loss-making product company with a large gap against a stages 1–3 group), C (`69.202` uncovered); other `62.100` companies show "Ikke i demodataene" for document figures; README of ~five commands listing the three demo orgnrs; no secret needed.
+- FR-73: Runs from a fresh clone on local Supabase (Docker) with every table/policy/function as a migration; one-command idempotent seed (`pnpm seed`, demo, committed) with register data, API figures, stored classifications for every AS in `62.100`, fingerprint categories for every `62.100` candidate only if the licence gate opens (allow-listed companies keep theirs either way), full document figures for demo companies A and B, A's/B's peers at all three band steps and the OCR reference filings (check asserts no others; C needs API figures only), stored explanations for every `62.100` default group; `pnpm seed:full` local-only and gitignored: `pnpm ingest` and `pnpm derive` for all of `62.100`, documents only for a list the user gives, no model call (classifications from the committed seed; no explanation text on `full`, with a notice; Story 5.7, decision 3); licence gate before the demo seed is published; AI test mode on stored output with FR-53 and digest checks at load; no runtime call to register/model (test asserts); no email; demo A (typical consultancy), B (loss-making product company with a large gap against a stages 1–3 group), C (`69.202` uncovered); other `62.100` companies show "Ikke i demodataene" for document figures; README of the commands it lists, with the three demo orgnrs (Story 5.7, decision 2b); no secret needed.
 
 **Stage 2 / Stage 3 (backlog only, not for v1 stories)**
 
@@ -114,7 +114,7 @@ PRD ids are kept (FR numbers are stable; out-of-order ids are as in the PRD). St
 
 ### NonFunctional Requirements
 
-- NFR1: Peer group assembly under 1 s (PRD §7 Performance; TN "Performance targets"; FR-20).
+- NFR1: Peer group assembly under 1 s, as the median of five runs after a warm-up (Meinich, 2026-12-08) (PRD §7 Performance; TN "Performance targets"; FR-20).
 - NFR2: A complete analysis renders within a few seconds, reading only stored figures (PRD §7; TN "Performance targets").
 - NFR3: Money is never a float: filed amounts integer øre, derived amounts/ratios exact decimals, including intermediates; rounding only at display (AGENTS.md non-negotiable; PRD §7 Correctness of money; AD-8).
 - NFR4: The model never calculates: only fixed-category classification and explanatory text; enforced by the FR-53 test, never weakened (AGENTS.md; PRD §8 Safety of generated text).
@@ -221,7 +221,7 @@ PRD ids are kept (FR numbers are stable; out-of-order ids are as in the PRD). St
 - [Search] Wrong length → "Organisasjonsnummeret må ha 9 siffer"; nine digits with a wrong check digit → "Ugyldig organisasjonsnummer" (EXPERIENCE.md, AD-5).
 - [Seed] A 62.100 company in the register with no filing in the loaded data: identification only, "Vi har ikke et levert regnskap for dette selskapet ennå." (EXPERIENCE.md, FR-73).
 - [OCR] FR-28's batch part is v1: the OCR story extracts and reconciles 2021–2025 as data and as the SM-2 measurement; every display of multi-year data stays in the backlog.
-- [Measurement] Embeddings (FR-68) are the last story in the measurement epic and the first v1 item cut; pgvector leaves Deferred when that story starts.
+- [Measurement] Embeddings (FR-68) were the last story in the measurement epic and the first v1 item cut; Story 5.3 is cut (Meinich, 2026-12-08) and pgvector stays Deferred.
 - [Search] Spaces stripped, nine digits, modulus-11 check digit with the message "Ugyldig organisasjonsnummer", unit-tested with valid, mistyped and spaced numbers; the listed `GET /api/sok` endpoint and the route-manifest test (AD-12).
 - [Seed] A separate state for a `62.100` company that is in the register but has no filing in the seed.
 - [Seed] The licence gate assessed (and recorded) before the demo seed is published.
@@ -391,11 +391,11 @@ FR-62: Epic 1, 3, 5 — Tabs: Oversikt, Peers and Nøkkeltall og gap in Epic 1 (
 FR-64: Epic 1, 2, 3, 5 — Filing year and read date: stored by Story 1.3a (and per document by Story 2.1b), and shown for the subject in the company header by Story 1.6b; the subject's document read date in every kroner drill-down (Story 3.7) and the range of the peer group's read dates in the waterfall's drill-down (Story 3.8); the filing year and read dates of a document-based peer aggregate in Story 5.4, moved there from Epic 3 by its retrospective (PDF and saved parts in Epic 6)
 FR-65: Epic 1, 5 — Source credit in Story 1.6b; the document-figure paragraph published in Story 5.4, with the licence assessment
 FR-66: Epic 2 — Withdrawn company removed from stored data (saved-analysis part in Epic 6)
-FR-68: Epic 5 — Embeddings for the ablation, cut first
+FR-68: Epic 5 — Embeddings for the ablation: **cut** with Story 5.3 (Meinich, 2026-12-08); SM-1 reports three layers
 FR-69: Epic 1 — URL is the state: the URL module in Story 1.6a, the route in Story 1.6b (stage-2 part in Epic 6)
 FR-70: Epic 5, 2 — Labelled set, from week 1 (its documents read in Story 2.5d)
 FR-71: Epic 2, 3 — Subject's filing fails reconciliation (engine and header in Epic 2; document rows in Story 3.1b)
-FR-72: Epic 1, 5 — Slik fungerer Peerless: the page and its "Kilder og lisens" section in Story 1.6b; the document-figure paragraph in Story 5.4; the rest in Story 5.6, and the four-layer result in Story 5.3
+FR-72: Epic 1, 5 — Slik fungerer Peerless: the page and its "Kilder og lisens" section in Story 1.6b; the document-figure paragraph in Story 5.4; the rest in Story 5.6 (Story 5.3's four-layer result is cut, Meinich, 2026-12-08)
 FR-73: Epic 1, 5 — Running locally: step-1 ingest in Story 1.3a and the seed path in Story 1.3b; complete in Epic 5 (demo seed 5.4, explanations in the seed 5.5a and 5.5b, `pnpm seed:full` and the fresh clone 5.7)
 FR-5, FR-33 to FR-51, FR-63, FR-67: Epic 6 — backlog (stage 2)
 
@@ -419,7 +419,7 @@ Every 62.100 company has, for its default peer group, a stored explanation marke
 
 ### Epic 5: Prove it and make it runnable — measurement, demo seed and About page
 The labelled set (30 × 30 in 62.100, started in week 1 as calendar work, in parallel with Epics 1–4) and the layer-by-layer ablation, with embeddings last and cut first; the demo seed with companies A, B and C, the licence gate, the allow-list test and the 30-explanation review recorded in `docs/ai-sessions/`; "Slik fungerer Peerless" completed around the "Kilder og lisens" section Story 1.6b created, with the document-figure paragraph published with the licence assessment (Story 5.4) and results once they exist; the 62.100 entry in `seed/coverage.json` set to measured: true with a reference to its measurement report (FR-3); the first visit (Story 5.8, from issue #105): demo examples on the front page, each tab's question as its heading, a Norwegian tab name, linked peer names, a shorter peer list and the margin waterfall open; the README proven from a fresh clone.
-**FRs covered:** FR-3 (62.100 measured), FR-10 and FR-11 (both signals switched off in v1 by the measurement), FR-13 (the bands measured; Meinich decides), FR-14 to FR-16 (no flag, no shown basis, three funnel stages in v1), FR-54 (the 30-explanation review), FR-64 (the read dates of a document-based peer aggregate), FR-65 (document-figure paragraph), FR-68, FR-70, FR-72 (remaining sections), FR-73 (complete); FR-15 to FR-17, FR-27, FR-30, FR-61 and FR-62 for the first visit (Story 5.8)
+**FRs covered:** FR-3 (62.100 measured), FR-10 and FR-11 (both signals switched off in v1 by the measurement), FR-13 (the bands measured; Meinich decides), FR-14 to FR-16 (no flag, no shown basis, three funnel stages in v1), FR-54 (the 30-explanation review), FR-64 (the read dates of a document-based peer aggregate), FR-65 (document-figure paragraph), FR-68 (cut with Story 5.3), FR-70, FR-72 (remaining sections), FR-73 (complete); FR-15 to FR-17, FR-27, FR-30, FR-61 and FR-62 for the first visit (Story 5.8)
 
 ### Epic 6 (backlog, no stories): Stage 2 and stage 3
 Every stage-2 and stage-3 FR, and the stage-2/3 parts of split FRs, as listed under "Stage 2 / Stage 3" above. Not broken into stories; AGENTS.md: no stage 2 or 3 work until v1 runs from a fresh clone.
@@ -441,8 +441,9 @@ For sprint planning. Story numbers stay as they are; some stories are split into
   7. Story 5.5a, the explanation input and the new full run, then Story 5.5b, the 30-explanation review and the seed (split by the Epic 4 retrospective)
   8. Story 5.8, the first visit (issue #105), before 5.6 so the about page describes the interface as it ends (Meinich, 2026-12-04)
   9. Story 5.6, "Slik fungerer Peerless" in full
-  10. Story 5.3, embeddings (cut first)
-  11. Story 5.7, the final fresh-clone confirmation
+  10. Story 5.7, the final fresh-clone confirmation
+
+  Story 5.3, embeddings, is **cut** (Meinich, 2026-12-08) and is not built.
 - **Runnability:** from Story 1.3b, CI migrates a fresh database and loads the committed seed on every pull request (AD-16), so whether Peerless runs from a fresh database is known throughout, not discovered at the end. Story 5.7 is the final confirmation on a clean machine.
 - **The cut order** follows the technical note: stage 3 first, then stage 2, then embeddings (Story 5.3). The labelled set (5.1), the OCR measurement (2.3) and v1 itself are never cut.
 
@@ -2614,7 +2615,9 @@ So that the report shows where the improvement comes from, and whether the model
 **Then** `seed/coverage.json` has the 62.100 entry `{"code": "62.100", "measured": true, "report": "analysis/output/<file>.md", "sha256": "…"}`, with the report path and its SHA-256, not only the flag
 **And** `pnpm seed` accepts the entry, and the CI seed job passes with it
 
-### Story 5.3: Embeddings — last, and cut first
+### Story 5.3: Embeddings — last, and cut first («Cut»)
+
+**Cut (Meinich, 2026-12-08, Story 5.7 decision 1).** Not built in v1: SM-1 reports three layers, pgvector stays Deferred, and FR-68 is cut. The story is kept below as written.
 
 As a sensor assessing the project,
 I want description embeddings measured as one optional layer,
@@ -2825,7 +2828,7 @@ So that the project is demonstrably runnable without the authors' keys or accoun
 **Acceptance Criteria:**
 
 **Given** a clean machine with only the README's prerequisites and no keys
-**When** the README's five commands are run
+**When** the README's commands are run
 **Then** they reach a complete analysis for demo companies A, B and C, and the full test suite, AI test mode included, passes
 **And** the result is recorded in the PR (machine, date, commands, output)
 
@@ -2841,7 +2844,7 @@ So that the project is demonstrably runnable without the authors' keys or accoun
 **When** it runs
 **Then** it runs both batch steps without a model: step 1 in Docker (`pnpm ingest`, register data and API key figures for all of 62.100) and step 2's `pnpm derive`; it exports with `pnpm seed:export` to a gitignored path (listed in `.gitignore`, never committed), and loads through the same loader as `pnpm seed`, with the manifest's dataset `full`, truncating and replacing the loaded dataset (AD-9, AD-16)
 **And** given a list of orgnrs, it also runs `pnpm ingest --documents <list>` before `pnpm derive`; without one it reads no document (test)
-**And** it never calls a model and needs no key: classifications are taken from the committed seed, and the committed explanations are shown only where their stored digest matches the engine output for the loaded dataset, otherwise none, with a notice (FR-73, AD-13); `pnpm classify` is not part of it (test: the script names no model client)
+**And** it never calls a model and needs no key: classifications are taken from the committed seed, and no explanation text is exported, loaded or shown on `full`: the card shows a notice instead (Story 5.7, decision 3; FR-73, AD-13); `pnpm classify` is not part of it (test: the script names no model client)
 **And** the README says what `pnpm seed:full` builds — register data and API key figures for all of 62.100, documents only for a list the user gives, about 21 s per document — and that new classifications need `pnpm classify`, run separately with a key
 **And** the "Ikke i demodataene" popover text is EXPERIENCE's — "Tallene fra årsregnskapsdokumentene er i denne versjonen bare lest inn for demoselskapene og sammenligningsgruppene deres. For dette selskapet sammenlignes bare nøkkeltallene fra Regnskapsregisterets API." — and names no command and promises no full dataset (test on the message file)
 

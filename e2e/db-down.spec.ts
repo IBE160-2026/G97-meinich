@@ -13,6 +13,7 @@ import { expect, test } from './fixtures.ts';
 import { expectHistoryLength, historyLength } from './history.ts';
 import nb from '../src/messages/nb.json' with { type: 'json' };
 import { DEMO_COMPANIES } from '../src/demo-companies.ts';
+import { noSidewaysScroll } from './seed.ts';
 
 const ORGNR = DEMO_COMPANIES[0].orgnr; // demo company A; any valid orgnr is read
 // What an error could leak: the driver's message, the address, the role,
@@ -36,14 +37,25 @@ const DETAILS = [
 // rendered. The page shows no digest text.
 const RENDERED_DETAILS = [...DETAILS, /digest/i];
 
-for (const path of ['/', `/analyse/${ORGNR}`, `/analyse/${ORGNR}/peers`, `/analyse/${ORGNR}/oversikt?band=x`]) {
+const FAILING_PATHS = ['/', `/analyse/${ORGNR}`, `/analyse/${ORGNR}/peers`, `/analyse/${ORGNR}/oversikt?band=x`] as const;
+
+// Story 5.7 (deferred-work.md, the db-down entry): the analysis paths took 18-30 s, because postgres.js's reconnect
+// backoff grew with every failed connection (src/server/db.ts). Each answer must now come within 10 s, measured
+// around the request and the navigation; the `db-down` project's own limit is 15 s (playwright.config.ts).
+const ANSWER_MS = 10_000;
+
+for (const path of FAILING_PATHS) {
   test(`${path} answers 500 with the alert and no error details`, async ({ page, request }) => {
+    const asked = performance.now();
     const response = await request.get(path, { maxRedirects: 0 });
+    expect(performance.now() - asked).toBeLessThan(ANSWER_MS);
     expect(response.status()).toBe(500);
     const body = await response.text();
     for (const detail of DETAILS) expect(body, String(detail)).not.toMatch(detail);
 
+    const opened = performance.now();
     const shown = await page.goto(path);
+    expect(performance.now() - opened).toBeLessThan(ANSWER_MS);
     expect(shown?.status()).toBe(500);
     // Next.js serves its error shell and renders on the client: the root
     // layout with src/app/analyse/error.tsx in it, or for / the global error
@@ -84,6 +96,25 @@ test('/slik-fungerer-peerless answers 200 and says the dates could not be read',
   await expect(page.getByTestId('documents-credit')).toHaveText(nb['about.sources.documents']);
   await expect(page.locator('main [role="alert"]')).toHaveCount(0);
   for (const detail of RENDERED_DETAILS) await expect(page.locator('body'), String(detail)).not.toContainText(detail, { useInnerText: true });
+});
+
+// Story 5.7 (UX-DR68): the error states and the about page with the database down, at 320 px.
+test.describe('at 320 px', () => {
+  test.use({ viewport: { width: 320, height: 800 } });
+
+  for (const path of FAILING_PATHS) {
+    test(`${path}: the alert does not scroll sideways`, async ({ page }) => {
+      await page.goto(path);
+      await expect(page.locator('main [role="alert"]')).toHaveText(nb['search.failed']);
+      await noSidewaysScroll(page);
+    });
+  }
+
+  test('/slik-fungerer-peerless with the dates unread does not scroll sideways', async ({ page }) => {
+    await page.goto('/slik-fungerer-peerless');
+    await expect(page.getByTestId('about-age')).toHaveText(nb['about.age.failed']);
+    await noSidewaysScroll(page);
+  });
 });
 
 // Story 2.8: the analysis's error boundaries go back only while a

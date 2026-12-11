@@ -2,7 +2,7 @@
 title: 'Story 5.7: Runs from a fresh clone'
 type: 'feature'
 created: '2026-12-08'
-status: 'in-review'
+status: 'done'
 baseline_commit: '30af3f60075e1da56ea75d7dc5b2845eb1e39283'
 route: 'dispatch'
 review_loop_iteration: 0

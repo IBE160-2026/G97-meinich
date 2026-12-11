@@ -3,7 +3,7 @@
 **Date:** 2026-12-08 to 2026-12-11
 **Tool:** Claude Code (Claude Opus 5.5), the BMAD session through `bmad-build`; a separate review session checked its output and ran the clean-machine run
 **Story / issue:** #110, Story 5.7 (FR-73, NFR29/SM-7, NFR31/SM-9)
-**Result:** branch `story/5.7-fresh-clone`, `b7c49a8` … `8179ef1`; spec `_bmad-output/implementation-artifacts/spec-5-7-runs-from-a-fresh-clone.md` (decisions, Spec Change Log, Review Triage Log rows 1–39)
+**Result:** PR #112, merged as `197df5a`; branch `story/5.7-fresh-clone`, `b7c49a8` … `9984d07`; spec `_bmad-output/implementation-artifacts/spec-5-7-runs-from-a-fresh-clone.md` (decisions, Spec Change Log, Review Triage Log rows 1–39)
 
 ## Goal
 
@@ -36,6 +36,12 @@ Meinich's prompts reached this session through the review session, which relayed
   - The date of the review session's synthetic and step-7 run: the BMAD session noticed that the relayed «2026-12-10» came before its own OOM crash at 07:41 UTC on 2026-12-11. The review session confirmed 2026-12-11 from `run.step2` id 1204.
 - **Stopped and reported, not retried:** the BMAD session's full verification on 2026-12-11. The `synthetic` project crashed on memory (Target crashed, worker exit 3221225794), and Claude Code killed the task. Following the rule «stop and say so; do not split or skip tests», the session did not restart it. The review session ran `synthetic` and step 7 in Meinich's terminal.
 - **Rejected:** the findings marked reject or false in the Review Triage Log (rows 23–33), each with its reason.
+
+## Merge
+
+- **CI:** green on the final head `9984d07` (run 48779785987, 2026-12-11 12:10–12:27 UTC).
+- **Review:** the review session's final pass on `9984d07`, posted as «Comment» from Meinich's account: https://github.com/IBE160-2026/G97-meinich/pull/112#pullrequestreview-6298599054. It is the PR's only review; Meinich posted no separate review of his own. Nothing blocked the merge. It has one nit, inline on `test/no-egress.mjs:4`: the header says the guard refuses «every outgoing socket and name lookup», but `dns.resolve*` and `dns.Resolver` go through c-ares, not `dns.lookup`, and are not refused (only the DNS query could leave; the TCP connect after it is refused). Nothing calls `dns.resolve` today, and AGENTS.md names the four patched calls correctly. Deferred to issue #111 in `deferred-work.md`.
+- **Merged:** PR #112 by Meinich, 2026-12-11 12:54:26 UTC, as `197df5a`. Issue #110 is closed.
 
 ## Links
 

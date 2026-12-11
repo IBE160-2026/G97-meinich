@@ -8,6 +8,22 @@ Repoet inneholder gruppens applikasjon og dokumentasjon av utvikling, testing og
 
 - Christian Meinich
 
+## For the grader
+
+- **Run it:** the seven commands under "Running Peerless locally" below. No API key, account or hosted service is needed. `pnpm seed` takes 2–3½ minutes.
+- **What to open:**
+  - **Demo A, [TRETOEN AS](http://localhost:3000/analyse/922425620/oversikt):** Oversikt, and on "Nøkkeltall og gap" the margin waterfall.
+  - **Demo B, [HUMA AS](http://localhost:3000/analyse/912159329/verdi):** Verdi; type an EV/EBIT multiple to see the value.
+  - **Demo C, [KANTALL AS](http://localhost:3000/analyse/967534579):** a company in an industry Peerless does not cover.
+  - `/slik-fungerer-peerless` explains the method, what was measured and the limits.
+  - Every kroner amount has "Hvordan er dette regnet?", which shows how it was computed.
+- **Peer selection in v1** is industry and size band only. The business-model fingerprint and the AI classification were measured against a labelled set and gave no clear gain, so both are off (Story 5.2, [analysis/output/layer-measurement-62100.md](analysis/output/layer-measurement-62100.md)). The Peers tab and the about page say so.
+- **How it was built with AI:**
+  - The stories are in [epics.md](_bmad-output/planning-artifacts/epics.md) and their status in [sprint-status.yaml](_bmad-output/implementation-artifacts/sprint-status.yaml).
+  - Each story went through one issue, one branch and one pull request with a review.
+  - [docs/ai-prompts.md](docs/ai-prompts.md) holds the prompts verbatim, [docs/ai-sessions/](docs/ai-sessions/) one file per session, and [docs/ai-log.md](docs/ai-log.md) the lessons, with the AI output that was corrected or rejected.
+  - Each epic ends with a retrospective, the latest [Epic 5's](_bmad-output/implementation-artifacts/epic-5-retro-2026-12-11.md).
+
 ## Running Peerless locally
 
 **Prerequisites.** Git; Node 24.21.0 (see `.nvmrc`); Docker, running (Docker Desktop on Windows and macOS); and [uv](https://docs.astral.sh/uv/) 0.12.10, needed only for the step-1 tests (`pnpm test:ingest`). pnpm 12.11.2 comes from `packageManager` in `package.json` through corepack. No API key, account, email or hosted service is needed, and nothing the app does at runtime calls the register or a model.
@@ -37,13 +53,6 @@ The front page searches the companies in the local database by name or organisat
 - **C — 967534579 KANTALL AS:** in 69.202, an industry Peerless does not cover. It shows the uncovered state from API figures alone.
 
 Run the production build with `pnpm start`, as above, not `next dev`: the rate limit below and every test assume the built app.
-
-**Rate limit.** Every request the server answers (pages, their RSC payloads and prefetches, 404s and `GET /api/sok`) is counted per client address in `src/proxy.ts`: 60 analysis and 60 search requests a minute (`src/rate-limit/budgets.ts`). Over budget, a page answers 429 with "Det er gjort mange oppslag fra denne adressen på kort tid. Vent litt, og prøv igjen." and no figures, and the search field shows the same text. No address is stored: the counters hold salted hashes in memory only, and the logs (one JSON line per event, `src/logger.ts`) carry no address, header or path. Known v1 limitations:
-
-- The counters live in the one `next start` process. They are not shared between processes or serverless instances and are lost on restart.
-- The window is fixed, not sliding: one address can send a full budget at the end of one window and another at the start of the next, up to twice the budget within a minute.
-- The address is the rightmost `X-Forwarded-For` entry. With no proxy in front, `next start` fills that header from the socket only when the client sent none, so a client can choose its own key. **A client that sends a new value with every request gets a fresh budget every time, so locally the limit does not stop anyone from harvesting the open pages.** It cannot lift the limit for anyone else, and an exhausted address stays refused. Each covered analysis also reads its industry's whole candidate pool, uncached. This is accepted for the local v1 run; the deployment gate below closes it.
-- **Persistent rate limiting is a gate before any public deployment** (technical note, AD-10): the limit must be shared across instances; the client address must be read from what the hosting platform sets, not from a header the client can send, with a test that a client-set `X-Forwarded-For` does not lift anyone else's limit; and an IPv6 address must be keyed by its /64 prefix, since one client usually holds a whole /64.
 
 ### Full verification (optional)
 
@@ -85,6 +94,15 @@ node scripts/seed-state.ts --compare .local/seed-state-1.json .local/seed-state-
 `pnpm test:e2e` runs one worker, locally and on CI (`workers: 1` in `playwright.config.ts`): with Playwright's default, a Chromium for each of half the CPU cores, beside the two production servers, full runs in Stories 2.7 and 2.8 stopped on low memory, and with one worker they passed.
 
 The `synthetic` project's three specs, `e2e/failed-subject.spec.ts`, `e2e/synthetic-currency.spec.ts` and `e2e/synthetic-documents.spec.ts`, add synthetic companies ("SYNTETISK TESTSELSKAP AS", "SYNTETISK USD-SELSKAP AS", "SYNTETISK DOKUMENTSELSKAP AS" and its ten peers) to the local database through `SUPABASE_DB_URL` and remove them again when they end; they refuse any host but `localhost` and `127.0.0.1`. A run stopped halfway leaves them behind; while they are there `pnpm seed:export` refuses (their document columns are not on the allow-list), and `pnpm seed` or the next e2e run (its global setup) removes them.
+
+### Rate limit
+
+Every request the server answers (pages, their RSC payloads and prefetches, 404s and `GET /api/sok`) is counted per client address in `src/proxy.ts`: 60 analysis and 60 search requests a minute (`src/rate-limit/budgets.ts`). Over budget, a page answers 429 with "Det er gjort mange oppslag fra denne adressen på kort tid. Vent litt, og prøv igjen." and no figures, and the search field shows the same text. No address is stored: the counters hold salted hashes in memory only, and the logs (one JSON line per event, `src/logger.ts`) carry no address, header or path. Known v1 limitations:
+
+- The counters live in the one `next start` process. They are not shared between processes or serverless instances and are lost on restart.
+- The window is fixed, not sliding: one address can send a full budget at the end of one window and another at the start of the next, up to twice the budget within a minute.
+- The address is the rightmost `X-Forwarded-For` entry. With no proxy in front, `next start` fills that header from the socket only when the client sent none, so a client can choose its own key. **A client that sends a new value with every request gets a fresh budget every time, so locally the limit does not stop anyone from harvesting the open pages.** It cannot lift the limit for anyone else, and an exhausted address stays refused. Each covered analysis also reads its industry's whole candidate pool, uncached. This is accepted for the local v1 run; the deployment gate below closes it.
+- **Persistent rate limiting is a gate before any public deployment** (technical note, AD-10): the limit must be shared across instances; the client address must be read from what the hosting platform sets, not from a header the client can send, with a test that a client-set `X-Forwarded-For` does not lift anyone else's limit; and an IPv6 address must be keyed by its /64 prefix, since one client usually holds a whole /64.
 
 ### Local database
 

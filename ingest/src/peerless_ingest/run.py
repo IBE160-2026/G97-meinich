@@ -9,11 +9,20 @@ in øre.
     python -m peerless_ingest --documents <file>  (`pnpm ingest --documents <file>`)
     python -m peerless_ingest --reread <file>     (`pnpm ingest --reread <file>`)
     python -m peerless_ingest --reread-all <file> (`pnpm ingest --reread-all <file>`)
+    python -m peerless_ingest --check-list <file> (`pnpm ingest --check-list <file>`)
 
 Prints a summary per industry code, or in documents mode per document status
 and year. Stores no ratio, distribution or derived amount (AD-1, AD-15): the
 only arithmetic is the two reconciliation rules (`reconcile`, Story 2.2) and
 the × 100 to øre.
+
+Check-list mode (Story 5.9, L599) reads a document list's form only, as
+the three list modes read it (`read_document_list`), and exits 0 on a
+well-formed list and 2, with the reason, on a malformed one. It opens no
+connection, reads no configuration and needs no reader version, so
+`pnpm seed:full` can check its `--documents` list before `pnpm seed`;
+whether each orgnr is a stored company with a covered primary code is
+checked only when the list is run.
 
 The normal run fetches no filed document (Meinich, 2026-10-20): reading
 documents takes about 21 s each and runs only when asked for, with a list.
@@ -1538,11 +1547,16 @@ def _progress(message: str) -> None:
 
 
 ORGNR = re.compile(r"[0-9]{9}")
-USAGE = "usage: python -m peerless_ingest [--companies-only | --documents <file> | --reread <file> | --reread-all <file>]"
+USAGE = (
+    "usage: python -m peerless_ingest"
+    " [--companies-only | --documents <file> | --reread <file> | --reread-all <file> | --check-list <file>]"
+)
 DOCUMENTS = "--documents"
 REREAD = "--reread"
 REREAD_ALL = "--reread-all"
 LIST_MODES = (DOCUMENTS, REREAD, REREAD_ALL)
+# The form check of a list, with no run (Story 5.9, L599).
+CHECK_LIST = "--check-list"
 # The reader version, set by scripts/run-ingest.ts from `git log -1
 # --format=%H -- ingest/` (Story 2.3b). Required by documents and re-read mode.
 READER_COMMIT_ENV = "PEERLESS_READER_COMMIT"
@@ -1664,12 +1678,24 @@ def _raise_terminated(signum: int, frame: object) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     """`argv` is the command line after the program name (sys.argv[1:] when
     None, as from the `peerless-ingest` script): empty for a normal run,
-    exactly `--companies-only`, `--documents <file>`, `--reread <file>` or
-    `--reread-all <file>`.
+    exactly `--companies-only`, `--documents <file>`, `--reread <file>`,
+    `--reread-all <file>` or `--check-list <file>`.
     Anything else, a file that is not a valid document list, or, for the
-    last three, a missing or malformed PEERLESS_READER_COMMIT, exits 2
-    before any request or connection."""
+    three list modes, a missing or malformed PEERLESS_READER_COMMIT, exits 2
+    before any request or connection. `--check-list` reads the list only:
+    0 when it is well-formed, 2 when not, and no run."""
     args = list(sys.argv[1:] if argv is None else argv)
+    if len(args) == 2 and args[0] == CHECK_LIST:
+        try:
+            checked = read_document_list(Path(args[1]))
+        except BadDocumentList as error:
+            print(f"{USAGE}; {error}", file=sys.stderr)
+            return 2
+        print(
+            f"{args[1]}: a well-formed document list of {len(checked.orgnrs)} companies; whether each is a stored"
+            " company with a covered primary code is checked when the list is run"
+        )
+        return 0
     document_list: DocumentList | None = None
     reader_commit = ""
     cache: ocr_cache.Cache | None = None

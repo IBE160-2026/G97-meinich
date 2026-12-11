@@ -2,7 +2,12 @@
 // locally and load it (Story 5.7; FR-73; technical note AD-9, AD-16).
 //
 // A wrapper over the existing batch steps and loader; it adds no step of its
-// own. In this order (spec decision 7b):
+// own. With `--documents <file>` it first checks the list's form with
+// `pnpm ingest --check-list <file>` (step 1's own list rules, no database,
+// no derive; Story 5.9, L599): a malformed list stops it before step 1
+// below, with nothing changed. Whether each orgnr is a stored company with a
+// covered primary code can be checked only after steps 2 and 3, so step 4
+// still refuses such an orgnr there. Then, in this order (spec decision 7b):
 // 1. When register.explanation holds rows, `pnpm dump:explanations`, because
 //    the next step empties the table. If the dump refuses (fewer rows than
 //    the newest dump, an unreadable manifest, …), seed:full stops here with
@@ -134,7 +139,7 @@ export type SeedFullSteps = {
   readonly explanationRows: () => Promise<number>;
   readonly dumpExplanations: () => number;
   readonly seed: () => number;
-  /** scripts/run-ingest.ts's runIngest: step 1 in Docker, then derive, with both codes. */
+  /** scripts/run-ingest.ts's runIngest: step 1 in Docker, then derive (none after `--check-list`), with both codes. */
   readonly ingest: (argv: readonly string[]) => IngestOutcome;
   /** The newest run.step1 id, or null for an empty table; read as `ingest`, read-only, before anything runs. */
   readonly step1Baseline: () => Promise<string | null>;
@@ -183,6 +188,15 @@ export async function seedFull(root: string, argv: readonly string[], steps: See
     if (!existsSync(file) || !statSync(file).isFile()) {
       steps.say(`seed:full: refused, nothing run: --documents ${args.documents} is not a file`);
       return 2;
+    }
+    // The list's form, by step 1's own rules, before anything changes (decision 8).
+    const listChecked = steps.ingest(['--check-list', args.documents]).exit;
+    if (listChecked !== 0) {
+      steps.say(
+        `seed:full: refused, nothing changed: --documents ${args.documents} is not a well-formed document list ` +
+          `(pnpm ingest --check-list exited ${listChecked}; step 1's reason is above)`,
+      );
+      return listChecked;
     }
   }
   const out = path.resolve(root, args.out);

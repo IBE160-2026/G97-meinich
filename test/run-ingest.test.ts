@@ -114,6 +114,10 @@ describe('argument passthrough', () => {
       args: ['--reread-all', CONTAINER_DOCUMENTS_FILE],
       documentsFile: 'seed/document-run.json',
     });
+    expect(stepArgs(['--check-list', 'seed/document-run.json'])).toEqual({
+      args: ['--check-list', CONTAINER_DOCUMENTS_FILE],
+      documentsFile: 'seed/document-run.json',
+    });
     for (const argv of [
       ['--reread'],
       ['--reread', '--rm'],
@@ -136,6 +140,10 @@ describe('argument passthrough', () => {
       ['--documents', 'a.json', '--companies-only'],
       ['--companies-only', '--documents', 'a.json'],
       ['--documents', 'a,readonly=false.json'],
+      ['--check-list'],
+      ['--check-list', 'a.json', 'b.json'],
+      ['--check-list', 'a.json', '--documents', 'b.json'],
+      ['--check-list', 'a,readonly=false.json'],
     ]) {
       expect(stepArgs(argv), argv.join(' ')).toHaveProperty('error');
     }
@@ -367,6 +375,38 @@ describe('main runs pnpm derive after step 1', () => {
     expect(vi.mocked(process.stderr.write).mock.calls.join(' ')).toContain('pnpm derive failed');
     fakeExits(1, 1);
     expect(main(dir, [])).toBe(1);
+  });
+
+  // Story 5.9, L599: seed:full checks its --documents list's form before pnpm seed.
+  it('--check-list runs no derive', () => {
+    vi.stubEnv('INGEST_DATABASE_URL', '');
+    for (const [step1, exit] of [
+      [0, 0],
+      [2, 2],
+    ] as const) {
+      vi.mocked(spawnSync).mockClear();
+      fakeExits(step1, 0);
+      expect(runIngest(dir, ['--check-list', 'run.json'])).toEqual({ exit, step1, derived: null });
+      expect(deriveCalls()).toEqual([]);
+      // No reader version is asked of git, and no database URL is needed or passed.
+      expect(vi.mocked(spawnSync).mock.calls.filter((call) => call[0] === 'git')).toEqual([]);
+      expect(dockerCalls()).toEqual([
+        ['build', '--tag', 'peerless-ingest:local', path.join(dir, 'ingest')],
+        [
+          'run',
+          '--rm',
+          '--network',
+          'none',
+          '--mount',
+          `type=bind,source=${path.join(dir, 'run.json')},target=${CONTAINER_DOCUMENTS_FILE},readonly`,
+          'peerless-ingest:local',
+          '--check-list',
+          CONTAINER_DOCUMENTS_FILE,
+        ],
+      ]);
+    }
+    expect(existsSync(path.join(dir, OCR_CACHE_DIR))).toBe(false);
+    expect(runIngest(dir, ['--check-list', 'absent.json'])).toEqual({ exit: 2, step1: null, derived: null });
   });
 
   // Story 5.7: seed:full tolerates one step-1 failure only when derive exited 0, which the runner's code hides.

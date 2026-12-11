@@ -473,6 +473,33 @@ def test_bad_list_entry_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         assert run.main([mode, str(file)]) == 2
 
 
+def test_check_list_mode_opens_no_connection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Story 5.9, L599: `pnpm seed:full` checks its --documents list's form
+    # before `pnpm seed`. The mode reads the list only: no connection, no
+    # configuration, no reader version; 0 on a well-formed list, 2 with the
+    # reason on a malformed one.
+    def not_called(*args: object, **kwargs: object) -> None:
+        raise AssertionError("--check-list reads the list only")
+
+    monkeypatch.setattr(run.write, "connect", not_called)
+    monkeypatch.setattr(run.config_module, "load_config", not_called)
+    monkeypatch.setattr(run.config_module, "database_url", not_called)
+    monkeypatch.delenv(run.READER_COMMIT_ENV, raising=False)
+    monkeypatch.delenv("INGEST_DATABASE_URL", raising=False)
+    good = tmp_path / "good.json"
+    good.write_text(json.dumps([ORGNR, {"orgnr": "919951834", "years": [2025]}]), encoding="utf-8")
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps([ORGNR, ORGNR]), encoding="utf-8")
+
+    assert run.main(["--check-list", str(good)]) == 0
+    assert "a well-formed document list of 2 companies" in capsys.readouterr().out
+
+    assert run.main(["--check-list", str(bad)]) == 2
+    assert capsys.readouterr().err.endswith(f"{bad}: an orgnr is listed twice\n")
+
+
 def test_year_asked_but_not_listed_is_named(stored: psycopg.Connection, cfg: Config, monkeypatch: pytest.MonkeyPatch) -> None:
     # The entry asks for 2024 and 2025; the register lists only 2025. 2024 is
     # not fetched, and is named and counted, not a failure.

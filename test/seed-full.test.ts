@@ -131,6 +131,13 @@ describe('pnpm seed:full', () => {
     expect(said.join('\n')).toContain('is not a well-formed document list');
   });
 
+  it('says the list check did not run when step 1 never started, and changes nothing', async () => {
+    const { steps, calls, said } = fakes({ rows: 4573, ingest: { '--check-list': { exit: 1, step1: null, derived: null } } });
+    expect(await seedFull(root, ['--documents', LIST], steps)).toBe(1);
+    expect(calls).toEqual(['ingest --check-list <list>']);
+    expect(said).toEqual(['seed:full: refused, nothing changed: the list check did not run (exit 1); its reason is above']);
+  });
+
   it('dumps explanations first when the table holds rows', async () => {
     const { steps, calls } = fakes({ rows: 4573 });
     expect(await seedFull(root, [], steps)).toBe(0);

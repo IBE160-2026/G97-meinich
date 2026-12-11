@@ -111,8 +111,12 @@ and every failure, also when it ends in an exception, whose class and
 message are recorded before it is raised again. Each deleted orgnr is
 appended in the deleting transaction. SIGTERM (`docker stop`) is such an
 exception: the run raises `Terminated`, ends its record with it and exits
-143 (Story 5.9, L137). SIGKILL (`docker kill`, the OOM killer) cannot be
-caught: its record stays open, which `pnpm seed` prints as not ended.
+143 (Story 5.9, L137). Not in every window: a SIGTERM while the record is
+being started or ended (`write.start_run`, `write.end_run`, inside
+`_end_run_after_error`), or one that interrupts a query so that the end
+write on the same connection fails, leaves the record open, as SIGKILL
+(`docker kill`, the OOM killer), which cannot be caught, always does;
+`pnpm seed` prints such a record as not ended.
 """
 
 from __future__ import annotations
@@ -1733,7 +1737,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         mode = "plain"
     summary: Summary | CompaniesOnlySummary | DocumentsOnlySummary | RereadSummary
     # SIGTERM becomes Terminated from here on, so a stopped run ends its
-    # record (Story 5.9, L137). Python runs the handler in the main thread
+    # record (Story 5.9, L137), except when it arrives while the record is
+    # being started or ended (start_run, end_run, _end_run_after_error) or
+    # interrupts a query so that the end write on this connection fails:
+    # the record then stays open, as after SIGKILL. Python runs the handler in the main thread
     # only, between bytecodes: a wait on a socket, a lock or a fetch worker
     # (a daemon thread) is interrupted and the exception raised there.
     # SIGKILL (`docker kill`, the OOM killer) cannot be caught: the record

@@ -190,13 +190,16 @@ export async function seedFull(root: string, argv: readonly string[], steps: See
       return 2;
     }
     // The list's form, by step 1's own rules, before anything changes (decision 8).
-    const listChecked = steps.ingest(['--check-list', args.documents]).exit;
-    if (listChecked !== 0) {
+    const listChecked = steps.ingest(['--check-list', args.documents]);
+    if (listChecked.exit !== 0) {
+      // step1 null: the runner stopped before step 1 ran (the image did not build, Docker is not running).
       steps.say(
-        `seed:full: refused, nothing changed: --documents ${args.documents} is not a well-formed document list ` +
-          `(pnpm ingest --check-list exited ${listChecked}; step 1's reason is above)`,
+        listChecked.step1 === null
+          ? `seed:full: refused, nothing changed: the list check did not run (exit ${listChecked.exit}); its reason is above`
+          : `seed:full: refused, nothing changed: --documents ${args.documents} is not a well-formed document list ` +
+              `(pnpm ingest --check-list exited ${listChecked.exit}; step 1's reason is above)`,
       );
-      return listChecked;
+      return listChecked.exit;
     }
   }
   const out = path.resolve(root, args.out);

@@ -88,6 +88,8 @@ describe('SPREAD_SQL', () => {
         await document(tx, ELSEWHERE, 2025);
         await column(tx, ELSEWHERE, 2025, 'current', '3333000');
         await fingerprint(tx, ELSEWHERE, 2025);
+        // pnpm analysis:spread reads as reader.
+        await tx`set local role reader`;
         rows = await tx.unsafe(SPREAD_SQL, [INDUSTRY]);
         elsewhere = await tx.unsafe(SPREAD_SQL, [OTHER_INDUSTRY]);
         throw new Rollback();

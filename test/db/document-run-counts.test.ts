@@ -60,6 +60,8 @@ describe('readDocumentRun', () => {
       admin.begin(async (tx) => {
         await store(tx, LISTED);
         await store(tx, UNLISTED);
+        // pnpm analysis:document-run reads as reader.
+        await tx`set local role reader`;
         read = await readDocumentRun(tx, [LISTED]);
         throw new Rollback();
       }),

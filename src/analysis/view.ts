@@ -24,10 +24,12 @@
 // Story 5.9 (L58): an orgnr segment with spaces ("813 235 552") redirects
 // to the canonical orgnr, on every tab and on the bare path of a
 // company with no tabs, so an analysis has one URL. The spaces are no
-// fallback: the target shows no notice for them. A redirect that has a
-// fallback keeps the query as it came, as above; the covered company's
-// redirect goes to the tab parsed, so an unknown tab lands on Oversikt
-// without the notice, as an uncovered company's redirect drops its tab.
+// fallback: the target shows no notice for them. A covered company's URL
+// that also fell back (an unknown tab, a value in the query) is not
+// redirected for its spaces: it renders with its notice, as the same URL
+// without spaces does, since a redirect to the tab parsed would turn an
+// unknown tab into Oversikt and lose the notice. A company with no tabs
+// redirects as above, the query as it came.
 //
 // Story 3.5: `urlContext` resolves `andel=median` with the engine's median
 // step on driftsmargin for the peer group the URL names (its band and
@@ -234,7 +236,7 @@ export function analysisView(subject: Subject | null, parsed: ParseResult, searc
     };
   }
 
-  if (state.fane === null || orgnrCompacted) {
+  if (state.fane === null || (orgnrCompacted && !fellBack)) {
     return {
       state: 'covered',
       redirect: redirectTo(state.fane ?? 'oversikt'),

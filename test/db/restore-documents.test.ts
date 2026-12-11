@@ -95,7 +95,7 @@ describe('restoreCounts', () => {
   const SECOND = '999999980';
 
   it('the count query reads the four tables', async () => {
-    const [before, after] = await rolledBack(async (tx) => {
+    const [before, after, who] = await rolledBack(async (tx) => {
       const counted = await restoreCounts(tx);
       await prepare(tx);
       await tx`insert into register.company (orgnr, navn, read_at) values (${SECOND}, 'TEST AS', now())`;
@@ -120,8 +120,12 @@ describe('restoreCounts', () => {
           insert into register.classification (orgnr, status, business_type, text_digest, model_id, prompt_hash, classified_at)
           values (${orgnr}, 'classified', 'konsulent', ${'0'.repeat(64)}, 'm', ${'0'.repeat(64)}, now())`;
       }
-      return [counted, await restoreCounts(tx)] as const;
+      // The CLI counts on its loader connection, as this file connects; the role is set explicitly all the same.
+      await tx`set local role loader`;
+      const [user] = await tx<{ who: string }[]>`select current_user::text as who`;
+      return [counted, await restoreCounts(tx), user?.who] as const;
     });
+    expect(who).toBe('loader');
     expect({
       documents: after.documents - before.documents,
       columns: after.columns - before.columns,

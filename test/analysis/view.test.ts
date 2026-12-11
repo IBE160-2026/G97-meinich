@@ -162,15 +162,19 @@ describe('covered company with a filing', () => {
         medianNotice: false,
         title: 'Peerless',
       });
-      // A fallback keeps the query as it came, so the target shows the notice.
-      const target = view(covered, spaced, '?band=x').redirect;
-      expect(target).toBe(`/analyse/${COVERED}/${fane}?band=x`);
-      const landed = analysisView(covered, parse(target ?? '', PATH_CONTEXT), '?band=x');
-      expect(landed).toMatchObject({ state: 'covered', redirect: null, fane, notice: true });
+      // A value that fell back is not redirected for the spaces: it renders with its notice.
+      expect(view(covered, spaced, '?band=x')).toMatchObject({ state: 'covered', redirect: null, fane, notice: true });
       // The canonical URL renders as it is.
       expect(view(covered, { orgnr: COVERED, fane }, '?band=1').redirect).toBeNull();
     },
   );
+
+  // Review of Story 5.9: redirecting to the tab parsed would make an unknown tab Oversikt and lose the notice.
+  it('a spaced orgnr with an unknown tab is not redirected and keeps the notice', () => {
+    const unspaced = view(covered, { orgnr: COVERED, fane: 'foo' });
+    expect(unspaced).toMatchObject({ redirect: null, fane: 'oversikt', notice: true });
+    expect(view(covered, { orgnr: '813%20235%20552', fane: 'foo' })).toEqual(unspaced);
+  });
 
   it('a spaced orgnr on the bare path redirects to Oversikt with the canonical orgnr', () => {
     expect(view(covered, { orgnr: '813 235 552' }, '?band=1').redirect).toBe(`/analyse/${COVERED}/oversikt?band=1`);

@@ -110,10 +110,10 @@ describe('Slik fungerer Peerless', () => {
       ['maling', fill('about.measure.ocr.sample', { innleveringer: '20' })],
       ['maling', fill('about.measure.ocr.figures', { tall: '804', andel: `89,9${NB}%`, feil: '2' })],
       ['maling', fill('about.measure.ocr.reconciled', { avstemt: '17', innleveringer: '20' })],
-      // Story 5.9, decision 1 (Meinich, 2026-12-11; FR-70): the labeller sentence, character for character.
+      // Story 5.9, decision 1 as changed in its Spec Change Log (Meinich, 2026-12-11; FR-70, #115): the labeller sentence, character for character.
       [
         'maling',
-        'Et utvalg av parene er merket av én person, bare ut fra selskapenes beskrivelse og nettside. For resten av parene følger merkingen av hvert selskaps viktigste inntektsmodell, som språkmodellen ChatGPT fylte ut og den samme personen gikk gjennom og godtok. For disse parene er klassifiseringen altså målt mot ChatGPTs vurdering. Ingen annen person har merket settet, så merkingen er ikke kontrollert mot en annen persons vurdering.',
+        'Et utvalg av parene er merket av én person, bare ut fra selskapenes beskrivelse og nettside. For resten av parene følger merkingen av hvert selskaps viktigste inntektsmodell, som en språkmodell fylte ut og den samme personen gikk gjennom og godtok. For disse parene er klassifiseringen altså målt mot en annen språkmodells vurdering. Ingen annen person har merket settet, så merkingen er ikke kontrollert mot en annen persons vurdering.',
       ],
     ];
     expect(expected).toHaveLength(9);

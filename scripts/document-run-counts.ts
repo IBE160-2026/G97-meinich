@@ -329,6 +329,39 @@ export function documentRunCounts(
   };
 }
 
+/** What `main` reads of the listed orgnrs' rows, before the `varer` dump. */
+export type DocumentRunRows = {
+  readonly documents: readonly DocumentRow[];
+  readonly columns: readonly ColumnRow[];
+  readonly fingerprints: readonly FingerprintRow[];
+  readonly engine: EngineCounts;
+};
+
+/**
+ * The documents, columns and fingerprints of the listed orgnrs only, and the
+ * engine's counts of their current columns (Story 5.9, L171: run on
+ * rolled-back rows by test/db/document-run-counts.test.ts). `sql` is the
+ * caller's: `main`'s read-only reader connection, or a test's transaction.
+ */
+export async function readDocumentRun(
+  sql: postgres.Sql | postgres.TransactionSql,
+  orgnrs: readonly string[],
+): Promise<DocumentRunRows> {
+  const documents = await sql<DocumentRow[]>`
+    select status, reader_commit from register.document where orgnr = any(${orgnrs}::text[])`;
+  const present = COUNT_FIELDS.map((field) => `case when ${field}_ore is not null then '${field}' end`).join(', ');
+  const columns = await sql<ColumnRow[]>`
+    select role, status, array_remove(array[${sql.unsafe(present)}], null) as present, digits_pass_fields
+      from register.document_column where orgnr = any(${orgnrs}::text[])`;
+  const fingerprints = await sql<FingerprintRow[]>`
+    select orgnr, filing_year, cost_of_goods_lo, cost_of_goods_hi, personnel_cost_lo, personnel_cost_hi,
+           asset_intensity_lo, asset_intensity_hi, inventory, capitalised_intangibles
+      from register.fingerprint where orgnr = any(${orgnrs}::text[])`;
+  const listed = new Set(orgnrs);
+  const engine = engineCounts((await sql.unsafe<DeriveInputRow[]>(DERIVE_SQL)).filter((row) => listed.has(row.orgnr)));
+  return { documents, columns, fingerprints, engine };
+}
+
 export async function main(root: string, argv: readonly string[]): Promise<number> {
   const label = argv[0];
   if (argv.length !== 1 || label === undefined || !LABEL.test(label)) {
@@ -343,18 +376,8 @@ export async function main(root: string, argv: readonly string[]): Promise<numbe
   const orgnrs = JSON.parse(readFileSync(path.join(root, ...DOCUMENT_RUN_FILE.split('/')), 'utf8')) as string[];
   const sql = postgres(url, { max: 1, onnotice: () => {}, connection: { default_transaction_read_only: true } });
   try {
-    const documents = await sql<DocumentRow[]>`
-      select status, reader_commit from register.document where orgnr = any(${orgnrs}::text[])`;
-    const present = COUNT_FIELDS.map((field) => `case when ${field}_ore is not null then '${field}' end`).join(', ');
-    const columns = await sql<ColumnRow[]>`
-      select role, status, array_remove(array[${sql.unsafe(present)}], null) as present, digits_pass_fields
-        from register.document_column where orgnr = any(${orgnrs}::text[])`;
-    const fingerprints = await sql<FingerprintRow[]>`
-      select orgnr, filing_year, cost_of_goods_lo, cost_of_goods_hi, personnel_cost_lo, personnel_cost_hi,
-             asset_intensity_lo, asset_intensity_hi, inventory, capitalised_intangibles
-        from register.fingerprint where orgnr = any(${orgnrs}::text[])`;
+    const { documents, columns, fingerprints, engine } = await readDocumentRun(sql, orgnrs);
     const listed = new Set(orgnrs);
-    const engine = engineCounts((await sql.unsafe<DeriveInputRow[]>(DERIVE_SQL)).filter((row) => listed.has(row.orgnr)));
     const dumpPath = path.join(root, ...VARER_DUMP_FILE.split('/'));
     let varer: VarerCounts | null = null;
     if (existsSync(dumpPath)) {

@@ -3,7 +3,7 @@
 **Date:** 2026-12-11
 **Tool:** Claude Code (Opus 5.5). The BMAD session did the work itself, with no subagent and no model call.
 **Story / issue:** [#115](https://github.com/IBE160-2026/G97-meinich/issues/115), a follow-up to Story 5.9, decision 1 (FR-70). The earlier session is [2026-12-11-story-5-9-epic-5-follow-ups.md](2026-12-11-story-5-9-epic-5-follow-ups.md).
-**Result:** branch `story/5.9-about-no-chatgpt` from `main` at `e8b372c`.
+**Result:** branch `story/5.9-about-no-chatgpt` from `main` at `e8b372c`. PR [#116](https://github.com/IBE160-2026/G97-meinich/pull/116), not merged.
 - `1e11c3a`: the copy and its test.
 - `0187840`: the spec's change-log entry.
 - This file.

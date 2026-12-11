@@ -24,7 +24,8 @@ FROM python:3.14.7-slim-trixie@sha256:51dafde81dbdb6ebde285137a295cf18a47ca95234
 # `tesseract --version` are identical (Story 5.9's Implementation Notes).
 # The snapshot's Release files have long
 # expired, hence Check-Valid-Until: no; they are still verified against the
-# Debian archive keyring. This replaces the base image's own debian.sources,
+# Debian archive keyring (`Signed-By`), so plain http, which the slim base
+# reads without extra certificates, gives the same packages as https. This replaces the base image's own debian.sources,
 # which names the same suites on deb.debian.org.
 COPY <<EOF /etc/apt/sources.list.d/debian.sources
 Types: deb

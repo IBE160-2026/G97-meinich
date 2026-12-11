@@ -48,8 +48,10 @@ describe('the step-1 image', () => {
     expect(uris.map((u) => u.length)).toEqual([1, 1]);
     const matches = uris.map(([uri]) => SNAPSHOT_URI.exec(uri ?? ''));
     expect(matches.map((match) => match?.[1])).toEqual(['debian', 'debian-security']);
-    const timestamps = new Set(matches.map((match) => match?.[2]));
-    expect(timestamps.size).toBe(1);
+    // The one timestamp whose package set was compared with the image before
+    // it (Story 5.9, Implementation Notes, area A): a new timestamp needs a new
+    // `dpkg-query -W` and `tesseract --version` comparison, and this line with it.
+    expect(matches.map((match) => match?.[2])).toEqual(['20261019T180000Z', '20261019T180000Z']);
     for (const stanza of stanzas) expect(stanza).toContain('Check-Valid-Until: no');
 
     // The sources are in place before apt first reads them, and no

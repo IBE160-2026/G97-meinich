@@ -1,10 +1,10 @@
 // One phone card of the Peers tab (Stories 2.7, 2.8): name; revenue and
 // driftsmargin; reason; the exclude or restore action. No basis and no flag
 // in v1 (Story 5.2).
-// Shared by the server-rendered first cards (peer-list.tsx) and the cards
-// "Vis alle" renders in the client (show-all-toggle.tsx), so both are the
-// same markup. It takes every label as a string and imports no engine
-// module; the action (peer-action.tsx) reads its own labels. The list's
+// Drawn by the phone's card list (show-all-toggle.tsx), the first cards and
+// every excluded one at once and the rest on "Vis alle" (Story 5.9), all
+// with the same markup. It takes every label as a string and imports no
+// engine module; the action (peer-action.tsx) reads its own labels. The list's
 // classes style the cards from the outside (CARD_LIST_CLASS), which keeps
 // each card's markup short. An excluded peer's card stays, in slate, its
 // name struck through and tagged "Ekskludert" (DESIGN.md "Peer list").
@@ -16,6 +16,7 @@
 // 24 px from `md`, as the row action is (DESIGN.md target-phone).
 import Link from 'next/link';
 import type { PeerDisplayRow } from '@/analysis/peer-rows';
+import type { Band } from '@/url/analysis-state';
 import { PeerAction } from './peer-action';
 
 /** The labels a card shows, from t() on the server. */
@@ -67,6 +68,7 @@ export function PeerCard({
   labels,
   first,
   capReached,
+  openOnRestore,
 }: {
   readonly row: PeerDisplayRow;
   readonly labels: PeerCardLabels;
@@ -74,6 +76,8 @@ export function PeerCard({
   readonly first: boolean;
   /** The URL holds MAX_EKSKL exclusions (peer-action.tsx). */
   readonly capReached: boolean;
+  /** The band at which a restore opens "Vis alle", for an excluded card past the first ones, or null (Story 5.9). */
+  readonly openOnRestore: Band | null;
 }) {
   return (
     <li data-testid="peer-card" data-excluded={row.excluded ? 'true' : undefined} className={row.excluded ? 'text-slate' : undefined}>
@@ -89,7 +93,13 @@ export function PeerCard({
         <dd>{row.hvorforMed}</dd>
       </dl>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-        <PeerAction orgnr={row.orgnr} navn={row.navn} excluded={row.excluded} capReached={capReached} />
+        <PeerAction
+          orgnr={row.orgnr}
+          navn={row.navn}
+          excluded={row.excluded}
+          capReached={capReached}
+          openOnRestore={openOnRestore}
+        />
       </div>
     </li>
   );

@@ -1,15 +1,21 @@
 // The no-egress guard (Story 5.7; FR-73, AD-7): preloaded with
 // `NODE_OPTIONS=--import ./test/no-egress.mjs` into the built server in every
 // e2e project (playwright.config.ts) and into CI's first `pnpm seed`, it
-// refuses every outgoing socket and name lookup to a host that is not the
-// loopback interface, where the local database runs. Nothing a user reaches
-// and nothing the seed load does may call the register or a model host; with
-// this guard such a call fails and leaves a line in the log, so the run fails.
+// refuses every socket connect and every `dns.lookup` to a host that is not
+// the loopback interface, where the local database runs. Nothing a user
+// reaches and nothing the seed load does may call the register or a model
+// host; with this guard such a call fails and leaves a line in the log, so the
+// run fails.
 //
-// It patches at the lowest level Node offers to JavaScript (decision 7d):
-// `net.Socket.prototype.connect` (which `net.connect`, `http.get`,
-// `https.get`, `tls.connect` and `fetch`, through undici, all reach),
-// `tls.connect`, `dns.lookup` and `dns.promises.lookup`.
+// It patches exactly four functions, at the lowest level Node offers to
+// JavaScript (decision 7d): `net.Socket.prototype.connect` (which
+// `net.connect`, `http.get`, `https.get`, `tls.connect` and `fetch`, through
+// undici, all reach), `tls.connect`, `dns.lookup` and `dns.promises.lookup`.
+// `dns.resolve*`, `dns.promises.resolve*` and `dns.Resolver` are not patched:
+// they send a DNS query through c-ares, which reaches the configured resolver
+// but no register or model host, and the connect that would follow the answer
+// is refused by the `net.Socket.prototype.connect` patch (Story 5.9,
+// deferred-work L612; no code in src/ or scripts/ calls them).
 //
 // With PEERLESS_EGRESS_DIR set, each process that loads it appends one line
 // to `<dir>/loaded.log` (the marker: a missing preload fails the check), and

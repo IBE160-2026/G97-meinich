@@ -11,7 +11,7 @@
 //   «vedvarer»).
 //
 // The lists are the decisions of Meinich, checkpoint 1, 2026-11-28 (spec
-// 4.3a, decisions 3–6 and Boundaries). Story 5.5's review of stored texts is
+// 4.3a, decisions 3–6 and Boundaries). Story 5.5b's review of stored texts is
 // where a missed phrase is added; a list is never made looser to let a text
 // through (the false-refusal guard in test/explanation/phrase-test.test.ts
 // holds every hit over nb.json, the legend and the figure test's good texts).

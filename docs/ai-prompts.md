@@ -8566,6 +8566,146 @@ Ingen modellkall, ingen rader endret, ikke rør docs/ai-prompts.md.
 
 Epic 5 is accepted with open items (Meinich, 2026-12-11). The PRD, the technical note and `epics.md` are corrected to the code on `main`, and Story 5.9, «Epic 5 follow-ups», takes the open v1 work: the About page's sentence on who labelled the set (FR-70), the excluded peers on the phone (FR-17), and 15 deferred entries. Every open entry in `deferred-work.md` has an owner. AGENTS.md takes in the Epic 4 actions still open, and a new review rule: each review the review session drafts opens by saying so, and Meinich adds at least one comment in his own words. `epic-5` stays `in-progress` until 5.9 is done. Epic 5's model calls were 13 explain runs, $3.5391 at the code's rates by the retrospective's sum.
 
+## Story 5.9: Epic 5 follow-ups (#113, PR #114)
+
+Every `Fra meg:` prompt below was drafted by the review session and pasted by the human, who made the decisions in them. The BMAD session kept the transcript it had used for the Epic 5 retrospective. Its first prompt below closes the retrospective: it rebases local `main` and writes the session log after the review session had pushed the retrospective's commits.
+
+The review session's 5.9 prompt gave the deferred entries by the line numbers `epics.md` lists for them (L15, L58 and so on). The retrospective's commit had moved them by adding owner lines, so the numbers no longer pointed at the entries. The BMAD session found this, and its spec gives both the retrospective's numbers and the current lines. It was a premise the review session took from a relaying document instead of reading `deferred-work.md` itself, the kind of error Epic 4 retro action 8 names.
+
+PR #114's review is the first under the review rule the Epic 5 retrospective added. The review session drafted it as a pending review from Meinich's account (`gh api`), opening with «Utkast: review-sesjonen. Lest og postet av Meinich.», with four line comments. Asked to add Meinich's comment too, it declined to write one in his name and asked for his words. Meinich gave them: «Jeg har sjekket About-setningen med ChatGPT og godkjenner den». The review session added them verbatim, marked «Meinich:», at `src/messages/nb.json:338`, and submitted the review as Comment at Meinich's request (review 6302549542, 16:40:31, 22 seconds before Meinich merged).
+
+### Prompts to the BMAD session
+
+**2026-12-11 13:54**: `main` rebased after the retrospective's push.
+```
+Fra meg: Review-sesjonen har pushet bbe323b til main, og deretter c60b499 (ai-prompts-seksjonen for retroen, i en egen worktree som er fjernet igjen). origin/main er c60b499 (git log origin/main -1). Gjør nå git fetch, git switch main og git rebase origin/main, og skriv sesjonsloggen som en lokal Logg:-commit. Den pushes aldri. Ingen modellkall, ingen rader endret.
+```
+*Changed:* local `main` rebased on `c60b499`, and the BMAD session's retrospective log (`21f6068`, local only).
+
+**13:56**: the prompt that started Story 5.9.
+```
+Fra meg:
+
+Først, hvis du ikke har gjort det fra forrige melding: git fetch, git switch main, git rebase origin/main, og sesjonsloggen for retroen som en lokal Logg:-commit. Review-sesjonen ser at arbeidskopien står detached på bbe323b, og at lokal main ennå ikke er rebaset på origin/main (c60b499). Logg:-commitene pushes aldri.
+
+/bmad-build Story 5.9: «Epic 5 follow-ups» (epics.md, linje 2933–2978; FR-70, FR-72, FR-17, og v1-oppføringene i deferred-work.md som Epic 5-retroen ga til denne storyen). Det finnes ikke noe issue for den ennå. Det eneste åpne issuet er #111 (gh issue list --state open). Opprett ett issue med en tittel som navngir storyen og FR-ene, slik AGENTS.md krever. Lag branchen story/5.9-epic-5-follow-ups fra origin/main (c60b499), ikke fra lokal main, som har 21 Logg:-commits (git rev-list --count origin/main..main). Fjern upstream.
+
+Stopp ved sjekkpunkt 1 før du endrer kode. Tallene og påstandene under har review-sesjonen lest fra kildene ved hvert punkt. Sjekk dem selv, og si fra hvis noe ikke stemmer.
+
+(a) Utsatt arbeid. grep «Story 5.9» i deferred-work.md gir 15 treff: L15, L58, L73, L110, L137, L159, L163, L171, L210, L229, L553, L558, L599, L608 og L612, slik epics.md:2957–2971 lister dem. Ta hver inn i specen med linjenummer, og si for hver om den rettes med en test eller lukkes med en begrunnelse. L73 og L608 først, fordi begge kan stoppe en sensors kjøring.
+
+(b) Det du må legge fram ved sjekkpunktet, hvert med din anbefaling:
+   - F1, About-setningen (nb.json:338, about.measure.peers.labeller). Foreslå ordlyden etter FR-70 «Who labels» i prd.md. Ingen sifre (about.measure.*), og hele setningen holdt i test/about/about-page.test.ts. Meinich godkjenner ordlyden før den bygges. Sjekk at resten av «Hva er målt» og MEASUREMENT (src/analysis/measurement.ts) fortsatt stemmer med setningen.
+   - FR-17 på telefon (peer-list.tsx, rows.slice(0, PHONE_CARDS)): ekskluderte kort etter kort 8 skal alltid vises i listens rekkefølge, slik isRestRow gjør på desktop, og «Vis alle {n}» viser resten. Si hvordan antallet n regnes når ekskluderte allerede vises, og hvordan restore og MAX_EKSKL oppfører seg. E2e ved 375 px skal feile når endringen fjernes.
+   - L73, Tesseract-pinningen: snapshot.debian.org eller hele pakkesettet registrert. Det endrer step-1-imaget, så si hvordan du viser at lesingen er uendret: ocr-image-check mot samme forventede JSON, og OCR-cachenøkkelen (tesseract --version og modellens sha256). Ingen ingest og ingen re-read mot den lokale databasen.
+   - L608: CI-seedlastingen kjører allerede med no-egress-vakten og har ikke logget noe avvist (ci.yml, «No egress during the seed load»). Si om det avgjør spørsmålet for pnpm og corepack, eller hvilken kjøring som trengs.
+   - L229, den ekte veien i restore:documents: AGENTS.md tillater nøyaktig tre tester som committer rader, og Story 5.7 flyttet oppføringen ut av den grunn (spec-5-7, beslutning 7). Anbefal enten en test innenfor regelen, eller at begrunnelsen registreres og godtas av Meinich. Ikke lag en fjerde committende test.
+   - L612: rett kommentaren i test/no-egress.mjs, eller patch dns.resolve* med en probe i test/no-egress.test.ts. Anbefal ett av dem.
+   - phrases.ts:14: kommentaren skal navngi Story 5.5b. Sjekk at bare kommentaren endres, og at ingen frase endres. promptHash dekker ingen sjekkmodul, men si om digesten eller lagrede tekster påvirkes.
+   - #111 lukkes av denne PR-en.
+
+(c) Det som gjelder fra AGENTS.md etter Epic 5-retroen (eb5961f):
+   - Implementation Notes i specen har én linje per I/O-rad, med vernet som ble fjernet og testens feilutskrift.
+   - Triagen committes på branchen før merge.
+   - PR-en oppgir payload-veksten etter gzip per fane, i bytes, siden storyen endrer src/components og nb.json.
+   - Review-sesjonens review begynner med «Utkast: review-sesjonen. Lest og postet av Meinich.».
+   - Fakta i prompter leses fra primærkilden.
+
+(d) Regler som gjelder hele veien. Ta dem med i hver subagent-prompt:
+   - Ingen modellkall. API-nøkkelen ligger bare i .env og skal aldri skrives ut, committes eller logges.
+   - Rader endres bare gjennom pnpm seed, restore:documents, restore:explanations, seed:full og batch-stegenes egne skrivinger. Spør Meinich før noe annet. Kjør pnpm dump:explanations før pnpm seed når tabellen har rader. seed:full og pnpm ingest kjøres aldri på denne maskinen. Ingen dump slettes, og ingen containere stoppes.
+   - Bare totaler for selskaper i det merkede settet, aldri tekst eller orgnr.
+   - All tekst går i nb.json. Tall går gjennom src/engine/format.ts.
+   - E2e med én worker og ett prosjekt om gangen, synthetic sist, på en seedet database, og steg 7 etterpå. Stopper en kjøring på minne, prøves den ikke på nytt, deles ikke opp og hoppes ikke over. Du stopper og sier fra, så kjører review-sesjonen den i Meinichs terminal.
+   - Commit i logiske steg, med review-rettinger i en egen commit. Ingen push og ingen PR før Meinich sier ja.
+   - Planning documents: endrer storyen noe i PRD-en, det tekniske notatet, epics.md eller EXPERIENCE.md, skjer det i samme PR, med en (change)-linje. PRD-en ventes ikke å endres.
+
+Stopp ved sjekkpunkt 1 med specutkastet, forslaget til About-setningen og spørsmålene, hvert med din anbefaling.
+```
+*Changed:* issue #113, the branch `story/5.9-epic-5-follow-ups` from `c60b499`, and the spec draft, with a proposed wording for the about page's sentence and eight questions. The BMAD session corrected the prompt on two points: the deferred entries' line numbers had moved, and CI sets `CI=true`, which turns pnpm's update notifier off, so CI's clean no-egress log does not settle L608.
+
+**14:06**: Meinich's answers at checkpoint 1.
+```
+Fra meg: Svar på sjekkpunkt 1 for 5.9. Meinich har bestemt dette 2026-12-11. Før det inn som beslutninger i specen.
+
+Review-sesjonen sjekket mot kildene: issue #113 (gh issue view), branchen på c60b499 uten upstream, FR-70 «Who labels» (prd.md:440) og «Who labelled the second round» i analysis/labelled-set/README.md. Rettelsene dine til prompten er riktige: L-numrene etter retro-commiten, og at CI=true slår av oppdateringsvarselet i pnpm.
+
+1. F1: ordlyden din godkjennes med to endringer. (a) Navngi modellen, slik FR-70 og README gjør: «… som språkmodellen ChatGPT fylte ut …», og så «… målt mot ChatGPTs vurdering» i stedet for «en annen språkmodells». (b) «Ingen andre har merket settet» blir «Ingen annen person har merket settet». Ellers motsier setningen seg selv. Vis den endelige setningen i specen. Hele setningen holdes i about-page.test.ts.
+2. FR-17: som du foreslår. n er totalen, og restore av et kort etter kort 8 åpner lista først.
+3. L73: snapshot.debian.org med basisimagene pinnet på digest, og beviset som du foreslår. I tillegg: oppgi byggetiden for step-1-imaget i CI før og etter i PR-en. Blir den vesentlig lengre eller ustabil, er fallback å registrere pakkesettet (dpkg-query -W) og la CI sjekke det. Si fra før du bytter. Ingen ingest og ingen re-read.
+4. L608: lukk med begrunnelse, og ta med forsikringen for oppdateringsvarselet i pnpm. Ikke slå av nettverket for corepack, fordi en fersk klon må kunne laste ned pnpm.
+5. L229: test innenfor regelen, som du foreslår. Specen sier hva som fortsatt ikke er testet ende til ende.
+6. L612: rett kommentaren.
+7. L159: lukk når L137 er på plass, som du foreslår. Specen sier at SIGKILL (docker kill, OOM) ikke kan fanges, og at run-posten da blir stående åpen.
+8. L599: før pnpm seed kan bare listens form sjekkes: orgnr, år og dubletter, slik read_document_list avviser en feilformet liste. Om et selskap er lagret og dekket, avhenger av databasen etter seed og den vanlige ingesten, så den sjekken blir der den er. --check-list sjekker bare formen, uten database. Er det enklere å gjøre den samme formsjekken uten en ny modus i step 1, så si det og anbefal.
+
+Omfang: specen holdes samlet, og implementeringen gis til underagenter per område. Hver underagent-prompt har med reglene fra startprompten (d), særlig: ingen modellkall, rader endres bare gjennom de navngitte skriptene, bare totaler for det merkede settet, e2e med én worker og ett prosjekt om gangen og synthetic sist, og stopp ved minnefeil. Commit i logiske steg.
+
+Godkjenn og fortsett når beslutningene er ført inn. Ingen push og ingen PR før Meinich sier ja.
+```
+*Changed:* the decisions in the spec (`b113e54`), then the build in four areas: the step-1 image and the comments (`c1dbded`, `0767e5f`), the about page and the phone list (`d3ed85d`, `c83cf54`, `a226eb8`), the TypeScript and database tests (`636ea24`, `2939f53`, `964547e`, `0f88db5`, `d9138dd`, `2fb7c80`, `60dd6ca`, `a210487`) and the Python entries (`248354c`, `25eae96`, `7fb1304`), the 15 entries closed (`688fc0e`), the full verification, a review by three reviewers with 20 findings, nine fixed in five commits (`cd19155`, `5561b5b`, `58b1392`, `7bb7802`, `12534b3`), the triage (`f22c7d7`) and the session file (`61a097b`).
+
+**16:17**: the two deferred findings, the push and the PR.
+```
+Fra meg: Review-sesjonen har sjekket rapporten mot databasen.
+- run.step1 har ingen rader fra 2026-12-11, så ingen ingest er kjørt.
+- register.explanation har f/explained 4541, f/failed 32, t/explained 36 og t/failed 2.
+- run.step2 id 1232 (plan): unchanged 4541, failed_unchanged 32, withheld_by_checks {}, sent 0.
+- register.document har 2785 rader, og derive id 1233 kom etter restore.
+- Arbeidskopien er ren på bcc95ca.
+
+1. De to utsatte funnene, SIGTERM mens run-posten skrives og at seed:full avviser en skitten ingest/ etter pnpm seed: før dem i deferred-work.md med eier Epic 6. Begrunnelse: begge gjør batch-verktøyene mer robuste, og ingen av dem nås fra en fersk klon (Meinich, 2026-12-11). Commit det på branchen sammen med en linje i specens triagelogg.
+2. Push branchen og lag PR-en. Den lukker #113 og #111 og skal ha:
+   - FR-ene;
+   - testene som er kjørt, med antall per steg;
+   - payload-veksten per fane etter gzip, i bytes;
+   - «Planning documents:» med AGENTS.md og det tekniske notatet, og PRD og epics.md som ikke berørt;
+   - lenke til sesjonsfila.
+   Mål byggetiden for step-1-imaget i CI før og etter. Før er den siste kjøringen på main, etter er denne PR-ens CI. Legg tallene inn i PR-en når CI er ferdig.
+3. Ingen merge. Review-sesjonen skriver review-utkastet, som Meinich leser og poster med sin egen «Meinich:»-kommentar.
+```
+*Changed:* the two findings owned by Epic 6 (`17ca200`), the branch pushed and PR #114 opened, with the step-1 image's build time in CI before (16 s on `c60b499`) and after.
+
+**16:41**: after the merge.
+```
+Fra meg: PR #114 er merget som 88bdc36 (gh pr view 114: MERGED 2026-12-11T16:40:53Z). #113 og #111 er lukket (gh issue view). Review-sesjonens review 6302549542 ble sendt inn 16:40:31Z, før merge. Den har merkingen «Utkast: review-sesjonen. Lest og postet av Meinich.» og fem linjekommentarer: fire fra review-sesjonen og én fra Meinich ved nb.json:338, «Meinich: Jeg har sjekket About-setningen med ChatGPT og godkjenner den». Ordene er Meinichs egne. Review-sesjonen la dem inn i den pending reviewen etter at Meinich ba om det.
+
+Lag done-commiten på origin/main (88bdc36), detached. Ikke push.
+1. spec-5-9 får status done.
+2. I sprint-status.yaml: 5-9 done og epic-5 done, siden 5.9 var den siste storyen. epic-5-retro-action-items-table settes til done med en merknad om at handling 1–3 ble levert i 5.9 (PR #114) og 4–7 i retro-commitene. Bruk sprint_status.py der den kan.
+3. Retroens tabell over handlingspunkter: handling 1–3 settes til done med PR #114.
+4. Sesjonsfila for 5.9 får en merge-seksjon med PR-en, merge-commiten, review-id-en, hvem som skrev hva i reviewen (se over), og nit-en om «Every mode writes one run record» i AGENTS.md:26. Si om nit-en rettes i denne commiten eller føres i deferred-work.md. Det er en dokumentrettelse, så den kan rettes her.
+5. Etterpå: git switch main, git rebase origin/main (etter at review-sesjonen har pushet), og så sesjonsloggen som en lokal Logg:-commit som aldri pushes.
+
+Gi meg hashen. Ingen modellkall, ingen rader endret, ikke rør docs/ai-prompts.md.
+```
+*Changed:* spec, story, Epic 5 and the retrospective's action table done, the session file's merge section, and AGENTS.md's run-record sentence corrected for `--check-list`, the review's nit (`1d6bac5`, pushed by the review session).
+
+### Prompts to the review session
+
+- `gi prompt for 5.9` (2026-12-11 13:54): the review session read Story 5.9 in `epics.md` (lines 2933–2978), counted the entries naming the story in `deferred-work.md` (15), and listed the open issues (#111 only). It drafted the 13:56 prompt, with the decisions it expected at the checkpoint: L229 within the rule of three row-committing tests, and proof that the reading is unchanged after L73.
+- `er dette siste ting å gå gjennom får v1 er ferdig?` (2026-12-11 13:55): the review session read `sprint-status.yaml` on `origin/main` and answered that 5.9 is the last open v1 story, with 5.3 cut and Epic 6 outside v1. It proposed a tidiness check of the repository before hand-in.
+- The BMAD session's report that `main` was rebased (2026-12-11 13:55): the review session checked the rebase and the log commit (`git merge-base`, `git show --stat`) and committed its own session log locally.
+- `ja etter 5.9 tar vi en ryddesjekk: …` (2026-12-11 13:57): the review session saved the decision in its memory: report the findings first, delete nothing without a yes.
+- `si fra når BMAD har sjekkpunkt 1 for 5.9` (2026-12-11 14:00): the review session watched the BMAD transcript. At the checkpoint it checked issue #113, the branch, FR-70 «Who labels» in the PRD and the labelled set's README. It recommended naming ChatGPT in the about page's sentence and «Ingen annen person», so the sentence does not contradict itself. It also found that a full list check before `pnpm seed` would refuse valid lists, since only the list's form can be checked then. It drafted the 14:06 prompt.
+- The BMAD session's report that the decisions were in the spec (2026-12-11 14:10): the review session read `b113e54` and found the decisions recorded as given. After each area it read the commits. For L73 it ran `dpkg-query -W` and `tesseract --version` in the old and the new image itself: 167 lines each, byte-identical. For L137 it checked that the image's `ENTRYPOINT` makes Python PID 1, so SIGTERM reaches it. After the full verification it checked `run.step1`, `run.step2` and `register.explanation` against the report: no ingest had run, and the 38 sample rows were back. It drafted the 16:17 prompt.
+- `skal jeg legge ved prompt først eller?` (2026-12-11 16:16): the review session answered that the prompt itself is the yes to push and open the PR.
+- The BMAD session's report that PR #114 was open (2026-12-11 16:19): the review session bound the PR, read the source diff and drafted the review while CI ran.
+- `er pnpm audit noe som bør kjøres?` (2026-12-11 16:31): the review session ran `pnpm audit`. It found 2 moderate advisories in `minimatch`, a lint dependency, and none in `next`, the same state Story 5.7 accepted. It proposed running it again just before hand-in.
+- `hvor mange linjer kode har vi i prosjektet nå?` (2026-12-11 16:32): the review session counted the tracked lines per area: about 43 700 of application and pipeline, 52 900 of tests and 42 700 of Markdown.
+- `kan du gjøre en sjekk opp mot hva sensor ser etter og objektiv gi meg en karakter på hvert punkt?` (2026-12-11 16:33): the review session graded the seven criteria in AGENTS.md from the repository and GitHub. It said it is not neutral, and that the grading guide itself is not in the repository. It found `docs/todo.md` out of date.
+- `gjør den visuelle gjennomgangen nå` (2026-12-11 16:36): the review session ran the production build and went through every tab at 1280 px and 375 px. It found no sideways scroll, and no console or server error. Its findings: «peer-gruppen» beside «sammenlignbare» in the copy, the explanation card at the bottom of Oversikt, a «Hvorfor med» that says nearly the same for every peer, and an EV/EBIT figure that appears only when the field loses focus.
+- `post review` (2026-12-11 16:39): the review session created the review as pending and asked Meinich to add his own comment.
+- `kan ikke du legge det inn?` (2026-12-11 16:40): the review session declined to write Meinich's comment itself, and offered to add his own words.
+- `Jeg har sjekket About-setningen med ChatGPT og godkjenner den` (2026-12-11 16:40): the review session added it verbatim and submitted the review.
+- `merget` (2026-12-11 16:41): the review session checked the merge (`88bdc36`), the closed issues and that the review was submitted before the merge. It drafted the 16:41 prompt.
+- `si fra når BMAD har done-commiten klar` (2026-12-11 16:41) and `og etter det må vi gjøre oppryddningsjobben?` (16:42): the review session checked `1d6bac5`, including the corrected sentence in AGENTS.md, and pushed it. It listed the tidiness work.
+- `skriv ai-prompts og start ryddejobben` (2026-12-11 17:40): the review session wrote this section.
+
+### Result
+
+Story 5.9 is done, and with it Epic 5 and v1 as planned. The about page says how the labelled set was labelled and names ChatGPT, in the wording Meinich approved. The phone shows an excluded peer past card 8 as the desktop does. The 15 entries the retrospective assigned are fixed with a test that fails with the fix removed, or closed with a reason. Among them: the step-1 image reads one Debian snapshot with its bases pinned by digest, and its package set is byte-identical to the image it replaces. CI was green, and #113 and #111 are closed. The two findings the review deferred are owned by Epic 6.
+
 ---
 
 ## Going forward

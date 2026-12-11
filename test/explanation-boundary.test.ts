@@ -31,4 +31,18 @@ describe('the default analysis goes one way', () => {
     expect(/\bdefaultAnalysis\s*\(/.test(readFileSync('scripts/explain-compute.ts', 'utf8'))).toBe(true);
     expect(/return standardAnalysis\(/.test(readFileSync(MODULE, 'utf8'))).toBe(true);
   });
+
+  // Story 5.9 (L558): the group the page checks the explanation against is
+  // assembled by peerGroupsAt, which test/db/explanation-default.test.ts
+  // calls too, so a change to the page's band, funnel or assembly reaches the
+  // test that holds the page's digest equal to pnpm explain's.
+  it('the page assembles its group through peerGroupsAt', () => {
+    const page = readFileSync('src/components/analysis/analysis-page.tsx', 'utf8');
+    expect(page).toMatch(/\bpeerGroupsAt\s*\(/);
+    expect(page).not.toMatch(/\bassemblePeerGroup\s*\(/);
+    expect(page).toMatch(/\.standard\(\)/);
+    const dbTest = readFileSync('test/db/explanation-default.test.ts', 'utf8');
+    expect(dbTest).toMatch(/\bpeerGroupsAt\s*\(/);
+    expect(dbTest).not.toMatch(/\bassemblePeerGroup\s*\(/);
+  });
 });

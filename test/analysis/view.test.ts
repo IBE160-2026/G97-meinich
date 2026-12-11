@@ -149,6 +149,33 @@ describe('covered company with a filing', () => {
     });
   });
 
+  // Story 5.9 (L58): one URL per analysis. The spaces set no notice on the target.
+  it.each(['oversikt', 'peers', 'nokkeltall', 'verdi'] as const)(
+    'a spaced orgnr on a tab redirects to the canonical tab, query kept: %s',
+    (fane) => {
+      const spaced = { orgnr: '813%20235%20552', fane };
+      expect(view(covered, spaced, '?band=1&utm_source=x')).toEqual({
+        state: 'covered',
+        redirect: `/analyse/${COVERED}/${fane}?band=1`,
+        fane: null,
+        notice: false,
+        medianNotice: false,
+        title: 'Peerless',
+      });
+      // A fallback keeps the query as it came, so the target shows the notice.
+      const target = view(covered, spaced, '?band=x').redirect;
+      expect(target).toBe(`/analyse/${COVERED}/${fane}?band=x`);
+      const landed = analysisView(covered, parse(target ?? '', PATH_CONTEXT), '?band=x');
+      expect(landed).toMatchObject({ state: 'covered', redirect: null, fane, notice: true });
+      // The canonical URL renders as it is.
+      expect(view(covered, { orgnr: COVERED, fane }, '?band=1').redirect).toBeNull();
+    },
+  );
+
+  it('a spaced orgnr on the bare path redirects to Oversikt with the canonical orgnr', () => {
+    expect(view(covered, { orgnr: '813 235 552' }, '?band=1').redirect).toBe(`/analyse/${COVERED}/oversikt?band=1`);
+  });
+
   it('titles a company without a name by its orgnr in groups of three', () => {
     // Grouped with U+00A0, as formatOrgnr writes it.
     expect(view({ ...covered, navn: null }, { orgnr: COVERED, fane: 'peers' }).title).toBe(
@@ -185,6 +212,20 @@ describe.each([
 
   it.each(['oversikt', 'peers', 'nokkeltall', 'verdi', 'foo'])('redirects /%s to the bare path', (fane) => {
     expect(view(subject, { orgnr, fane }).redirect).toBe(`/analyse/${orgnr}`);
+  });
+
+  // Story 5.9 (L58): the bare path with a spaced orgnr redirects to the canonical bare path.
+  it('a spaced orgnr on the bare path redirects to the canonical one, query kept', () => {
+    const spaced = `${orgnr.slice(0, 3)}%20${orgnr.slice(3, 6)}%20${orgnr.slice(6)}`;
+    expect(view(subject, { orgnr: spaced }, '?band=1&utm_source=x')).toEqual({
+      state,
+      redirect: `/analyse/${orgnr}?band=1`,
+      fane: null,
+      notice: false,
+      medianNotice: false,
+      title: 'Peerless',
+    });
+    expect(view(subject, { orgnr: spaced, fane: 'peers' }, '?band=x').redirect).toBe(`/analyse/${orgnr}?band=x`);
   });
 
   it('keeps the query on that redirect', () => {

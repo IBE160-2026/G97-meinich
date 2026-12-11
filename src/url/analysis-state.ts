@@ -69,6 +69,11 @@ export type ParseResult =
       readonly invalidSettings: boolean;
       /** `andel=median` fell back to 50: the group the URL names has no median step (Story 5.4). */
       readonly medianFallback: boolean;
+      /**
+       * The orgnr segment held spaces that were stripped (`/analyse/813 235 552/…`):
+       * the URL is not canonical, though no setting fell back (Story 5.9, L58).
+       */
+      readonly orgnrCompacted: boolean;
     }
   /**
    * `length`: not nine digits after removing spaces; `checksum`: nine digits
@@ -252,7 +257,13 @@ export function parse(href: string, context: ParseContext): ParseResult {
     if (multippel === null) invalidSettings = true;
   }
 
-  return { kind: 'analysis', state: { orgnr, fane, ekskl, band, andel, multippel }, invalidSettings, medianFallback };
+  return {
+    kind: 'analysis',
+    state: { orgnr, fane, ekskl, band, andel, multippel },
+    invalidSettings,
+    medianFallback,
+    orgnrCompacted: input !== orgnr,
+  };
 }
 
 /**

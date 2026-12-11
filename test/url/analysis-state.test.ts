@@ -93,6 +93,15 @@ describe('path', () => {
     expect(analysis('/analyse/123 456 785').state.orgnr).toBe(SUBJECT);
   });
 
+  // Story 5.9 (L58): the spaces are no fallback, but the URL is not
+  // canonical, so analysisView redirects it (test/analysis/view.test.ts).
+  it('marks an orgnr with spaces as compacted, and a canonical one not', () => {
+    for (const href of ['/analyse/123%20456%20785/peers?band=1', '/analyse/123 456 785']) {
+      expect(run(href, ACCEPT_ALL), href).toMatchObject({ kind: 'analysis', invalidSettings: false, orgnrCompacted: true });
+    }
+    expect(run(`/analyse/${SUBJECT}/peers?band=1`, ACCEPT_ALL)).toMatchObject({ kind: 'analysis', orgnrCompacted: false });
+  });
+
   it('tolerates one trailing slash, ignores the hash and accepts an absolute URL', () => {
     expect(canonical(`/analyse/${SUBJECT}/`)).toBe(`/analyse/${SUBJECT}`);
     expect(canonical(`/analyse/${SUBJECT}/peers/`)).toBe(`/analyse/${SUBJECT}/peers`);
@@ -464,6 +473,7 @@ describe('parseSegments', () => {
       state: { ...defaultState(SUBJECT), fane: 'oversikt' },
       invalidSettings: true,
       medianFallback: false,
+      orgnrCompacted: false,
     });
     expect(parseSegments({ orgnr: '12345678' }, '', ACCEPT_ALL)).toMatchObject({ kind: 'invalid-orgnr', reason: 'length' });
     expect(parseSegments({ orgnr: '123456789' }, '', ACCEPT_ALL)).toMatchObject({ kind: 'invalid-orgnr', reason: 'checksum' });
@@ -489,12 +499,14 @@ describe('parseSegments', () => {
       state: { ...defaultState(SUBJECT), fane: 'oversikt' },
       invalidSettings: true,
       medianFallback: false,
+      orgnrCompacted: false,
     });
     expect(parseSegments({ orgnr: SUBJECT, fane: 'peers%2Fx' }, '', ACCEPT_ALL)).toEqual({
       kind: 'analysis',
       state: { ...defaultState(SUBJECT), fane: 'oversikt' },
       invalidSettings: true,
       medianFallback: false,
+      orgnrCompacted: false,
     });
   });
 });
@@ -514,6 +526,7 @@ describe('fixed point', () => {
         state: first.state,
         invalidSettings: false,
         medianFallback: false,
+        orgnrCompacted: false,
       });
       expect(serialize((second as Extract<ParseResult, { kind: 'analysis' }>).state), href).toBe(written);
     }

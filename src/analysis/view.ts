@@ -21,6 +21,14 @@
 // tabs, so its redirect to the bare path drops the tab, and the target shows
 // the notice only if its query has a fallback.
 //
+// Story 5.9 (L58): an orgnr segment with spaces ("813 235 552") redirects
+// to the canonical orgnr, on every tab and on the bare path of a
+// company with no tabs, so an analysis has one URL. The spaces are no
+// fallback: the target shows no notice for them. A redirect that has a
+// fallback keeps the query as it came, as above; the covered company's
+// redirect goes to the tab parsed, so an unknown tab lands on Oversikt
+// without the notice, as an uncovered company's redirect drops its tab.
+//
 // Story 3.5: `urlContext` resolves `andel=median` with the engine's median
 // step on driftsmargin for the peer group the URL names (its band and
 // exclusions), so the token is kept exactly where the step exists. Story
@@ -202,7 +210,7 @@ export function analysisView(subject: Subject | null, parsed: ParseResult, searc
   if (subject === null) {
     return { state: 'not-found', redirect: null, fane: null, notice: false, medianNotice: false, title: brand };
   }
-  const { state, invalidSettings, medianFallback } = parsed;
+  const { state, invalidSettings, medianFallback, orgnrCompacted } = parsed;
   const query = search === '' || search.startsWith('?') ? search : `?${search}`;
   const fellBack = invalidSettings || medianFallback;
   const redirectTo = (fane: Fane | null): string =>
@@ -211,7 +219,7 @@ export function analysisView(subject: Subject | null, parsed: ParseResult, searc
   // Precedence: no filing, then uncovered, then not an AS.
   if (!hasPeerGroup(subject)) {
     const kind = subject.filing === null ? 'no-filing' : !subject.covered ? 'uncovered' : 'non-as';
-    if (state.fane !== null) {
+    if (state.fane !== null || orgnrCompacted) {
       return { state: kind, redirect: redirectTo(null), fane: null, notice: false, medianNotice: false, title: brand };
     }
     return {
@@ -226,10 +234,10 @@ export function analysisView(subject: Subject | null, parsed: ParseResult, searc
     };
   }
 
-  if (state.fane === null) {
+  if (state.fane === null || orgnrCompacted) {
     return {
       state: 'covered',
-      redirect: redirectTo('oversikt'),
+      redirect: redirectTo(state.fane ?? 'oversikt'),
       fane: null,
       notice: false,
       medianNotice: false,

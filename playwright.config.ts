@@ -29,18 +29,20 @@ const dbDownPort = 3101;
 const UNREACHABLE_READER_URL = 'postgresql://reader:unreachable@127.0.0.1:1/postgres';
 
 // No egress (Story 5.7; FR-73, AD-7): both servers preload test/no-egress.mjs,
-// which refuses and logs every socket and name lookup to a host off the
-// loopback interface. The log directory is made once per run, here in the
-// main process; the test workers inherit it through the environment, and
-// e2e/global-teardown.ts fails the run on a refusal or a server that did not
-// load the guard (a server reused from another run did not). Telemetry is off
-// so Next.js has no reason to call out.
+// which refuses and logs every socket connect and every `dns.lookup` to a
+// host off the loopback interface. The log directory is made once per run,
+// here in the main process; the test workers inherit it through the
+// environment, and e2e/global-teardown.ts fails the run on a refusal or a
+// server that did not load the guard (a server reused from another run did
+// not). Telemetry is off so Next.js has no reason to call out.
 export const EGRESS_PORTS = [port, dbDownPort] as const;
 process.env.PEERLESS_EGRESS_DIR ??= path.join(tmpdir(), `peerless-egress-${Date.now()}-${process.pid}`);
 mkdirSync(process.env.PEERLESS_EGRESS_DIR, { recursive: true });
 const NO_EGRESS = {
   NODE_OPTIONS: '--import ./test/no-egress.mjs',
   NEXT_TELEMETRY_DISABLED: '1',
+  // Insurance only (Story 5.9, deferred-work L608): no pnpm or npm update check if a wrapper reads this.
+  npm_config_update_notifier: 'false',
   PEERLESS_EGRESS_DIR: process.env.PEERLESS_EGRESS_DIR,
 };
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+import signal
 import urllib.error
 from datetime import UTC, date, datetime
 from email.message import Message
@@ -433,6 +434,40 @@ def test_crash_still_ends_record(db: psycopg.Connection, cfg: Config, monkeypatc
     mode, ended, _, failures, deleted, error = record(db, last_run_id(db))
     assert (mode, ended, failures, deleted) == ("plain", True, [], [])
     assert error == f"{raised.value.__class__.__name__}: {raised.value}"
+
+
+def test_sigterm_ends_record(db: psycopg.Connection, cfg: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Story 5.9, L137: `docker stop` sends SIGTERM. The run stage sends it to
+    # its own process; the record is ended with Terminated and the exit is
+    # 143. The test's own handler stands in for the default (which would
+    # kill pytest) and must be back in place after main.
+    patch_main(monkeypatch, db, cfg, transport(db, set()))
+    received: list[int] = []
+
+    def stand_in(signum: int, frame: object) -> None:
+        received.append(signum)
+
+    def stopped_run(*args: object, **kwargs: object) -> run.Summary:
+        signal.raise_signal(signal.SIGTERM)  # runs the Python handler on Windows too
+        raise AssertionError("SIGTERM did not stop the run")
+
+    monkeypatch.setattr(run, "run", stopped_run)
+    previous = signal.signal(signal.SIGTERM, stand_in)
+    try:
+        before = last_run_id(db)
+        with pytest.raises(SystemExit) as raised:
+            run.main([])
+        assert signal.getsignal(signal.SIGTERM) is stand_in
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+    assert isinstance(raised.value, run.Terminated)
+    assert raised.value.code == 143
+    assert received == []
+    assert count(db, "select count(*) from run.step1 where id > %s", before) == 1
+    mode, ended, counts, failures, deleted, error = record(db, last_run_id(db))
+    assert (mode, ended, counts, failures, deleted) == ("plain", True, {}, [], [])
+    assert error == "Terminated: SIGTERM received; the run was stopped (exit 143)"
 
 
 def stages_of(conn: psycopg.Connection) -> list[str]:

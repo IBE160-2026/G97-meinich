@@ -293,6 +293,51 @@ describe('stage 4 against stored fingerprints', () => {
     ).rejects.toBeInstanceOf(Rollback);
   });
 
+  // Story 5.9 (L210): a sample run's answer never reaches stage 5. The join
+  // reads only a full-run row, so a classified sample row is read as none,
+  // for the subject (SUBJECT_SQL) and for a candidate (CANDIDATES_SQL).
+  it('a sample classification is not read, for the subject or a candidate (Story 5.9, L210)', async () => {
+    const { funnel, group } = await groupForDemoA(0);
+    const peer = group.pool[0]?.orgnr;
+    if (peer === undefined || funnel.naeringskode1 === null) throw new Error("demo A's group is empty");
+    const naeringskode1 = funnel.naeringskode1;
+    const subjectClassification = async (tx: postgres.TransactionSql) => {
+      const rows = await tx.unsafe<SubjectRow[]>(SUBJECT_SQL, [funnel.orgnr]);
+      if (rows.length === 0) throw new Error('demo A is not stored');
+      return toSubject(rows).filing?.classification;
+    };
+    const candidateClassification = async (tx: postgres.TransactionSql) => {
+      const candidates = (await tx.unsafe<CandidateRow[]>(CANDIDATES_SQL, [funnel.orgnr, naeringskode1, funnel.filingYear])).map(
+        toCandidate,
+      );
+      const found = candidates.filter((c) => c.orgnr === peer);
+      expect(found).toHaveLength(1);
+      return found[0]?.classification;
+    };
+    const store = async (tx: postgres.TransactionSql, orgnr: string, sample: boolean) => {
+      await tx`delete from register.classification where orgnr = ${orgnr}`;
+      await tx`
+        insert into register.classification (orgnr, status, business_type, text_digest, model_id, prompt_hash, sample, classified_at)
+        values (${orgnr}, 'classified', 'konsulent', ${'0'.repeat(64)}, 'm', ${'0'.repeat(64)}, ${sample}, now())`;
+    };
+    const read: Record<string, unknown> = {};
+    await expect(
+      admin.begin(async (tx) => {
+        // The same row as a full-run row is read, so the query reaches it.
+        await store(tx, funnel.orgnr, false);
+        await store(tx, peer, false);
+        read.subjectFull = await subjectClassification(tx);
+        read.candidateFull = await candidateClassification(tx);
+        await store(tx, funnel.orgnr, true);
+        await store(tx, peer, true);
+        read.subjectSample = await subjectClassification(tx);
+        read.candidateSample = await candidateClassification(tx);
+        throw new Rollback();
+      }),
+    ).rejects.toBeInstanceOf(Rollback);
+    expect(read).toEqual({ subjectFull: 'konsulent', candidateFull: 'konsulent', subjectSample: null, candidateSample: null });
+  });
+
   it('reads the subject’s fingerprint for its benchmark year, and none stored only for another year', async () => {
     const { funnel } = await groupForDemoA(0);
     const subjectIn = async (tx: postgres.TransactionSql) => {

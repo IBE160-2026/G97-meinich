@@ -3,6 +3,7 @@
 // nothing here connects to a database or restores a dump. The copy itself,
 // in a transaction rolled back, is test/db/restore-documents.test.ts.
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -11,6 +12,8 @@ import {
   type RestoreCounts,
   type RestoreDb,
   type RestoreDeps,
+  deriveCommand,
+  deriveExit,
   restoreDocuments,
 } from '../scripts/restore-documents.ts';
 
@@ -232,5 +235,41 @@ describe('restore, already restored', () => {
     expect(await restoreDocuments([], f.deps)).toBe(1);
     expect(f.err.join('\n')).toContain('(23503)');
     expect(f.calls).not.toContain('derive');
+  });
+});
+
+// Story 5.9 (L229, decision 5): the real path's derive, without spawning it.
+// The CLI runs `deriveCommand(root)` with spawnSync and maps the result with
+// `deriveExit`; a real `pnpm derive` run to its end is exercised by hand only
+// (Full verification, step 7).
+describe('restore, the derive it runs', () => {
+  const repoRoot = path.resolve(import.meta.dirname, '..');
+
+  it('runs scripts/derive.ts with this Node', () => {
+    const [program, args] = deriveCommand(repoRoot);
+    expect(program).toBe(process.execPath);
+    expect(args).toEqual([path.join(repoRoot, 'scripts', 'derive.ts')]);
+    const [script = ''] = args;
+    expect(existsSync(script)).toBe(true);
+    // The same script as `pnpm derive`.
+    const pkg = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
+    expect(pkg.scripts.derive).toBe(`node ${path.relative(repoRoot, script).split(path.sep).join('/')}`);
+  });
+
+  it('a signal or spawn error is exit 1', () => {
+    const err: string[] = [];
+    // A derive ended by a signal has no status.
+    const signalled = { status: null, signal: 'SIGTERM' as const };
+    expect(deriveExit(signalled, (line) => err.push(line))).toBe(1);
+    // A derive that could not start, as spawnSync reports it.
+    const missing = spawnSync(path.join(repoRoot, 'no-such-program-for-a-test'));
+    expect(missing.error).toBeInstanceOf(Error);
+    expect(deriveExit(missing, (line) => err.push(line))).toBe(1);
+    expect(err).toHaveLength(1);
+    expect(err[0]).toMatch(/^restore: could not run pnpm derive: .*ENOENT/);
+    // Otherwise derive's own status.
+    expect(deriveExit({ status: 0 }, (line) => err.push(line))).toBe(0);
+    expect(deriveExit({ status: 2 }, (line) => err.push(line))).toBe(2);
+    expect(err).toHaveLength(1);
   });
 });

@@ -119,10 +119,69 @@ def host() -> None:
         check=True,
         stdout=subprocess.PIPE,
     )  # fmt: skip
-    report = json.loads(result.stdout)
-    report["generated"] = date.today().isoformat()
-    OUT_FILE.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    report = dated(json.loads(result.stdout), date.today().isoformat())
+    OUT_FILE.write_text(serialized(report), encoding="utf-8", newline="\n")
     print(f"wrote {OUT_FILE.relative_to(ROOT.parent)}", file=sys.stderr)
+
+
+# --- The report's form ---------------------------------------------------------------
+#
+# The JSON contract with `parseConsistency` (`scripts/ocr-sm2.ts`). Both sides
+# are held to one fixture, `test/fixtures/ocr-consistency/contract.json`:
+# `ingest/tests/test_consistency_contract.py` writes it with these functions
+# and compares the bytes, and `test/ocr-sm2.test.ts` "parseConsistency reads
+# the contract fixture" reads it field by field (Story 5.9, L110).
+
+
+def column_entry(
+    role: str, stated_year: int, c1: str, c2: str, c3: str, c4: str, c5: str, column_status: str
+) -> dict[str, object]:
+    """One column's within-document checks and its status."""
+    return {
+        "role": role, "stated_year": stated_year,
+        "c1": c1, "c2": c2, "c3": c3, "c4": c4, "c5": c5,
+        "column_status": column_status,
+    }  # fmt: skip
+
+
+def filing_entry(
+    orgnr: str,
+    filing_year: int,
+    layout: str | None,
+    status: str,
+    refusal: str | None,
+    columns: list[dict[str, object]],
+) -> dict[str, object]:
+    """One read filing: its layout, status, refusal and columns."""
+    return {"orgnr": orgnr, "filing_year": filing_year, "layout": layout, "status": status,
+            "refusal": refusal, "columns": columns}  # fmt: skip
+
+
+def ocr_error_entry(orgnr: str, filing_year: int, error: str) -> dict[str, object]:
+    """A filing OCR could not read: no layout and no columns."""
+    return filing_entry(orgnr, filing_year, None, "not_extracted", f"ocr_error: {error}", [])
+
+
+def report(tesseract: str, within_document_bound_kr: int, filings: list[dict[str, object]]) -> dict[str, object]:
+    """What the image prints: everything but the date the host adds."""
+    return {
+        "script": "analysis/ocr/consistency.py",
+        "image": IMAGE,
+        "tesseract": tesseract,
+        "within_document_bound_kr": within_document_bound_kr,
+        "api_check": "not_evaluable",
+        "filings": filings,
+    }
+
+
+def dated(image_report: dict[str, object], generated: str) -> dict[str, object]:
+    """The image's report with the date the host ran it."""
+    return {**image_report, "generated": generated}
+
+
+def serialized(dated_report: dict[str, object]) -> str:
+    """The text written to `analysis/output/ocr-consistency-2026.json`."""
+    return json.dumps(dated_report, indent=2, sort_keys=True) + "\n"
 
 
 # --- In the image --------------------------------------------------------------------
@@ -145,8 +204,7 @@ def in_image(todo_file: str) -> None:
         try:
             read = documents.read_document(pdf, rules.within_document_bound_kr)
         except ocr.OcrError as error:
-            out.append({"orgnr": orgnr, "filing_year": year, "layout": None, "status": "not_extracted",
-                        "refusal": f"ocr_error: {error}", "columns": []})  # fmt: skip
+            out.append(ocr_error_entry(orgnr, year, str(error)))
             continue
         # Step 1's own outcome, with no API filing: the status is decided by
         # the within-document checks alone.
@@ -154,23 +212,11 @@ def in_image(todo_file: str) -> None:
         columns = []
         for c in outcome.columns:
             rec = c.reconciliation
-            columns.append({
-                "role": c.role, "stated_year": c.column.year,
-                "c1": rec.c1, "c2": rec.c2, "c3": rec.c3, "c4": rec.c4, "c5": rec.c5,
-                "column_status": rec.status,
-            })  # fmt: skip
-        out.append({"orgnr": orgnr, "filing_year": year, "layout": outcome.layout, "status": outcome.status,
-                    "refusal": outcome.refusal, "columns": columns})  # fmt: skip
+            columns.append(column_entry(c.role, c.column.year, rec.c1, rec.c2, rec.c3, rec.c4, rec.c5, rec.status))
+        out.append(filing_entry(orgnr, year, outcome.layout, outcome.status, outcome.refusal, columns))
         print(f"{index}/{len(todo)} {orgnr}/{year}: {outcome.status}", file=sys.stderr, flush=True)
     json.dump(
-        {
-            "script": "analysis/ocr/consistency.py",
-            "image": IMAGE,
-            "tesseract": (tesseract.stdout or tesseract.stderr).splitlines()[0],
-            "within_document_bound_kr": rules.within_document_bound_kr,
-            "api_check": "not_evaluable",
-            "filings": out,
-        },
+        report((tesseract.stdout or tesseract.stderr).splitlines()[0], rules.within_document_bound_kr, out),
         sys.stdout,
     )
 

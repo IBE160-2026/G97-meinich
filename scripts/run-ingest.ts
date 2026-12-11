@@ -27,6 +27,12 @@
 // - `--reread-all <file>` (Story 2.5d): the same list, mounted the same way;
 //   step 1 re-reads every stored document of those orgnrs, whatever reader
 //   version read it, under `--reread`'s rules.
+// - `--check-list <file>` (Story 5.9, L599): the same list, mounted the same
+//   way; step 1 checks only its form (`read_document_list`) and exits 0 or
+//   2. The container gets no database URL, no reader version, no cache and
+//   no network (`--network none`); the runner needs no INGEST_DATABASE_URL
+//   and no clean ingest/ for it, and runs no derive after it. `pnpm
+//   seed:full` calls it before `pnpm seed`.
 // - The OCR word cache (Story 2.5d): for the three list modes the runner
 //   creates `.local/ocr-cache/` (gitignored) and bind-mounts it read-write
 //   at /var/cache/peerless-ocr, named to step 1 in PEERLESS_OCR_CACHE (by
@@ -34,7 +40,7 @@
 //   image's build context is ingest/, so the cache never enters the image.
 //   A plain or `--companies-only` run gets neither the mount nor the
 //   variable.
-// - All three pass the reader version, the full commit of the last change to
+// - The three list modes pass the reader version, the full commit of the last change to
 //   ingest/ (`git log -1 --format=%H -- ingest/`), as PEERLESS_READER_COMMIT
 //   (by name, like the database URL), and are refused before the image is
 //   built when ingest/ has uncommitted changes: the version must name the
@@ -45,11 +51,11 @@
 //   from Python) to rebuild every fingerprint from the stored figures it may
 //   just have changed: after a plain run (which refreshes the API subtotals
 //   derive reads), `--documents`, `--reread` and `--reread-all`, never after
-//   `--companies-only`. It runs also when step 1 exits non-zero, and step
+//   `--companies-only` or `--check-list`. It runs also when step 1 exits non-zero, and step
 //   1's exit code is kept. A failing derive is named on stderr and makes the
 //   runner exit non-zero; its one transaction leaves the old rows standing.
 //
-// Run: node scripts/run-ingest.ts [--companies-only | --documents <file> | --reread <file> | --reread-all <file>]   (from the repository root)
+// Run: node scripts/run-ingest.ts [--companies-only | --documents <file> | --reread <file> | --reread-all <file> | --check-list <file>]   (from the repository root)
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -64,6 +70,9 @@ const DOCUMENTS = '--documents';
 const REREAD = '--reread';
 const REREAD_ALL = '--reread-all';
 const LIST_MODES: readonly string[] = [DOCUMENTS, REREAD, REREAD_ALL];
+// The list's form only: no run, no database, no derive (Story 5.9, L599).
+export const CHECK_LIST = '--check-list';
+const LIST_ARGUMENTS: readonly string[] = [...LIST_MODES, CHECK_LIST];
 // Where the list file is mounted inside the container.
 export const CONTAINER_DOCUMENTS_FILE = '/run/peerless/documents.json';
 export const READER_COMMIT_ENV = 'PEERLESS_READER_COMMIT';
@@ -73,23 +82,23 @@ export const OCR_CACHE_DIR = path.join('.local', 'ocr-cache');
 export const CONTAINER_OCR_CACHE = '/var/cache/peerless-ocr';
 export const OCR_CACHE_ENV = 'PEERLESS_OCR_CACHE';
 const READER_COMMIT = /^[0-9a-f]{40}$/;
-const USAGE = `allowed: nothing, ${COMPANIES_ONLY}, ${DOCUMENTS} <file>, ${REREAD} <file>, or ${REREAD_ALL} <file>`;
+const USAGE = `allowed: nothing, ${COMPANIES_ONLY}, ${DOCUMENTS} <file>, ${REREAD} <file>, ${REREAD_ALL} <file>, or ${CHECK_LIST} <file>`;
 
 export type StepArgs = {
   // What the container is given, after the image.
   args: string[];
-  // The host file for `--documents`, `--reread` or `--reread-all`, as given.
+  // The host file for `--documents`, `--reread`, `--reread-all` or `--check-list`, as given.
   documentsFile?: string;
 };
 
 // The step-1 arguments, or an error naming what is not allowed: nothing,
 // exactly `--companies-only`, or exactly `--documents <file>`,
-// `--reread <file>` or `--reread-all <file>`.
+// `--reread <file>`, `--reread-all <file>` or `--check-list <file>`.
 export function stepArgs(argv: readonly string[]): StepArgs | { error: string } {
   if (argv.length === 0) return { args: [] };
   if (argv.length === 1 && argv[0] === COMPANIES_ONLY) return { args: [COMPANIES_ONLY] };
   const mode = argv[0];
-  if (mode !== undefined && LIST_MODES.includes(mode)) {
+  if (mode !== undefined && LIST_ARGUMENTS.includes(mode)) {
     const file = argv[1];
     if (argv.length !== 2 || file === undefined || file === '' || file.startsWith('-')) {
       return { error: `${mode} takes exactly one file; ${USAGE}` };
@@ -123,6 +132,19 @@ export function containerDatabaseUrl(url: string): string {
 // `argv` is the command line given to `pnpm ingest`.
 export function dockerRunArgs(root: string, withBaseUrl: boolean, argv: readonly string[] = []): string[] {
   const checked = stepArgsOnly(argv);
+  if (checked.args[0] === CHECK_LIST && checked.documentsFile !== undefined) {
+    // The list only: no network, so no database or register can be reached.
+    return [
+      'run',
+      '--rm',
+      '--network',
+      'none',
+      '--mount',
+      `type=bind,source=${path.resolve(root, checked.documentsFile)},target=${CONTAINER_DOCUMENTS_FILE},readonly`,
+      IMAGE,
+      ...checked.args,
+    ];
+  }
   const runArgs = [
     'run',
     '--rm',
@@ -233,6 +255,15 @@ export function runIngest(root: string, argv: readonly string[] = []): IngestOut
       process.stderr.write(`ingest: ${checked.args[0]}: ${checked.documentsFile} is not a file\n`);
       return before(2);
     }
+  }
+  if (checked.args[0] === CHECK_LIST) {
+    // The form check needs no database URL, no reader version and no derive.
+    const builtForCheck = docker(['build', '--tag', IMAGE, path.join(root, 'ingest')]);
+    if (builtForCheck !== 0) return before(builtForCheck);
+    const step1 = docker(dockerRunArgs(root, false, argv));
+    return { exit: step1, step1, derived: null };
+  }
+  if (checked.documentsFile !== undefined) {
     const version = readerCommit(root);
     if ('error' in version) {
       process.stderr.write(`ingest: ${checked.args[0]} refused: ${version.error}\n`);

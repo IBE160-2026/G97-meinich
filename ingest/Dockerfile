@@ -2,13 +2,46 @@
 # 2.1a). This is the project's one Tesseract image: the spike scripts in
 # analysis/ocr/ run against it too, and test/one-tesseract-image.test.ts fails
 # on a second Dockerfile that installs Tesseract.
-# Both base images are pinned by exact tag, the Tesseract package by exact
-# Debian version, the Norwegian model by tessdata_best commit and sha256,
-# and the Python dependencies come from the committed uv.lock (`--frozen`).
+# Both base images are pinned by digest, with their tag beside it for the
+# reader; apt reads one fixed snapshot of the Debian archive, so the Tesseract
+# package (pinned by exact Debian version) and every library it pulls in
+# (leptonica, libpng and the rest) are the same on every build; the Norwegian
+# model is pinned by tessdata_best commit and sha256, and the Python
+# dependencies come from the committed uv.lock (`--frozen`).
+# test/ingest-image-pins.test.ts holds the digests and the snapshot.
 # Build:  docker build ingest      Run:  pnpm ingest
-FROM ghcr.io/astral-sh/uv:0.12.10 AS uv
+FROM ghcr.io/astral-sh/uv:0.12.10@sha256:2bb3ebca0a796a155094a27773d290c4b074572e6107f171d88d086682fd2500 AS uv
 
-FROM python:3.14.7-slim-trixie
+FROM python:3.14.7-slim-trixie@sha256:51dafde81dbdb6ebde285137a295cf18a47ca95234fe388a343719cb97305b3d
+
+# apt reads snapshot.debian.org at 20261019T180000Z, not the live mirror
+# (Story 5.9, deferred-work L73): a point or security release on the mirror
+# would otherwise replace the pinned Tesseract version, breaking the build, or
+# change a library under it with no change in this repository. At this
+# timestamp apt installs exactly the package set of the image `pnpm ingest`
+# builds on the development machine (`peerless-ingest:local`), whose apt
+# layer Docker has cached since 2026-10-19 19:24 UTC: `dpkg-query -W` and
+# `tesseract --version` are identical (Story 5.9's Implementation Notes).
+# The snapshot's Release files have long
+# expired, hence Check-Valid-Until: no; they are still verified against the
+# Debian archive keyring (`Signed-By`), so plain http, which the slim base
+# reads without extra certificates, gives the same packages as https. This replaces the base image's own debian.sources,
+# which names the same suites on deb.debian.org.
+COPY <<EOF /etc/apt/sources.list.d/debian.sources
+Types: deb
+URIs: http://snapshot.debian.org/archive/debian/20261019T180000Z
+Suites: trixie trixie-updates
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
+Check-Valid-Until: no
+
+Types: deb
+URIs: http://snapshot.debian.org/archive/debian-security/20261019T180000Z
+Suites: trixie-security
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
+Check-Valid-Until: no
+EOF
 
 # Tesseract 5.5 from trixie. No tesseract-ocr-nor: that package is Debian's
 # copy of the integer `tessdata` model; the pinned `tessdata_best` model is

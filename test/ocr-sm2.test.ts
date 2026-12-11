@@ -52,6 +52,7 @@ import {
   RUN_COUNTS_AFTER_2_5C_FILE,
   RUN_COUNTS_BEFORE_FILE,
   classRow,
+  parseConsistency,
   parseRunCounts,
   readInputs,
   renderBeforeAfter,
@@ -375,6 +376,55 @@ describe('the consistency denominators', () => {
     }
     const rows = spike.match(/^\| \d{9} \| 202[1-5] \|/gm) ?? [];
     expect(rows).toHaveLength(BASELINE_FAILING.length);
+  });
+});
+
+describe('the consistency report contract', () => {
+  // test/fixtures/ocr-consistency/contract.json is written byte for byte by
+  // analysis/ocr/consistency.py's report functions
+  // (ingest/tests/test_consistency_contract.py); this side reads it field by
+  // field (Story 5.9, L110). Its orgnrs fail the modulus-11 check.
+  it('parseConsistency reads the contract fixture', () => {
+    const json: unknown = JSON.parse(readFileSync(path.join(root, 'test/fixtures/ocr-consistency/contract.json'), 'utf8'));
+    expect(parseConsistency(json)).toEqual({
+      generated: '2026-12-11',
+      script: 'analysis/ocr/consistency.py',
+      tesseract: 'tesseract 5.5.0',
+      boundKr: 5,
+      filings: [
+        {
+          orgnr: '123456789',
+          filingYear: 2025,
+          layout: 'generated',
+          status: 'reconciled',
+          refusal: null,
+          columns: [
+            { role: 'current', statedYear: 2025, c1: 'pass', c2: 'pass', c3: 'pass', c4: 'pass', c5: 'pass', status: 'reconciled' },
+            { role: 'prior', statedYear: 2024, c1: 'pass', c2: 'pass', c3: 'not_evaluable', c4: 'pass', c5: 'pass', status: 'reconciled' },
+          ],
+        },
+        {
+          orgnr: '123456789',
+          filingYear: 2022,
+          layout: 'generated',
+          status: 'failed_reconciliation',
+          refusal: null,
+          columns: [
+            {
+              role: 'current',
+              statedYear: 2022,
+              c1: 'pass',
+              c2: 'fail',
+              c3: 'pass',
+              c4: 'pass',
+              c5: 'not_evaluable',
+              status: 'failed_reconciliation',
+            },
+          ],
+        },
+        { orgnr: '987654321', filingYear: 2021, layout: null, status: 'not_extracted', refusal: 'ocr_error: no figure page', columns: [] },
+      ],
+    });
   });
 });
 

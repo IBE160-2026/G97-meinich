@@ -20,11 +20,12 @@
 // the 20th is in flight, before the page shows the cap; "Ta med igjen" is
 // never disabled.
 //
-// Story 5.8: the desktop table hides the rows past its first ones until
-// "Vis alle {n}", but always shows an excluded row. Restoring a peer whose
-// row would then be hidden (`openOnRestore`, its band) first opens "Vis
-// alle" at that band, so the row stays in place and focus stays on its
-// button, as for every other restore.
+// Story 5.8 (the desktop table) and Story 5.9 (the phone cards): each list
+// hides the rows past its first ones until "Vis alle {n}", but always shows
+// an excluded row. Restoring a peer whose row would then be hidden
+// (`openOnRestore`, its band) first opens "Vis alle" at that band, so the
+// row stays in place and focus stays on its button, as for every other
+// restore.
 //
 // The one-off actions are links to the URL of the same change, built by the
 // URL hook (Story 3.5: on the page's state with the live share and
@@ -52,7 +53,7 @@ export function PeerAction({
   readonly excluded: boolean;
   /** The URL holds MAX_EKSKL exclusions: "Ekskluder" is aria-disabled. */
   readonly capReached: boolean;
-  /** The band at which a restore opens the desktop table's "Vis alle", or null (Story 5.8). */
+  /** The band at which a restore opens "Vis alle", or null (Stories 5.8, 5.9). */
   readonly openOnRestore?: Band | null;
 }) {
   const peerChange = usePeerChange();

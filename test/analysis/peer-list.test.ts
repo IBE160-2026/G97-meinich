@@ -173,21 +173,32 @@ describe('PeerList', () => {
     );
   });
 
-  it(`shows ${PHONE_CARDS} cards on the phone, the rest sent as strings to "Vis alle {n}"`, () => {
-    const many = Array.from({ length: 11 }, (_, i) => row({ navn: `P${i} AS` }));
-    const phone = cards(render({ rows: many }));
+  // Story 5.9 (FR-17, decision 2): one list in order, the first PHONE_CARDS cards and every
+  // excluded card drawn, the rest kept out of the HTML until "Vis alle {n}" (Story 2.7).
+  it(`shows ${PHONE_CARDS} cards and every excluded card on the phone, the rest sent as strings to "Vis alle {n}"`, () => {
+    const many = Array.from({ length: 11 }, (_, i) =>
+      row({ orgnr: `9000000${String(i).padStart(2, '0')}`, navn: `P${i} AS`, excluded: i === 9 }),
+    );
+    const shown = { rows: many, state: at({ ekskl: ['900000009'] }) };
+    const phone = cards(render(shown));
     const lists = [...phone.matchAll(/<ul([^>]*)>([\s\S]*?)<\/ul>/g)];
-    expect(lists).toHaveLength(2);
-    expect(lists[0]?.[2]?.match(/data-testid="peer-card"/g)).toHaveLength(PHONE_CARDS);
-    // The rest are not in the HTML: the toggle draws them when pressed.
-    expect(lists[1]?.[1]).toContain('hidden');
-    expect(lists[1]?.[2]).toBe('');
+    expect(lists).toHaveLength(1);
+    expect(lists[0]?.[1]).toContain('id="sammenlignbare-kort"');
+    expect(lists[0]?.[1]).not.toContain('hidden');
+    // The excluded card past the first ones is in the HTML, in the list's order, before the button.
+    const names = [...(lists[0]?.[2] ?? '').matchAll(/data-peer-link=""[^>]*>([^<]*)<\/a>/g)].map((m) => m[1]);
+    expect(names).toEqual(['P0 AS', 'P1 AS', 'P2 AS', 'P3 AS', 'P4 AS', 'P5 AS', 'P6 AS', 'P7 AS', 'P9 AS']);
+    expect(lists[0]?.[2]?.match(/data-testid="peer-card"/g)).toHaveLength(PHONE_CARDS + 1);
+    expect(phone.indexOf('P9 AS')).toBeLessThan(phone.indexOf('<button type="button" aria-expanded="false"'));
+    expect(lists[0]?.[2]).toContain(`aria-label="${nb['peers.action.restoreName'].replace('{navn}', 'P9 AS')}"`);
+    // The rest are not in the HTML: the list draws them when "Vis alle" is pressed.
     expect(phone).not.toContain('P8 AS');
+    expect(phone).not.toContain('P10 AS');
     expect(phone).toContain(`>${nb['peers.showAll'].replace('{n}', '11')}</button>`);
-    expect(phone).toMatch(/<button type="button" aria-expanded="false" aria-controls="flere-sammenlignbare"/);
-    // What the toggle receives: the remaining rows in order and the card labels, all strings.
-    const toggle = findElement(createElement(PeerList, props({ rows: many })), ShowAllToggle);
-    expect(toggle?.props.rows).toEqual(many.slice(PHONE_CARDS));
+    expect(phone).toMatch(/<button type="button" aria-expanded="false" aria-controls="sammenlignbare-kort"/);
+    // What the list receives: every row in order and the card labels, all strings.
+    const toggle = findElement(createElement(PeerList, props(shown)), ShowAllToggle);
+    expect(toggle?.props.rows).toEqual(many);
     expect(toggle?.props.label).toBe(nb['peers.showAll'].replace('{n}', '11'));
     expect(toggle?.props.labels).toEqual({
       omsetning: nb['peers.col.omsetning'],
@@ -196,12 +207,19 @@ describe('PeerList', () => {
       excluded: nb['peers.excluded'],
     });
     expect(toggle?.props.band).toBe(0);
-    // Keyed by the band: a band change draws a closed toggle.
+    // Keyed by the band: a band change draws a closed list.
     expect(toggle?.key).toBe('0');
   });
 
   it('shows no "Vis alle" when every card fits', () => {
-    expect(cards(render())).not.toContain('aria-controls="flere-sammenlignbare"');
+    expect(cards(render())).not.toContain('aria-controls="sammenlignbare-kort"');
+    // Nine cards whose ninth is excluded: every card is shown, so there is nothing to show all of.
+    const nine = Array.from({ length: PHONE_CARDS + 1 }, (_, i) =>
+      row({ orgnr: `90000000${i}`, navn: `P${i} AS`, excluded: i === PHONE_CARDS }),
+    );
+    const phone = cards(render({ rows: nine, state: at({ ekskl: [`90000000${PHONE_CARDS}`] }) }));
+    expect(phone.match(/data-testid="peer-card"/g)).toHaveLength(PHONE_CARDS + 1);
+    expect(phone).not.toContain('aria-controls="sammenlignbare-kort"');
   });
 
   it('shows the funnel above the list', () => {

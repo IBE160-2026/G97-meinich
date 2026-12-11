@@ -2,17 +2,18 @@
 // page's card and `pnpm explain` compute the same digest for demo A and B
 // against the loaded database. The page reads the candidates with the
 // subject's own orgnr (`lookupCandidates` in analysis-page.tsx) and assembles
-// the standard group itself; pnpm explain reads every company's filings once
+// the standard group through `peerGroupsAt` (src/analysis/peer-groups.ts),
+// which this test calls too (Story 5.9, L558); pnpm explain reads every company's filings once
 // per industry and year (`subjectAnalysis` in scripts/explain-compute.ts).
 // Both reads run as `reader`, in a transaction that is rolled back; nothing is
 // written.
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
 import { subjectAnalysis } from '../../scripts/explain-compute.ts';
-import { DEFAULT_BAND, standardAnalysis } from '../../src/analysis/explanation-payload.ts';
+import { standardAnalysis } from '../../src/analysis/explanation-payload.ts';
+import { peerGroupsAt } from '../../src/analysis/peer-groups.ts';
 import { funnelSubject, hasPeerGroup } from '../../src/analysis/view.ts';
 import { DEMO_COMPANIES } from '../../src/demo-companies.ts';
-import { assemblePeerGroup, V1_FUNNEL } from '../../src/engine/peers.ts';
 import { loadCandidates, loadSubject } from '../../src/server/analysis.ts';
 import { narrow } from '../narrow.ts';
 import { supabaseDbUrl } from './db-env.ts';
@@ -37,7 +38,7 @@ async function asReader(fn: (tx: Tx) => Promise<void>): Promise<void> {
   }
 }
 
-/** The page's way: the subject, its candidates read with its own orgnr, the standard group, `standardAnalysis`. */
+/** The page's way: the subject, its candidates read with its own orgnr, the standard group from `peerGroupsAt`, `standardAnalysis`. */
 async function pageAnalysis(orgnr: string, tx: Tx) {
   const subject = await loadSubject(orgnr, tx);
   if (subject === null || !hasPeerGroup(subject)) throw new Error(`${orgnr} has no peer group`);
@@ -45,7 +46,7 @@ async function pageAnalysis(orgnr: string, tx: Tx) {
   const filing = subject.filing;
   if (funnel === null || filing === null || funnel.naeringskode1 === null) throw new Error(`${orgnr} has no filing`);
   const candidates = await loadCandidates(funnel.orgnr, funnel.naeringskode1, funnel.filingYear, tx);
-  return standardAnalysis(orgnr, assemblePeerGroup(funnel, candidates, DEFAULT_BAND, V1_FUNNEL), filing);
+  return standardAnalysis(orgnr, peerGroupsAt(funnel, candidates).standard(), filing);
 }
 
 describe('the default analysis goes one way', () => {

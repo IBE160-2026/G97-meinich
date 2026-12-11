@@ -6,6 +6,9 @@ analysis/output/** -text
 test/fixtures/seed/** -text
 # The measurement's synthetic report, compared byte for byte (Story 5.2).
 test/fixtures/layer-measurement/** -text
+# The consistency report's contract, compared byte for byte with what
+# analysis/ocr/consistency.py's functions write (Story 5.9, L110).
+test/fixtures/ocr-consistency/** -text
 # The OCR reference run's orgnr list is compared byte for byte with what
 # `pnpm ingest:document-set --reference` writes (Story 2.3).
 analysis/ocr-reference/document-run.json -text

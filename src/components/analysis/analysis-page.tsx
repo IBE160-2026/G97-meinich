@@ -68,6 +68,7 @@ import {
 import { explanationCardView, type ExplanationCardView } from '@/analysis/explanation-card';
 import { standardAnalysis } from '@/analysis/explanation-payload';
 import { isStandardGroup } from '@/analysis/peer-change';
+import { peerGroupsAt } from '@/analysis/peer-groups';
 import { driftsmarginComparison, shownGroup, type ShownGroup as ShownGroupOf } from '@/analysis/shown-group';
 import { bandFactors, bandSteps } from '@/analysis/size-band';
 import { AnalysisUrlProvider } from '@/components/analysis/analysis-url';
@@ -86,7 +87,7 @@ import { verdiProvenance } from '@/components/analysis/verdi-provenance';
 import { apiInputsFromRow } from '@/engine/inputs';
 import { medianStep } from '@/engine/closable';
 import { formatOrgnr } from '@/engine/format';
-import { assemblePeerGroup, V1_FUNNEL, type PeerGroup } from '@/engine/peers';
+import type { PeerGroup } from '@/engine/peers';
 import { failureKind, log } from '@/logger';
 import { t } from '@/messages';
 import { industryAtSentenceStart, industryInSentence, joinList } from '@/messages/industry';
@@ -128,19 +129,10 @@ async function resolve(segments: Segments, searchParams: SearchParams) {
       ? await lookupCandidates(funnel.orgnr, funnel.naeringskode1, funnel.filingYear)
       : [];
 
-  // Each band's group, computed on demand from the one read.
-  const groups = new Map<Band, { readonly group: PeerGroup<Candidate>; readonly orgnrs: ReadonlySet<string> }>();
-  const groupAt = (band: Band) => {
-    if (funnel === null) return null;
-    let entry = groups.get(band);
-    if (entry === undefined) {
-      // The v1 funnel: both signals off (Story 5.2), so the group is the pool and no peer is flagged.
-      const group = assemblePeerGroup(funnel, candidates, band, V1_FUNNEL);
-      entry = { group, orgnrs: new Set(group.pool.map((peer) => peer.orgnr)) };
-      groups.set(band, entry);
-    }
-    return entry;
-  };
+  // Each band's group, computed on demand from the one read under the v1
+  // funnel (src/analysis/peer-groups.ts, which test/db/explanation-default.test.ts calls too).
+  const groups = funnel === null ? null : peerGroupsAt(funnel, candidates);
+  const groupAt = (band: Band) => groups?.at(band) ?? null;
 
   // A subject without a peer group has an empty pool: every `ekskl` item
   // is dropped with the notice. `ekskl` is checked against the candidate
@@ -166,7 +158,7 @@ async function resolve(segments: Segments, searchParams: SearchParams) {
       ? null
       : shownGroup(at.group, parsed.state.ekskl, filing);
   // The standard group (band 0), which the explanation is checked against whatever the URL shows.
-  const standardGroup = () => groupAt(DEFAULT_BAND)?.group ?? null;
+  const standardGroup = () => groups?.standard() ?? null;
   return { parsed, subject, group, standardGroup, view: analysisView(subject, parsed, search) };
 }
 

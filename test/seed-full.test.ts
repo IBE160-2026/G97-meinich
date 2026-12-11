@@ -37,7 +37,8 @@ const WITHDRAWAL_EXIT: IngestOutcome = { exit: 1, step1: 1, derived: 0 };
 
 /**
  * Fake steps that record what ran, in order; each may be given its exit code, ingest's per call by its first
- * argument ('' for the plain run, '--documents' for the documents pass) as an exit code or a whole outcome, the
+ * argument ('' for the plain run, '--check-list' for the list's form check, '--documents' for the documents pass)
+ * as an exit code or a whole outcome, the
  * run.step1 records the run reads after a failed plain ingest (or a rejection), and the export and load may reject.
  */
 function fakes(
@@ -110,7 +111,31 @@ describe('pnpm seed:full', () => {
   it('with a list runs the documents pass after the plain run', async () => {
     const { steps, calls } = fakes();
     expect(await seedFull(root, ['--documents', LIST], steps)).toBe(0);
-    expect(calls).toEqual(['count explanations', 'seed', 'ingest', 'ingest --documents <list>', 'export .local/seed-full', 'load .local/seed-full']);
+    expect(calls).toEqual([
+      'ingest --check-list <list>',
+      'count explanations',
+      'seed',
+      'ingest',
+      'ingest --documents <list>',
+      'export .local/seed-full',
+      'load .local/seed-full',
+    ]);
+  });
+
+  // Story 5.9, L599 (decision 8): only the list's form can be checked before pnpm seed.
+  it('a malformed --documents list is refused before pnpm seed', async () => {
+    const { steps, calls, said } = fakes({ rows: 4573, ingest: { '--check-list': 2 } });
+    expect(await seedFull(root, ['--documents', LIST], steps)).toBe(2);
+    expect(calls).toEqual(['ingest --check-list <list>']);
+    expect(said.join('\n')).toContain('refused, nothing changed');
+    expect(said.join('\n')).toContain('is not a well-formed document list');
+  });
+
+  it('says the list check did not run when step 1 never started, and changes nothing', async () => {
+    const { steps, calls, said } = fakes({ rows: 4573, ingest: { '--check-list': { exit: 1, step1: null, derived: null } } });
+    expect(await seedFull(root, ['--documents', LIST], steps)).toBe(1);
+    expect(calls).toEqual(['ingest --check-list <list>']);
+    expect(said).toEqual(['seed:full: refused, nothing changed: the list check did not run (exit 1); its reason is above']);
   });
 
   it('dumps explanations first when the table holds rows', async () => {
@@ -132,7 +157,7 @@ describe('pnpm seed:full', () => {
   it('stops before the export when ingest fails, and says the demo seed is what is loaded', async () => {
     const { steps, calls, said } = fakes({ ingest: { '': 1 } });
     expect(await seedFull(root, ['--documents', LIST], steps)).toBe(1);
-    expect(calls).toEqual(['count explanations', 'seed', 'ingest', 'read run.step1 since 32']);
+    expect(calls).toEqual(['ingest --check-list <list>', 'count explanations', 'seed', 'ingest', 'read run.step1 since 32']);
     expect(said.join('\n')).toContain(DEMO_LEFT);
   });
 
@@ -142,6 +167,7 @@ describe('pnpm seed:full', () => {
       const { steps, calls, said } = fakes({ ingest: { '': WITHDRAWAL_EXIT }, records: [record()] });
       expect(await seedFull(root, ['--documents', LIST], steps)).toBe(0);
       expect(calls).toEqual([
+        'ingest --check-list <list>',
         'count explanations',
         'seed',
         'ingest',
@@ -199,7 +225,7 @@ describe('pnpm seed:full', () => {
     it.each(stops)('stops after %s, before the documents pass, and says why', async (_label, outcome, records, why) => {
       const { steps, calls, said } = fakes({ ingest: { '': outcome }, records });
       expect(await seedFull(root, ['--documents', LIST], steps)).toBe(outcome.exit);
-      expect(calls).toEqual(['count explanations', 'seed', 'ingest', 'read run.step1 since 32']);
+      expect(calls).toEqual(['ingest --check-list <list>', 'count explanations', 'seed', 'ingest', 'read run.step1 since 32']);
       expect(said).toHaveLength(1);
       expect(said[0]).toContain(`pnpm ingest failed (exit ${outcome.exit}); not the one tolerated failure: `);
       expect(said[0]).toContain(why);
@@ -222,14 +248,14 @@ describe('pnpm seed:full', () => {
   it('stops before ingest when pnpm seed fails, and returns its exit code', async () => {
     const { steps, calls, said } = fakes({ seed: 3 });
     expect(await seedFull(root, ['--documents', LIST], steps)).toBe(3);
-    expect(calls).toEqual(['count explanations', 'seed']);
+    expect(calls).toEqual(['ingest --check-list <list>', 'count explanations', 'seed']);
     expect(said.join('\n')).toContain('pnpm seed failed (exit 3)');
   });
 
   it('stops before the export when the documents pass fails after a good plain run', async () => {
     const { steps, calls, said } = fakes({ ingest: { '--documents': 4 } });
     expect(await seedFull(root, ['--documents', LIST], steps)).toBe(4);
-    expect(calls).toEqual(['count explanations', 'seed', 'ingest', 'ingest --documents <list>']);
+    expect(calls).toEqual(['ingest --check-list <list>', 'count explanations', 'seed', 'ingest', 'ingest --documents <list>']);
     expect(said.join('\n')).toContain(DEMO_LEFT);
   });
 

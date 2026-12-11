@@ -13,8 +13,9 @@
 // From `md` the list is a table in its own horizontal scroll region
 // (`.scroll-region` in globals.css), so it may be wider than the screen
 // while the page body never scrolls sideways. Below `md` it is one card per
-// peer, the first PHONE_CARDS shown and the rest sent as strings to
-// "Vis alle {n}", which draws them in the client only when pressed.
+// peer, every card sent as strings to one client list (show-all-toggle.tsx)
+// that draws the first PHONE_CARDS and every excluded card, in the list's
+// order, and the rest only when "Vis alle {n}" is pressed (Story 5.9).
 //
 // Story 5.8: the table renders every row, as before, but shows only the
 // first DESKTOP_ROWS and every excluded row, in the list's order; the rest
@@ -49,9 +50,9 @@ import { isKnownCurrency, type EmptyReason, type FunnelCounts, type StatedField 
 import { t } from '@/messages';
 import { DEFAULT_BAND, type AnalysisState } from '@/url/analysis-state';
 import { EXCLUSION_CAP_ID, PeerAction, PeerChangeLink } from './peer-action';
-import { CARD_LIST_CLASS, PeerCard, PeerName, type PeerCardLabels } from './peer-card';
+import { PeerName, type PeerCardLabels } from './peer-card';
 import { PeerFunnel } from './peer-funnel';
-import { DESKTOP_ROWS, PHONE_CARDS } from './list-limits';
+import { DESKTOP_ROWS, isRest, PHONE_CARDS } from './list-limits';
 import { ShowAllToggle } from './show-all-toggle';
 import { SizeBandControl } from './size-band';
 import { StateBlock } from './state-block';
@@ -59,16 +60,17 @@ import { TableShowAll } from './table-show-all';
 
 export { DESKTOP_ROWS, PHONE_CARDS };
 
-const HIDDEN_CARDS_ID = 'flere-sammenlignbare';
+const PEER_CARDS_ID = 'sammenlignbare-kort';
 const PEER_TABLE_ID = 'sammenlignbare-tabell';
 
 /**
  * Whether the desktop table hides `row` until "Vis alle" (Story 5.8): a row
  * past the first DESKTOP_ROWS that is not excluded. An excluded row is
- * always shown, so "Ta med igjen" stays within reach.
+ * always shown, so "Ta med igjen" stays within reach. The phone cards use
+ * the same rule (`isRest`) with PHONE_CARDS.
  */
 export function isRestRow(row: PeerDisplayRow, index: number): boolean {
-  return index >= DESKTOP_ROWS && !row.excluded;
+  return isRest(row, index, DESKTOP_ROWS);
 }
 
 /** What an empty group's sentence names besides its reason. */
@@ -244,27 +246,17 @@ function PeerCards({
   readonly band: AnalysisState['band'];
   readonly capReached: boolean;
 }) {
-  const labels = cardLabels();
-  const rest = rows.slice(PHONE_CARDS);
   return (
     <div className="mt-4 md:hidden" data-testid="peer-cards">
-      <ul className={CARD_LIST_CLASS}>
-        {rows.slice(0, PHONE_CARDS).map((row, index) => (
-          <PeerCard key={index} row={row} labels={labels} first={false} capReached={capReached} />
-        ))}
-      </ul>
-      {/* The rest reach the client as strings and are drawn only on "Vis alle". */}
-      {rest.length > 0 ? (
-        <ShowAllToggle
-          key={band}
-          band={band}
-          listId={HIDDEN_CARDS_ID}
-          label={t('peers.showAll', { n: formatCount(rows.length) })}
-          rows={rest}
-          labels={labels}
-          capReached={capReached}
-        />
-      ) : null}
+      <ShowAllToggle
+        key={band}
+        band={band}
+        listId={PEER_CARDS_ID}
+        label={t('peers.showAll', { n: formatCount(rows.length) })}
+        rows={rows}
+        labels={cardLabels()}
+        capReached={capReached}
+      />
     </div>
   );
 }

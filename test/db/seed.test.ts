@@ -606,6 +606,34 @@ describe('the export and document figures', () => {
     expect(existsSync(out)).toBe(false);
   });
 
+  // Story 5.9 (L15): a migration that changes a seed table's key without
+  // SEED_TABLES following it. The export sorts by the declared key, so a
+  // disagreement would change the row order silently; checkPrimaryKey, called
+  // by copyOut for every table, refuses before any file is written. The key
+  // is swapped as the migration role, in the rolled-back transaction.
+  it('the export refuses a seed table whose primary key disagrees with SEED_TABLES', async () => {
+    const scratchRoot = scratchExportRoot('changed-key-root');
+    // The committed allow-list, so without the key check the export goes through.
+    cpSync(path.join(root, ALLOW_LIST_FILE), path.join(scratchRoot, ALLOW_LIST_FILE));
+    const out = path.join(scratch, 'changed-key-out');
+    let error: unknown;
+    await rolledBack(admin, async (tx) => {
+      await loadSeed(tx, committed, UNCHECKED);
+      await tx.unsafe(
+        'ALTER TABLE register.fingerprint DROP CONSTRAINT fingerprint_pkey, ADD PRIMARY KEY (filing_year, orgnr)',
+      );
+      error = await exportSeed(tx, scratchRoot, out, () => {}).then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+    });
+    expect(error).toBeInstanceOf(SeedRefusal);
+    expect((error as Error).message).toBe(
+      'register.fingerprint: primary key is (filing_year:false,orgnr:true), SEED_TABLES declares (orgnr:true,filing_year:false)',
+    );
+    expect(existsSync(out)).toBe(false);
+  });
+
   it('refuses to export without the labelled set, writing nothing', async () => {
     const scratchRoot = scratchExportRoot('no-labelled-root');
     rmSync(path.join(scratchRoot, LABELLED_SET_FILE));

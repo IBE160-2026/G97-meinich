@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-10-2026 21:44
-last_updated: 12-11-2026 14:48
+last_updated: 12-11-2026 17:00
 project: Peerless
 project_key: NOKEY
 tracking_system: file-system
@@ -100,7 +100,7 @@ development_status:
   5-6-slik-fungerer-peerless-in-full: done  # issue #108, PR #109
   5-7-runs-from-a-fresh-clone: done  # issue #110, PR #112
   5-8-the-first-visit-examples-questions-and-the-peer-list: done  # issue #105, PR #107; built before 5.6 (Meinich, 2026-12-04)
-  5-9-epic-5-follow-ups: backlog  # added by the Epic 5 retrospective (Meinich, 2026-12-11)
+  5-9-epic-5-follow-ups: review  # added by the Epic 5 retrospective (Meinich, 2026-12-11)
   epic-5-retrospective: done
 
   epic-6: backlog

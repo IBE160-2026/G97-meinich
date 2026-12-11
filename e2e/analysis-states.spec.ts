@@ -37,7 +37,21 @@ import {
   tabs,
 } from './seed.ts';
 
+/** An orgnr in groups of three, with plain spaces percent-encoded, as a hand-typed link may have it. */
+const spaced = (orgnr: string): string => `${orgnr.slice(0, 3)}%20${orgnr.slice(3, 6)}%20${orgnr.slice(6)}`;
+
 test.describe('covered company', () => {
+  // Story 5.9 (L58): one URL per analysis.
+  test('a spaced orgnr on a tab redirects to the canonical tab, keeping the query', async ({ page, request }) => {
+    const response = await request.get(`/analyse/${spaced(DEMO_COMPANIES[0].orgnr)}/peers?band=1&utm_source=x`, { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    expect(response.headers().location).toMatch(new RegExp(`/analyse/${A.orgnr}/peers\\?band=1$`));
+    await page.goto(`/analyse/${spaced(DEMO_COMPANIES[0].orgnr)}/nokkeltall?band=1`);
+    await expect(page).toHaveURL(new RegExp(`/analyse/${A.orgnr}/nokkeltall\\?band=1$`));
+    await expect(panelHeading(page, 'nokkeltall', A.navn ?? '')).toBeVisible();
+    await expect(notice(page)).toHaveText('');
+  });
+
   test('the bare path answers 307 to Oversikt, keeping the query', async ({ request }) => {
     const bare = await request.get(`/analyse/${A.orgnr}`, { maxRedirects: 0 });
     expect(bare.status()).toBe(307);
@@ -194,6 +208,15 @@ test.describe('uncovered company (demo company C)', () => {
     const response = await request.get(`/analyse/${C.orgnr}/peers?band=2`, { maxRedirects: 0 });
     expect(response.status()).toBe(307);
     expect(response.headers().location).toMatch(new RegExp(`/analyse/${C.orgnr}\\?band=2$`));
+  });
+
+  // Story 5.9 (L58): the bare path has one URL too.
+  test('a spaced orgnr on the bare path redirects to the canonical one, keeping the query', async ({ page, request }) => {
+    const response = await request.get(`/analyse/${spaced(C_ORGNR)}?band=2`, { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    expect(response.headers().location).toMatch(new RegExp(`/analyse/${C.orgnr}\\?band=2$`));
+    await page.goto(`/analyse/${spaced(C_ORGNR)}`);
+    await expect(page).toHaveURL(new RegExp(`/analyse/${C.orgnr}$`));
   });
 });
 

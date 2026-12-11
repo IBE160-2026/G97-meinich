@@ -8,7 +8,7 @@
 // turns into "run pnpm seed first" (test/restore-documents.test.ts).
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
-import { type DumpTable, headerColumns, restoreInto } from '../../scripts/restore-documents.ts';
+import { type DumpTable, headerColumns, restoreCounts, restoreInto } from '../../scripts/restore-documents.ts';
 import { setting } from './db-env.ts';
 
 // Valid modulus 11, and not a seeded company.
@@ -83,5 +83,50 @@ describe('restoreInto', () => {
       }
     });
     expect(code).toBe('23505');
+  });
+});
+
+// Story 5.9 (L229, decision 5): the four counts the CLI prints after a
+// restore, read by its own query in the rolled-back transaction. Each count
+// moves by exactly the rows inserted into its own table, and no two by the
+// same number: three documents, four columns, one fingerprint, two
+// classification rows.
+describe('restoreCounts', () => {
+  const SECOND = '999999980';
+
+  it('the count query reads the four tables', async () => {
+    const [before, after] = await rolledBack(async (tx) => {
+      const counted = await restoreCounts(tx);
+      await prepare(tx);
+      await tx`insert into register.company (orgnr, navn, read_at) values (${SECOND}, 'TEST AS', now())`;
+      // One document and its current column, as the CLI restores them.
+      await restoreInto(tx, tables());
+      for (const year of [2018, 2019]) {
+        await tx`
+          insert into register.document (orgnr, filing_year, layout, status, valuta, unit_text, read_at, dataset, reader_commit)
+          values (${SECOND}, ${year}, 'generated', 'reconciled', 'NOK', 'NOK', now(), 'full', ${'a'.repeat(40)})`;
+      }
+      for (const [year, role] of [[2018, 'current'], [2019, 'current'], [2019, 'prior']] as const) {
+        await tx`
+          insert into register.document_column (orgnr, filing_year, role, stated_year, c1, c2, c3, c4, digits_pass_fields, dataset)
+          values (${SECOND}, ${year}, ${role}, ${role === 'current' ? year : year - 1}, 'pass', 'pass', 'pass', 'pass', '{}', 'full')`;
+      }
+      await tx`
+        insert into register.fingerprint (orgnr, filing_year, cost_of_goods_lo, cost_of_goods_hi, personnel_cost_lo, personnel_cost_hi,
+                                          asset_intensity_lo, asset_intensity_hi, inventory, capitalised_intangibles, input_digest, dataset)
+        values (${SECOND}, 2019, 'low', 'low', 'high', 'high', 'low', 'low', false, false, ${'0'.repeat(64)}, 'full')`;
+      for (const orgnr of [ORGNR, SECOND]) {
+        await tx`
+          insert into register.classification (orgnr, status, business_type, text_digest, model_id, prompt_hash, classified_at)
+          values (${orgnr}, 'classified', 'konsulent', ${'0'.repeat(64)}, 'm', ${'0'.repeat(64)}, now())`;
+      }
+      return [counted, await restoreCounts(tx)] as const;
+    });
+    expect({
+      documents: after.documents - before.documents,
+      columns: after.columns - before.columns,
+      fingerprints: after.fingerprints - before.fingerprints,
+      classifications: after.classifications - before.classifications,
+    }).toEqual({ documents: 3, columns: 4, fingerprints: 1, classifications: 2 });
   });
 });

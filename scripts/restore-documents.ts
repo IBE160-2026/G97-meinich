@@ -197,28 +197,54 @@ function loaderDb(url: string): RestoreDb {
     restore: async (tables) => {
       await sql.begin((tx) => restoreInto(tx, tables));
     },
-    counts: async () => {
-      const [row] = await sql<RestoreCounts[]>`
-        select (select count(*) from register.document)::int as documents,
-               (select count(*) from register.document_column)::int as columns,
-               (select count(*) from register.fingerprint)::int as fingerprints,
-               (select count(*) from register.classification)::int as classifications
-      `;
-      if (row === undefined) throw new Error('restore: the count query returned no row');
-      return row;
-    },
+    counts: () => restoreCounts(sql),
     end: () => sql.end(),
   };
 }
 
-// The same derive as `pnpm derive`, with the same Node as this script.
-function runDerive(root: string): number {
-  const result = spawnSync(process.execPath, [path.join(root, 'scripts', 'derive.ts')], { cwd: root, stdio: 'inherit' });
+/**
+ * The four counts printed after a restore, read on `sql`: the CLI's loader
+ * connection, or a test's transaction (test/db/restore-documents.test.ts).
+ */
+export async function restoreCounts(sql: postgres.Sql | postgres.TransactionSql): Promise<RestoreCounts> {
+  const [row] = await sql<RestoreCounts[]>`
+    select (select count(*) from register.document)::int as documents,
+           (select count(*) from register.document_column)::int as columns,
+           (select count(*) from register.fingerprint)::int as fingerprints,
+           (select count(*) from register.classification)::int as classifications
+  `;
+  if (row === undefined) throw new Error('restore: the count query returned no row');
+  return row;
+}
+
+/**
+ * The same derive as `pnpm derive` (package.json's `derive` script), with the
+ * same Node as this script: the program and its arguments.
+ */
+export function deriveCommand(root: string): readonly [string, readonly string[]] {
+  return [process.execPath, [path.join(root, 'scripts', 'derive.ts')]];
+}
+
+/**
+ * The derive's exit code from its spawnSync result: its status; 1 when it
+ * could not be started (an error, said on `err`) or ended on a signal (no
+ * status).
+ */
+export function deriveExit(
+  result: { readonly error?: Error | undefined; readonly status: number | null },
+  err: (line: string) => void,
+): number {
   if (result.error !== undefined) {
-    process.stderr.write(`restore: could not run pnpm derive: ${result.error.message}\n`);
+    err(`restore: could not run pnpm derive: ${result.error.message}`);
     return 1;
   }
   return result.status ?? 1;
+}
+
+function runDerive(root: string): number {
+  const [program, args] = deriveCommand(root);
+  const result = spawnSync(program, [...args], { cwd: root, stdio: 'inherit' });
+  return deriveExit(result, (line) => process.stderr.write(`${line}\n`));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

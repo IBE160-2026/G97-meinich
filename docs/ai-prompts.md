@@ -8752,6 +8752,122 @@ Ingen modellkall, ingen rader endret, ikke rør docs/ai-prompts.md. Gi meg hashe
 
 The repository on GitHub holds `main` only, with CI green on its last commit. The README opens with what a grader runs, what to open in the three demo companies, why peer selection in v1 is industry and size band only, and where the process evidence is. `docs/todo.md` is ticked with where each item was done. `pnpm audit` on 2026-12-11 found nothing in `next` and nothing high or critical. It should be run again on the day of hand-in.
 
+## Before hand-in: the About sentence, the report and the last check (#115, PR #116)
+
+Between the section above and the hand-in, the session logs on `main` were pushed, the About page stopped naming ChatGPT (PR #116), and screenshots were added for the grader. The review session also helped with the reflection report. The report is delivered on WISEflow and is not in this repository.
+
+**What the review session did in the report:** it checked the facts against the repository, corrected them, made eight cuts, and wrote section 7.4 out from Meinich's own notes, which are below word for word.
+
+**The review session's errors here:**
+
+- **The brief.** It said no peer carries a reason of its own in v1, and Meinich approved the edit (`779d5f3`) on that account. It is wrong: the Peers tab has the column «Hvorfor med» (PRD FR-16), and v1 leaves out only the match basis and the flag. The review session found it when preparing this section, because its own visual review had named that column. The brief has its earlier text back, and its memlog records the correction.
+- **An amount without a link.** It called the unlinked working-capital total in the AI explanation an inconsistency and promised an entry in `deferred-work.md`. It is a decision in `spec-4-4-the-explanation-card.md` (line 51), so no entry was made.
+- **Two misreadings in the report check.** It counted 100 entries in `docs/ai-log.md`, where one heading is the template, so the report's 99 was right. It also said a placeholder was gone that was still there.
+
+### Prompts to the BMAD session
+
+**2026-12-11 19:11**: the About page stops naming ChatGPT.
+```
+Fra meg: En liten oppfølging etter Story 5.9, før innleveringen på mandag. Meinich vil at About-siden ikke skal navngi ChatGPT, men at den fortsatt skal si at en språkmodell fylte ut inntektsmodellene. Det er en kodeendring (src/messages/nb.json), så den går gjennom issue → branch → PR etter AGENTS.md.
+
+Fakta, med hvor review-sesjonen leste dem på origin/main (e8b372c). Sjekk hvert av dem selv før du gjør noe:
+- Setningen er about.measure.peers.labeller i src/messages/nb.json:338. Den er decision 1 i spec-5-9-epic-5-follow-ups.md (rundt linje 74–77, Meinich, 2026-12-11, checkpoint 1).
+- test/about/about-page.test.ts:116 holder hele setningen tegn for tegn.
+- test/explanation/phrase-test.test.ts:595–600 holder fem forventede treff fra setningen: «viktigste», «, så», «beskrivelse» og «vurdering» to ganger.
+- PRD-en (prd.md:440, :1238), epics.md, teknisk notat, analysis/labelled-set/README.md og målerapporten navngir ChatGPT. De står uendret, fordi de er dokumentasjonen av målingen. Bare teksten brukeren ser, endres.
+- Siden 1d6bac5 er bare dokumentasjon pushet til main: ai-prompts, README-delen for sensor, docs/todo.md, briefen (779d5f3), docs/screenshots/ (e8b372c) og loggene. Ingen kode er endret.
+
+Ny setning, ordrett (Meinich, 2026-12-11):
+«Et utvalg av parene er merket av én person, bare ut fra selskapenes beskrivelse og nettside. For resten av parene følger merkingen av hvert selskaps viktigste inntektsmodell, som en språkmodell fylte ut og den samme personen gikk gjennom og godtok. For disse parene er klassifiseringen altså målt mot en annen språkmodells vurdering. Ingen annen person har merket settet, så merkingen er ikke kontrollert mot en annen persons vurdering.»
+
+Det som skal gjøres:
+1. Kjør git pull --ff-only på main først. Opprett så et GitHub-issue som sier at det er en oppfølging av Story 5.9, decision 1, og at det gjelder FR-70. Lag en branch etter prosjektets mønster.
+2. Endre nb.json:338 og about-page.test.ts:116 til den nye setningen. Kjør phrase-test-testen. Endrer treffene seg, skal du ikke justere listen for å få den grønn. Stopp og vis meg treffene.
+3. Legg en oppføring under «## Spec Change Log» i spec-5-9 med dato, hvem som bestemte og hvorfor: modellen navngis ikke i teksten brukeren ser, men opplysningen om at en språkmodell merket står. Decision 1 rettes ikke i selve teksten. Det er change-loggen som sier at den er endret.
+4. Commit i logiske steg: kopien og testen, deretter spec-loggen, deretter sesjonsfila.
+5. Kjør steg 1–2 i «Full verification» (pins, env, lint, typecheck, pnpm test --maxWorkers=2), så pnpm build og e2e for about-siden med én worker (--project=chromium e2e/about.spec.ts er nok, siden bare én tekst endres). Ikke seed, og ingen rader endres.
+6. PR-en lenker issuet, lister FR-70, sier hvordan det ble testet, oppgir payload-vekst per fane etter gzip mot main i bytes (AGENTS.md, også når den er uendret) og har linjen «Planning documents: none affected». Den lenker sesjonsfila.
+7. Gi meg PR-nummeret og commit-hashene før review. Ikke merge.
+
+Regler:
+- Ingen modellkall.
+- Ingen rader endres eller slettes, utenom de faste kommandoene, og heller ikke de uten å spørre.
+- Ikke rør docs/ai-prompts.md.
+- Ikke push main. Sesjonsloggen går med på branchen.
+```
+*Changed:* PR #116 (`1e11c3a`, `0187840`, `e2c20cf`, `f3dbc4b`, `4aa2eba`), merged as `b8c4b3b`.
+
+**2026-12-13 15:59**: the session file after the merge.
+```
+Fra meg: PR #116 er merget av Meinich 2026-12-11 20:05 UTC som b8c4b3b, og issue #115 er lukket (gh pr view 116, gh issue view 115). Branchen er slettet på GitHub. Spec 5.9 står allerede som done, så ingen status endres.
+
+1. Kjør git switch main && git pull --ff-only og slett den lokale branchen story/5.9-about-no-chatgpt (git branch -d).
+2. Legg en seksjon «## Review and merge» i docs/ai-sessions/2026-12-11-story-5-9-about-no-chatgpt.md. Den skal ha med:
+   - review 6305599182 (gh api repos/IBE160-2026/G97-meinich/pulls/116/reviews), postet som Comment fra Meinichs konto, med første linje «Utkast: review-sesjonen. Lest og postet av Meinich.»;
+   - review-sesjonens tre linjekommentarer, ved nb.json:338, spec-5-9:138 og about-page.test.ts:116;
+   - Meinichs egen kommentar ved spec-5-9:138, ordrett «Meinich: begrunnelsen kan stå»;
+   - at begrunnelsen i Spec Change Log («Why: …») ble skrevet av BMAD-økten og godtatt av Meinich. Review-sesjonen pekte på at Meinich ikke hadde oppgitt noen grunn selv;
+   - ingen review-funn ble rettet, og ingen ble avvist;
+   - merge-hashen.
+3. Commit bare den fila på main, med en melding som sier hva og hvorfor. Ikke push, det gjør review-sesjonen. Gi meg hashen.
+
+Regler:
+- Ingen modellkall.
+- Ingen rader endres.
+- Ikke rør docs/ai-prompts.md.
+- Sesjonsloggen din oppdateres ikke nå. Den tas med i neste logg.
+```
+*Changed:* `1f89f1e`.
+
+### Prompts to the review session
+
+- `hvorfor er review og logg ikke sammen her?` (2026-12-11 18:23, with a screenshot of the commit graph): the review session explained that logs on a story branch go into its PR, while logs committed on `main` had stayed local, and advised pushing them.
+- `ja, push loggene` (2026-12-11 18:24): the review session checked that the 25 local commits touched only `.logs/`, and pushed them (`1c33bc8..9c074f6`). Until then the logs committed on `main` had been kept local.
+- `si fra når CI er grønn` (2026-12-11 18:24): the review session followed the run on `9c074f6`, which was green.
+- `ja fordi det skal være med på innlebering?` (2026-12-11 18:24): the review session answered yes: what is on `main` at hand-in is what the grader sees.
+- `okei, si fra når den er grønn` (2026-12-11 18:25): the same run.
+- `er det noe mer som må gjøres før innlevering?` (2026-12-11 18:37): the review session listed the audit on the day, this section, an optional tag and three design findings it advised leaving.
+- `må levere senest mandag og og fredag i dag. Videre hvis du ser på det så skal det også leveres en review som teller 30%.` (2026-12-11 18:40, with the reflection report attached and another Claude chat's assessment of it pasted in): the review session checked the report's claims against the repository. Four were wrong, among them «900 selskapspar jeg vurderte for hånd», and several counts were out of date.
+- `ja, rett punkt 1–4 og tallene` (2026-12-11 18:42): the review session edited the report file, which is not in this repository.
+- `rett den doble setningen på linje 20 også` (2026-12-11 18:43): done in the report.
+- `okei, kan du starte localhost slik at jeg får den opp i nettleser?` (2026-12-11 18:44): the review session served the existing build on port 3007.
+- `flott! Lurer videre på om proposal (heter ikke det men er det) er oppdatert for eksmepel i repoet med tanke på v1?` (2026-12-11 18:46): the review session compared the brief with v1 and named one difference, wrongly (above).
+- `ja, rett briefen og push` (2026-12-11 18:47): `779d5f3`, reverted in substance on 2026-12-13 (above).
+- `Kan vi fjerne chat gpt herfra? Et utvalg av parene er merket av én person, bare ut fra selskapenes beskrivelse og nettside. For resten av parene følger merkingen av hvert selskaps viktigste inntektsmodell, som språkmodellen ChatGPT fylte ut og den samme personen gikk gjennom og godtok. For disse parene er klassifiseringen altså målt mot ChatGPTs vurdering. Ingen annen person har merket settet, så merkingen er ikke kontrollert mot en annen persons vurdering.` (2026-12-11 18:49): the review session said the sentence is Story 5.9's decision 1, advised keeping the fact that a language model labelled the pairs, and proposed the wording without the name.
+- `ja, gi prompt til BMAD` (2026-12-11 18:50): the review session drafted the 19:11 prompt to the BMAD session.
+- `tar det lang tid?` (2026-12-11 18:52): an estimate, and a note that the local server had to stop before the build.
+- `ja, stopp serveren` (2026-12-11 18:54): the server was stopped.
+- `lurer på en ting - er det noe vi nå på kort tid kan implementere fra v2 for å øke appen enda mer - slik at den ser og blir bedre ut før innleveringen?` (2026-12-11 18:54): the review session advised against starting stage 2 before hand-in.
+- `jaa bare føler appen ble litt halvveis` (2026-12-11 18:55): the review session answered that v1 is the core flow the brief promised, and offered to check one design finding.
+- `ja, sjekk 3.6-specen` (2026-12-11 18:57): applying the multiple on Enter or blur is a decision (`spec-3-6`, decision 6; EXPERIENCE.md), so nothing was changed.
+- `okei, hjelp meg med skjermbilder til rapporten` (2026-12-11 18:57): eleven screenshots of the running app.
+- `si fra når BMAD har PR-en klar` (2026-12-11 19:01): a watch on the BMAD session.
+- `hjelp meg med 7.4 i rapporten` (2026-12-11 19:01): the review session gave questions to answer, not text, since the template asks the student to write this part alone.
+- `lært: hvordan man sturkturer et prosjekt med agenter, prd, struktur, gjennomganger, promptstruktur. Videre skulle jeg ønske at appen ble mer gjennomgående - se v2 og v3 for faktisk ønske - og fikk gjort få justeringer underveis fordi målet var å fullføre v1. Skulle vært bedre på å planlegge for tiden da jeg klarte v1 - men appen for vurdering er klar men ikke så god som ønsket. Videre så var det skuffende at KI klassifiseringen som skulle være en god del av arbeidet ikke nådde målet og ikke ble med for v1 - da jeg ikke fikk tid til å lage denne bedre og fulgte derfor prd - lærte at ikke bare AI kan ta feil men jeg også - fagbakgrunnen min hjalp meg med ideer og kontroller av utregninger etc - tar med meg masse inn i jobben og veldig interesseant å kunne for senere prosjekter` (2026-12-11 19:05): the review session ordered the notes.
+- `kan du sy det sammen til en tekst? ikke gjenta` (2026-12-11 19:05): the review session wrote the notes out as a text of about 200 words.
+- `sett dette inn i 7.4` (2026-12-11 19:07): inserted in the report.
+- `ja, foreslå kutt i kapittel 2 og 3` (2026-12-11 19:07): eight cuts were proposed, each of something the report says elsewhere.
+- `ja, gjør alle åtte kuttene` (2026-12-11 19:08): the cuts were made.
+- `legg inn bildene` (2026-12-11 19:08): the screenshots were added to the report's appendix.
+- `Legg bildene i repoet, for eksempel i docs/skjermbilder/, og bytt stiene til GitHub-lenker. Da vises de for alle som åpner rapporten. Det betyr én push til main, som kan gå sammen med mandagspushen.` (2026-12-11 19:09): `e8b372c`: the screenshots in `docs/screenshots/`, linked from the README.
+- `si fra når BMAD har PR-en klar` (2026-12-11 19:10): the BMAD session had not been given its prompt yet, and the review session said so.
+- `gi meg prompten` (2026-12-11 19:11): the same prompt again, with the new commit on `main`.
+- `okei ellers, er vi klare?` (2026-12-11 19:11): a list of what was left.
+- `si fra når BMAD har PR-en klar` (2026-12-11 19:12): the review session checked PR #116 against the agreed wording when it was opened. It also found that the BMAD session had written a reason for the change that Meinich had not given.
+- `begrunnelsen kan stå` (2026-12-11 19:38): the reason stands. The review session drafted the review.
+- `gjør det du` (2026-12-11 20:02): asked to write Meinich's line comment too, the review session used the words of 19:38 unchanged, marked «Meinich:», and submitted review 6305599182 from Meinich's account.
+- `hvor er pr-en` (2026-12-11 20:05): the link.
+- `merget` (2026-12-11 20:05): the merge `b8c4b3b` was checked, and the 2026-12-13 prompt to the BMAD session was drafted.
+- `si fra når BMAD har done-commiten klar` (2026-12-11 20:18): a watch on the BMAD session.
+- `ja, push når den er klar` (2026-12-13 15:58): the commit was not there yet. When it came, the review session checked it and pushed `1f89f1e`.
+- The BMAD session's report of `1f89f1e` (2026-12-13 16:02): the review session checked the commit and pushed it.
+- `si fra når CI er grønn` (2026-12-13 16:03): green on `1f89f1e`.
+- `ta den siste pushen nå` (2026-12-13 16:39): the audit, the correction of the brief and this section.
+
+### Result
+
+`pnpm audit` on 2026-12-13, on the lockfile of `1f89f1e`: 2 moderate advisories in `minimatch` (GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4), which comes in through the lint tooling. None is in `next`, and none is high or critical.
+
 ---
 
 ## Going forward

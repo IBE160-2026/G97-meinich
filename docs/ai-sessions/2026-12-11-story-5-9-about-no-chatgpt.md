@@ -3,7 +3,7 @@
 **Date:** 2026-12-11
 **Tool:** Claude Code (Opus 5.5). The BMAD session did the work itself, with no subagent and no model call.
 **Story / issue:** [#115](https://github.com/IBE160-2026/G97-meinich/issues/115), a follow-up to Story 5.9, decision 1 (FR-70). The earlier session is [2026-12-11-story-5-9-epic-5-follow-ups.md](2026-12-11-story-5-9-epic-5-follow-ups.md).
-**Result:** branch `story/5.9-about-no-chatgpt` from `main` at `e8b372c`. PR [#116](https://github.com/IBE160-2026/G97-meinich/pull/116), not merged.
+**Result:** branch `story/5.9-about-no-chatgpt` from `main` at `e8b372c`. PR [#116](https://github.com/IBE160-2026/G97-meinich/pull/116), merged as `b8c4b3b`.
 - `1e11c3a`: the copy and its test.
 - `0187840`: the spec's change-log entry.
 - This file.
@@ -69,6 +69,18 @@ The analysis pages vary by a few bytes from run to run on the same build.
 | C (`/analyse/967534579`) | 4 558, 4 558 | 4 560, 4 559 |
 
 The about page shrinks by 3 to 5 bytes. The other pages differ from `main` by at most 7 bytes. That is the same order as the spread between two runs of one build, which is up to 5 bytes. The change touches only the about page's copy.
+
+## Review and merge
+
+- **Review [6305599182](https://github.com/IBE160-2026/G97-meinich/pull/116):** submitted 2026-12-11T20:03:22Z as Comment from Meinich's account. Its first line is «Utkast: review-sesjonen. Lest og postet av Meinich.».
+- **The review session's three line comments:**
+  - At `src/messages/nb.json:338`: the wording equals the approved one character for character. The sentence still says that a language model labelled the pairs, so the About page still agrees with the PRD (FR-70).
+  - At `spec-5-9-epic-5-follow-ups.md:138`: the reason was written by the BMAD session, and Meinich accepted it on 2026-12-11 in the review session.
+  - At `test/about/about-page.test.ts:116`: the test holds the whole sentence, so a later change to the text fails it.
+- **Meinich's own comment:** at `spec-5-9-epic-5-follow-ups.md:138`, word for word «Meinich: begrunnelsen kan stå».
+- **The reason.** The BMAD session wrote the reason in the Spec Change Log entry («Why: …»), and Meinich accepted it. The review session pointed out that Meinich had not given a reason of their own.
+- **Findings:** none was fixed, and none was rejected.
+- **The merge:** Meinich merged the PR on 2026-12-11 at 20:05 UTC as `b8c4b3b`. Issue #115 is closed, and the branch is deleted on GitHub and locally.
 
 ## Open
 

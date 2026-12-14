@@ -19,6 +19,7 @@ Repoet inneholder gruppens applikasjon og dokumentasjon av utvikling, testing og
   - Every kroner amount has "Hvordan er dette regnet?", which shows how it was computed.
   - Screenshots of each of these, taken from the demo data on 2026-12-11, are in [docs/screenshots/](docs/screenshots/).
 - **Peer selection in v1** is industry and size band only. The business-model fingerprint and the AI classification were measured against a labelled set and gave no clear gain, so both are off (Story 5.2, [analysis/output/layer-measurement-62100.md](analysis/output/layer-measurement-62100.md)). The Peers tab and the about page say so.
+- **Some figures are missing on purpose.** The register's API figures cover every 62.100 company. The lines read from filed accounts (cost of goods, personnel, receivables and so on) are in the demo data for 331 companies, so other companies show «Ikke i demodataene». A figure that failed reconciliation is left out with its reason, never guessed. Figures per årsverk need the notes, which v1 does not read. Demo A and B have the most data.
 - **How it was built with AI:**
   - The stories are in [epics.md](_bmad-output/planning-artifacts/epics.md) and their status in [sprint-status.yaml](_bmad-output/implementation-artifacts/sprint-status.yaml).
   - Each story went through one issue, one branch and one pull request with a review.
